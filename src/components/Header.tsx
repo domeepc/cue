@@ -88,10 +88,18 @@ export function Header() {
     {/* Outside the header on purpose: its backdrop-filter would make the header, not the screen, the box that
         position: fixed is relative to, and the bar would stick to the top. */}
     <TabBar path={path} searchOpen={drawerOpen} onSearch={() => {
+      // Lock the page behind the drawer, or iOS scrolls it when the keyboard opens and the drawer jumps.
+      document.documentElement.style.overflow = "hidden";
       drawer.current?.showModal();
       setDrawerOpen(true);
     }} />
-    <SearchDrawer dialogRef={drawer} onClose={() => setDrawerOpen(false)} />
+    <SearchDrawer
+      dialogRef={drawer}
+      onClose={() => {
+        document.documentElement.style.overflow = "";
+        setDrawerOpen(false);
+      }}
+    />
     </>
   );
 }
@@ -316,7 +324,10 @@ function SearchDrawer({ dialogRef, onClose }: { dialogRef: RefObject<HTMLDialogE
     const vv = window.visualViewport;
     const d = dialogRef.current;
     if (!vv || !d) return;
-    const update = () => d.style.setProperty("--kb", `${Math.max(0, window.innerHeight - vv.height - vv.offsetTop)}px`);
+    const update = () => {
+      d.style.setProperty("--kb", `${Math.max(0, window.innerHeight - vv.height - vv.offsetTop)}px`);
+      d.style.setProperty("--vvh", `${vv.height}px`);
+    };
     update();
     vv.addEventListener("resize", update);
     vv.addEventListener("scroll", update);

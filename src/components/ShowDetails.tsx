@@ -208,7 +208,7 @@ function Providers({ show, error }: { show: Doc<"shows">; error?: string }) {
   );
 }
 
-const RATING_OPTIONS = [["", "Not rated"], ...Array.from({ length: 10 }, (_, i) => [10 - i, `${10 - i} / 10`] as const)] as const;
+const RATING_OPTIONS = [["", "Rate it"], ...Array.from({ length: 10 }, (_, i) => [10 - i, `${10 - i} / 10`] as const)] as const;
 
 const STATUSES: Status[] = ["want", "watching", "finished", "dropped"];
 
@@ -267,101 +267,137 @@ function Progress({ show }: { show: Doc<"shows"> }) {
         </button>
       ) : (
         <>
-          <div role="radiogroup" aria-label="Status" className="grid grid-cols-4 gap-1 rounded-xl border border-line bg-sunk p-1">
-            {STATUSES.map((s) => (
+          {/* Hero card, after Hulu/Netflix's "Resume episode": what's next, one big action, the bar and what's left.
+              Concentric corners, inner radius + padding = outer radius: 11px + 12px + 1px border = 24px. */}
+          <div className="flex flex-col gap-3 rounded-[24px] border border-line bg-surface p-3">
+            {show.type === "tv" && seasons.length > 0 ? (
+              <>
+                <div className="px-1 pt-1">
+                  <p className={cn("text-[11px] font-semibold uppercase tracking-[0.08em]", next ? "text-accent" : "text-done")}>
+                    {!next ? "All caught up" : seen === 0 ? "Start watching" : "Up next"}
+                  </p>
+                  <p className="mt-1 font-display text-2xl font-semibold tracking-[-0.02em]">
+                    {next ? `Season ${next.season} · Episode ${next.episode}` : "Every episode watched"}
+                  </p>
+                </div>
+                {next && (
+                  <button
+                    type="button"
+                    onClick={() => run(update({ entryId: entry._id, ...next, ...(entry.status === "want" ? { status: "watching" as const } : {}) }))}
+                    className="press flex h-12 items-center justify-center gap-2 rounded-[11px] bg-accent text-[15px] font-semibold text-bg hover:brightness-110"
+                  >
+                    <Icon name="check" size={18} />
+                    Mark S{next.season} E{next.episode} watched
+                  </button>
+                )}
+                <div className="px-1">
+                  <div
+                    className="h-1.5 overflow-hidden rounded-full bg-line"
+                    role="progressbar"
+                    aria-label="Episodes watched"
+                    aria-valuemin={0}
+                    aria-valuemax={total}
+                    aria-valuenow={seen}
+                  >
+                    <div
+                      className={cn("h-full rounded-full transition-[width] duration-500 ease-out", seen === total ? "bg-done" : "bg-accent")}
+                      style={{ width: `${total ? (seen / total) * 100 : 0}%` }}
+                    />
+                  </div>
+                  <p className="mt-2 flex justify-between text-xs text-ink-3">
+                    <span>
+                      {seen} of {total} watched
+                    </span>
+                    <span className="font-semibold uppercase tracking-[0.06em]">{total - seen > 0 ? `${total - seen} to go` : "Done"}</span>
+                  </p>
+                </div>
+                {/* Correcting your place: secondary, so smaller and below a divider. */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-1 pt-3">
+                  <span className="text-xs font-medium text-ink-3">Jump to</span>
+                  <div className="flex items-center gap-2">
+                    <Dropdown
+                      label="Season"
+                      value={String(Math.min(entry.season, seasons.length))}
+                      onChange={(v) => v && run(update({ entryId: entry._id, season: Number(v), episode: 0 }))}
+                      options={seasons.map((_, i) => [i + 1, `Season ${i + 1}`] as const)}
+                      highlight={false}
+                    />
+                    <div className="flex h-10 items-center rounded-full border border-line-2 p-0.5" role="group" aria-label="Episode">
+                      <button
+                        type="button"
+                        aria-label="Previous episode"
+                        disabled={entry.episode <= 0}
+                        onClick={() => run(update({ entryId: entry._id, episode: entry.episode - 1 }))}
+                        className="press flex size-9 items-center justify-center rounded-full text-ink-2 hover:bg-hover hover:text-ink disabled:opacity-40"
+                      >
+                        <Icon name="minus" size={18} />
+                      </button>
+                      <output className="min-w-16 text-center text-sm font-semibold tabular-nums" aria-live="polite">
+                        Ep {entry.episode}
+                        <span className="font-normal text-ink-3">/{seasons[entry.season - 1] ?? "?"}</span>
+                      </output>
+                      <button
+                        type="button"
+                        aria-label="Next episode"
+                        disabled={!next}
+                        onClick={() =>
+                          next && run(update({ entryId: entry._id, ...next, ...(entry.status === "want" ? { status: "watching" as const } : {}) }))
+                        }
+                        className="press flex size-9 items-center justify-center rounded-full text-ink-2 hover:bg-hover hover:text-ink disabled:opacity-40"
+                      >
+                        <Icon name="add" size={18} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </>
+            ) : entry.status === "finished" ? (
+              <p className="flex h-12 items-center justify-center gap-2 rounded-[11px] bg-done/15 text-[15px] font-semibold text-done">
+                <Icon name="check" size={18} />
+                Watched
+              </p>
+            ) : (
               <button
-                key={s}
+                type="button"
+                onClick={() => run(update({ entryId: entry._id, status: "finished" }))}
+                className="press flex h-12 items-center justify-center gap-2 rounded-[11px] bg-accent text-[15px] font-semibold text-bg hover:brightness-110"
+              >
+                <Icon name="check" size={18} />
+                Mark as watched
+              </button>
+            )}
+          </div>
+
+          <div role="radiogroup" aria-label="Status" className="grid grid-cols-4 gap-1 rounded-full border border-line bg-sunk p-1">
+            {STATUSES.map((st) => (
+              <button
+                key={st}
                 type="button"
                 role="radio"
-                aria-checked={entry.status === s}
-                onClick={() => run(update({ entryId: entry._id, status: s }))}
-                className={cn(
-                  "press h-10 rounded-[calc(12px-4px-1px)] text-[13px] font-semibold",
-                  entry.status === s ? "bg-line text-ink" : "text-ink-3 hover:text-ink",
-                )}
+                aria-checked={entry.status === st}
+                onClick={() => run(update({ entryId: entry._id, status: st }))}
+                className={cn("press h-9 rounded-full text-[13px] font-semibold", entry.status === st ? "bg-line text-ink" : "text-ink-3 hover:text-ink")}
               >
-                {STATUS_LABEL[s]}
+                {STATUS_LABEL[st]}
               </button>
             ))}
           </div>
 
-          {show.type === "tv" && seasons.length > 0 && (
-            <div className="flex flex-col gap-2.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <Dropdown
-                  label="Season"
-                  value={String(Math.min(entry.season, seasons.length))}
-                  onChange={(v) => v && run(update({ entryId: entry._id, season: Number(v), episode: 0 }))}
-                  options={seasons.map((_, i) => [i + 1, `Season ${i + 1}`] as const)}
-                  highlight={false}
-                />
-                <div className="flex items-center gap-1" role="group" aria-label="Episode">
-                  <button
-                    type="button"
-                    aria-label="Previous episode"
-                    disabled={entry.episode <= 0}
-                    onClick={() => run(update({ entryId: entry._id, episode: entry.episode - 1 }))}
-                    className="press flex size-10 items-center justify-center rounded-lg border border-line-2 text-ink-2 hover:text-ink disabled:opacity-40"
-                  >
-                    <Icon name="minus" size={18} />
-                  </button>
-                  <output className="min-w-20 text-center text-sm font-semibold" aria-live="polite">
-                    Ep {entry.episode} / {seasons[entry.season - 1] ?? "?"}
-                  </output>
-                  <button
-                    type="button"
-                    aria-label="Next episode"
-                    disabled={!next}
-                    onClick={() =>
-                      next &&
-                      run(update({ entryId: entry._id, ...next, ...(entry.status === "want" ? { status: "watching" as const } : {}) }))
-                    }
-                    className="press flex size-10 items-center justify-center rounded-lg border border-line-2 text-ink-2 hover:text-ink disabled:opacity-40"
-                  >
-                    <Icon name="add" size={18} />
-                  </button>
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <div
-                  className="h-1.5 flex-1 overflow-hidden rounded-full bg-line"
-                  role="progressbar"
-                  aria-label="Episodes watched"
-                  aria-valuemin={0}
-                  aria-valuemax={total}
-                  aria-valuenow={seen}
-                >
-                  <div
-                    className={cn("h-full rounded-full transition-[width] duration-300", seen === total ? "bg-done" : "bg-accent")}
-                    style={{ width: `${total ? (seen / total) * 100 : 0}%` }}
-                  />
-                </div>
-                <span className="whitespace-nowrap text-xs text-ink-3">
-                  {seen} of {total} episodes
-                </span>
-              </div>
-            </div>
-          )}
-
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-sm">
-              <span className="text-ink-3" aria-hidden>
-                Your rating
-              </span>
-              <Dropdown
-                label="Your rating"
-                value={String(entry.rating ?? "")}
-                onChange={(v) => run(update({ entryId: entry._id, rating: v ? Number(v) : null }))}
-                options={RATING_OPTIONS}
-              />
-            </div>
+            <Dropdown
+              label="Your rating"
+              value={String(entry.rating ?? "")}
+              onChange={(v) => run(update({ entryId: entry._id, rating: v ? Number(v) : null }))}
+              options={RATING_OPTIONS}
+              icon={(v) => <Icon name="star" size={14} className={v ? "text-accent" : "text-ink-3"} />}
+            />
             <button
               type="button"
               onClick={() => run(removeEntry({ entryId: entry._id }))}
-              className="press flex h-10 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium text-ink-3 hover:bg-hover hover:text-danger"
+              className="press flex h-10 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-ink-3 hover:bg-hover hover:text-danger"
             >
               <Icon name="trash" size={16} />
-              Remove
+              Remove from list
             </button>
           </div>
         </>
