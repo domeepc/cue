@@ -1,5 +1,5 @@
 // TMDB image CDN. Paths are validated server-side to look like "/abc.jpg".
-export const img = (path: string | undefined, size: "w92" | "w185" | "w342" | "w500" | "w780") =>
+export const img = (path: string | undefined, size: "w92" | "w185" | "w342" | "w500" | "w780" | "w1280") =>
   path ? `https://image.tmdb.org/t/p/${size}${path}` : undefined;
 
 export const posterSrcSet = (path: string | undefined) =>
@@ -60,6 +60,3 @@ export function errorMessage(e: unknown) {
   return "Something went wrong. Try again.";
 }
 
-/** Apple's momentum projection: where a flick would come to rest (Designing Fluid Interfaces). */
-export const project = (velocity: number, decelerationRate = 0.998) =>
-  ((velocity / 1000) * decelerationRate) / (1 - decelerationRate);

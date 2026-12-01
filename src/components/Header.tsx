@@ -34,8 +34,11 @@ export function Header() {
 
   const onSearch = (v: string) => {
     setValue(v);
-    const params = v.trim() ? `?q=${encodeURIComponent(v)}` : "";
-    navigate(`/${params}`, { replace: path === "/" });
+    // On Discover keep the type and filters; from other pages start fresh.
+    const p = new URLSearchParams(path === "/" ? location.search : "");
+    v.trim() ? p.set("q", v) : p.delete("q");
+    const s = p.toString();
+    navigate(`/${s ? `?${s}` : ""}`, { replace: path === "/" });
   };
 
   return (

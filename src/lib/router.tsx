@@ -15,7 +15,7 @@ function subscribe(cb: () => void) {
 
 export function navigate(to: string, { replace = false } = {}) {
   const samePath = new URL(to, location.href).pathname === location.pathname;
-  history[replace ? "replaceState" : "pushState"](null, "", to);
+  history[replace ? "replaceState" : "pushState"]({ inApp: true }, "", to); // lets a back button know it can go back
   if (!samePath) window.scrollTo(0, 0);
   notify();
 }
@@ -23,6 +23,17 @@ export function navigate(to: string, { replace = false } = {}) {
 export const usePathname = () => useSyncExternalStore(subscribe, () => location.pathname);
 export const useSearchParam = (key: string) =>
   useSyncExternalStore(subscribe, () => new URLSearchParams(location.search).get(key) ?? "");
+
+/** Back within the app when there is history to go back to, else to `fallback` (e.g. a shared link opened fresh). */
+export const goBack = (fallback = "/") => (history.state?.inApp ? history.back() : navigate(fallback));
+
+/** Sets or clears query params on the current page without adding a history entry. */
+export function setSearchParams(patch: Record<string, string | undefined>) {
+  const p = new URLSearchParams(location.search);
+  for (const [k, val] of Object.entries(patch)) val ? p.set(k, val) : p.delete(k);
+  const s = p.toString();
+  navigate(`${location.pathname}${s ? `?${s}` : ""}`, { replace: true });
+}
 
 export function Link({ to, onClick, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { to: string }) {
   const handle = (e: MouseEvent<HTMLAnchorElement>) => {

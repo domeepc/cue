@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { mapDetails, mapItem, mapProviders, safeLink } from "../convex/tmdbMap.ts";
+import { discoverParams, mapDetails, mapItem, mapProviders, safeLink } from "../convex/tmdbMap.ts";
 
 test("mapItem maps tv and movie, drops people and junk", () => {
   assert.deepEqual(
@@ -39,4 +39,25 @@ test("mapDetails orders seasons and skips specials", () => {
   );
   assert.deepEqual(d.seasons, [10, 8]);
   assert.equal(mapDetails({ id: 1, title: "F", runtime: 104 }, "movie").runtime, 104);
+});
+
+test("discoverParams builds TMDB discover params and ignores junk", () => {
+  assert.equal(discoverParams("tv", {}, "2026-12-01"), null);
+  assert.equal(discoverParams("tv", { genre: -1, decade: 1995, minRating: 11, sort: "popular" }, "2026-12-01"), null);
+  assert.deepEqual(discoverParams("movie", { genre: 28, decade: 1990, minRating: 7, sort: "rating" }, "2026-12-01"), {
+    include_adult: "false",
+    sort_by: "vote_average.desc",
+    "vote_count.gte": "200",
+    "primary_release_date.lte": "1999-12-31",
+    "primary_release_date.gte": "1990-01-01",
+    with_genres: "28",
+    "vote_average.gte": "7",
+  });
+  assert.deepEqual(discoverParams("tv", { decade: 2020, sort: "newest" }, "2026-12-01"), {
+    include_adult: "false",
+    sort_by: "first_air_date.desc",
+    "vote_count.gte": "10",
+    "first_air_date.lte": "2026-12-01",
+    "first_air_date.gte": "2020-01-01",
+  });
 });

@@ -89,3 +89,32 @@ export function mapDetails(raw: any, type: ShowType) {
     providers: mapProviders(raw?.["watch/providers"]?.results?.[REGION]),
   };
 }
+
+export type Sort = "popular" | "rating" | "newest";
+export type Filters = { genre?: number; decade?: number; minRating?: number; sort?: Sort };
+
+/**
+ * TMDB /discover params for the filters, or null when none is set (the caller then shows trending).
+ * Out-of-range values are dropped rather than trusted. `today` is YYYY-MM-DD and hides unreleased titles.
+ */
+export function discoverParams(type: ShowType, f: Filters, today: string): Record<string, string> | null {
+  const genre = Number.isInteger(f.genre) && f.genre! > 0 ? f.genre : undefined;
+  const decade = Number.isInteger(f.decade) && f.decade! % 10 === 0 && f.decade! >= 1900 && f.decade! <= 2100 ? f.decade : undefined;
+  const minRating = f.minRating! > 0 && f.minRating! <= 10 ? f.minRating : undefined;
+  const sort = f.sort ?? "popular";
+  if (!genre && !decade && !minRating && sort === "popular") return null;
+
+  const date = type === "tv" ? "first_air_date" : "primary_release_date";
+  const end = decade ? `${decade + 9}-12-31` : today;
+  const p: Record<string, string> = {
+    include_adult: "false",
+    sort_by: sort === "rating" ? "vote_average.desc" : sort === "newest" ? `${date}.desc` : "popularity.desc",
+    // Rating filters need a vote floor, or the top is a wall of 10/10s with three votes.
+    "vote_count.gte": sort === "rating" || minRating ? "200" : "10",
+    [`${date}.lte`]: end < today ? end : today,
+  };
+  if (decade) p[`${date}.gte`] = `${decade}-01-01`;
+  if (genre) p.with_genres = String(genre);
+  if (minRating) p["vote_average.gte"] = String(minRating);
+  return p;
+}

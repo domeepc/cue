@@ -3,66 +3,103 @@ import { useEffect, useState } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { useRequireSignIn } from "../App";
-import { cn, compact, errorMessage, img, nextEpisode, showMeta, STATUS_LABEL, timeAgo, watched, type Status } from "../lib/format";
+import { cn, compact, errorMessage, img, nextEpisode, posterSrcSet, showMeta, STATUS_LABEL, timeAgo, watched, type Status } from "../lib/format";
 import { useEntriesByShow } from "../lib/hooks";
+import { goBack, Link } from "../lib/router";
 import { Icon } from "./icons";
 import { NumberTicker } from "./magicui/number-ticker";
 
-/** Everything about one show: rating, where to watch in Croatia, and the user's progress. */
-export function ShowDetails({ showId, onClose, titleId }: { showId: Id<"shows">; onClose: () => void; titleId: string }) {
-  const show = useQuery(api.tmdb.show, { id: showId });
+/** The show page: rating, where to watch in Croatia, and the user's progress. `id` is the raw URL segment. */
+export function ShowDetails({ id }: { id: string }) {
+  const show = useQuery(api.tmdb.show, { id });
   const refresh = useAction(api.tmdb.refresh);
   const [refreshError, setRefreshError] = useState<string>();
+  const showId = show?._id;
 
   useEffect(() => {
+    if (!showId) return;
     setRefreshError(undefined);
     refresh({ id: showId }).catch((e) => setRefreshError(errorMessage(e)));
   }, [showId, refresh]);
 
-  if (show === undefined) return <DetailsSkeleton />;
-  if (show === null) return <p className="p-6 text-ink-2">This show is no longer available.</p>;
+  useEffect(() => {
+    if (!show?.title) return;
+    const before = document.title;
+    document.title = `${show.title} · Cue`;
+    return () => void (document.title = before);
+  }, [show?.title]);
 
-  const backdrop = img(show.backdropPath, "w780") ?? img(show.posterPath, "w500");
+  if (show === undefined) return <DetailsSkeleton />;
+  if (show === null) {
+    return (
+      <main id="main" className="mx-auto max-w-[1360px] px-4 py-20 sm:px-8">
+        <p className="font-display text-2xl font-semibold tracking-[-0.02em]">This show is no longer available.</p>
+        <Link to="/" className="press mt-6 inline-flex h-11 items-center rounded-xl bg-accent px-5 text-sm font-semibold text-bg">
+          Back to Discover
+        </Link>
+      </main>
+    );
+  }
+
+  const backdrop = img(show.backdropPath, "w1280");
+  const poster = posterSrcSet(show.posterPath);
 
   return (
-    <article aria-labelledby={titleId} className="flex flex-col">
-      <div className="relative flex h-48 flex-col justify-end overflow-hidden bg-raised px-6 pb-5 pt-6">
+    <main id="main">
+      <section className="relative isolate overflow-hidden">
         {backdrop && (
-          <img src={backdrop} alt="" width={780} height={439} decoding="async" className="absolute inset-0 size-full object-cover" />
+          <img src={backdrop} alt="" width={1280} height={720} decoding="async" className="absolute inset-0 -z-10 size-full object-cover opacity-45" />
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#16161c] via-[#16161c]/70 to-transparent" aria-hidden />
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close details"
-          className="press absolute right-3 top-3 flex size-11 items-center justify-center rounded-full bg-black/40 text-ink backdrop-blur-md hover:bg-black/60"
-        >
-          <Icon name="close" size={22} />
-        </button>
-        <p className="relative text-[11px] font-semibold uppercase tracking-[0.1em] text-ink/80">{showMeta(show)}</p>
-        <h2 id={titleId} className="relative mt-1.5 font-display text-[32px] font-semibold leading-[1.02] tracking-[-0.03em] text-balance">
-          {show.title}
-        </h2>
-      </div>
-
-      <div className="flex flex-col gap-6 px-6 pb-7 pt-5">
-        <div className="flex items-center gap-4">
-          <p className="flex items-baseline gap-1">
-            <NumberTicker key={showId} value={show.rating} decimalPlaces={1} className="font-display text-3xl font-semibold tracking-[-0.02em]" />
-            <span className="text-sm text-ink-3">/ 10</span>
-          </p>
-          <p className="text-xs leading-snug text-ink-3">
-            TMDB rating
-            <br />
-            {compact(show.voteCount)} votes
-          </p>
+        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-bg via-bg/80 to-bg/30" aria-hidden />
+        <div className="mx-auto max-w-[1360px] px-4 pb-10 pt-6 sm:px-8 sm:pb-14">
+          <button
+            type="button"
+            onClick={() => goBack()}
+            className="press -ml-2 flex h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-medium text-ink-2 hover:bg-hover hover:text-ink"
+          >
+            <Icon name="chevronDown" size={18} className="rotate-90" />
+            Back
+          </button>
+          <div className="mt-8 flex flex-col gap-8 sm:mt-14 sm:flex-row sm:items-end">
+            {poster && (
+              <img
+                srcSet={poster}
+                sizes="(min-width: 640px) 240px, 160px"
+                src={poster.split(" ")[0]}
+                alt=""
+                width={342}
+                height={513}
+                fetchPriority="high"
+                className="aspect-[2/3] w-40 shrink-0 rounded-2xl object-cover shadow-[0_24px_60px_rgba(0,0,0,0.6)] ring-1 ring-white/10 sm:w-60"
+              />
+            )}
+            <div className="min-w-0 max-w-3xl">
+              <p className="text-[13px] font-semibold uppercase tracking-[0.08em] text-accent">{showMeta(show)}</p>
+              <h1 className="mt-2 font-display text-[clamp(2.25rem,5vw,4rem)] font-semibold leading-[1.02] tracking-[-0.035em] text-balance">
+                {show.title}
+              </h1>
+              <div className="mt-5 flex items-center gap-4">
+                <p className="flex items-baseline gap-1">
+                  <NumberTicker key={show._id} value={show.rating} decimalPlaces={1} className="font-display text-3xl font-semibold tracking-[-0.02em]" />
+                  <span className="text-sm text-ink-3">/ 10</span>
+                </p>
+                <p className="text-xs leading-snug text-ink-3">
+                  TMDB rating
+                  <br />
+                  {compact(show.voteCount)} votes
+                </p>
+              </div>
+              {show.overview && <p className="mt-5 max-w-2xl text-base leading-relaxed text-ink-2">{show.overview}</p>}
+            </div>
+          </div>
         </div>
-        {show.overview && <p className="text-sm leading-relaxed text-ink-2">{show.overview}</p>}
+      </section>
 
+      <div className="mx-auto grid max-w-[1360px] items-start gap-10 px-4 pb-20 pt-2 sm:px-8 lg:grid-cols-2 lg:gap-14">
         <Providers show={show} error={refreshError} />
         <Progress show={show} />
       </div>
-    </article>
+    </main>
   );
 }
 
@@ -333,13 +370,13 @@ function Progress({ show }: { show: Doc<"shows"> }) {
 
 function DetailsSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Loading show" className="flex flex-col">
-      <div className="skeleton h-48" />
-      <div className="flex flex-col gap-4 p-6">
+    <main id="main" aria-busy="true" aria-label="Loading show" className="mx-auto flex max-w-[1360px] flex-col gap-8 px-4 pb-20 pt-[4.75rem] sm:flex-row sm:items-end sm:px-8 sm:pt-[7.25rem]">
+      <div className="skeleton aspect-[2/3] w-40 shrink-0 rounded-2xl sm:w-60" />
+      <div className="flex flex-1 flex-col gap-4">
+        <div className="skeleton h-12 w-2/3 rounded-lg" />
         <div className="skeleton h-8 w-32 rounded-lg" />
-        <div className="skeleton h-20 rounded-lg" />
-        <div className="skeleton h-14 rounded-2xl" />
+        <div className="skeleton h-20 max-w-2xl rounded-lg" />
       </div>
-    </div>
+    </main>
   );
 }

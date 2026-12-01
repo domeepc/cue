@@ -3,11 +3,10 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { useRequireSignIn } from "../App";
-import { DetailsHost } from "../components/DetailsHost";
 import { Icon } from "../components/icons";
 import { SharePanel } from "../components/SharePanel";
 import { cn, errorMessage, img, nextEpisode, showMeta, STATUS_LABEL, watched, type Status } from "../lib/format";
-import { Link } from "../lib/router";
+import { Link, navigate } from "../lib/router";
 
 const TABS: Status[] = ["watching", "want", "finished", "dropped"];
 type List = NonNullable<ReturnType<typeof useQuery<typeof api.lists.mine>>>[number];
@@ -165,7 +164,7 @@ function ListView({ list, onDeleted }: { list: List; onDeleted: () => void }) {
   const rename = useMutation(api.lists.rename);
   const remove = useMutation(api.lists.remove);
   const [tab, setTab] = useState<Status>();
-  const [panel, setPanel] = useState<"share" | Id<"shows"> | undefined>();
+  const [panel, setPanel] = useState<"share">();
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string>();
   const closePanel = useCallback(() => setPanel(undefined), []);
@@ -284,16 +283,12 @@ function ListView({ list, onDeleted }: { list: List; onDeleted: () => void }) {
               </Link>
             </p>
           ) : (
-            rows.map((e) => <Row key={e._id} entry={e} onOpen={() => setPanel(e.showId)} />)
+            rows.map((e) => <Row key={e._id} entry={e} onOpen={() => navigate(`/show/${e.showId}`)} />)
           )}
         </div>
       </section>
 
-      {panel === "share" ? (
-        <SharePanel list={list} onClose={closePanel} />
-      ) : (
-        <DetailsHost showId={panel} onClose={closePanel} />
-      )}
+      {panel === "share" && <SharePanel list={list} onClose={closePanel} />}
     </div>
   );
 }

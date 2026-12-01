@@ -4,21 +4,19 @@ import { api } from "../../convex/_generated/api";
 import type { Doc } from "../../convex/_generated/dataModel";
 import { useRequireSignIn } from "../App";
 import { cn, posterSrcSet } from "../lib/format";
+import { Link, navigate } from "../lib/router";
 import { Icon } from "./icons";
 
 export function PosterCard({
   show,
-  selected,
   inList,
-  onOpen,
   eager,
 }: {
   show: Doc<"shows">;
-  selected: boolean;
   inList: boolean;
-  onOpen: () => void;
   eager: boolean;
 }) {
+  const href = `/show/${show._id}`;
   const { isAuthenticated } = useConvexAuth();
   const requireSignIn = useRequireSignIn();
   const add = useMutation(api.lists.add);
@@ -27,7 +25,7 @@ export function PosterCard({
 
   const onAdd = () => {
     if (!isAuthenticated) return requireSignIn(`Sign in to add ${show.title} to your Watchlist.`);
-    if (inList) return onOpen(); // already saved: open details, where status and removal live
+    if (inList) return navigate(href); // already saved: open details, where status and removal live
     setPending(true);
     add({ showId: show._id }).finally(() => setPending(false));
   };
@@ -35,15 +33,10 @@ export function PosterCard({
   const srcSet = posterSrcSet(show.posterPath);
   return (
     <article className="card-lift group flex flex-col gap-2.5">
-      <button
-        type="button"
-        onClick={onOpen}
+      <Link
+        to={href}
         aria-label={`Details for ${show.title}`}
-        aria-current={selected || undefined}
-        className={cn(
-          "relative aspect-[2/3] w-full overflow-hidden rounded-2xl bg-raised text-left transition-shadow duration-300 group-hover:shadow-[0_18px_40px_rgba(0,0,0,0.55)]",
-          selected ? "ring-2 ring-accent" : "ring-1 ring-white/[0.06]",
-        )}
+        className="relative block aspect-[2/3] w-full overflow-hidden rounded-2xl bg-raised text-left ring-1 ring-white/[0.06] transition-shadow duration-300 group-hover:shadow-[0_18px_40px_rgba(0,0,0,0.55)]"
       >
         {srcSet && !failed ? (
           <img
@@ -65,7 +58,7 @@ export function PosterCard({
             <span className="font-display text-xl font-semibold leading-tight tracking-[-0.02em]">{show.title}</span>
           </span>
         )}
-      </button>
+      </Link>
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <h3 className="truncate text-sm font-semibold">{show.title}</h3>

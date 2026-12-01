@@ -3,7 +3,7 @@ import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery, query } from "./_generated/server";
 import { showType } from "./schema";
-import { mapDetails, mapItem, type ShowFields } from "./tmdbMap";
+import { discoverParams, mapDetails, mapItem, type ShowFields } from "./tmdbMap";
 
 const BROWSE_TTL = 60 * 60 * 1000; // 1 h
 const DETAILS_TTL = 24 * 60 * 60 * 1000; // plan: refresh providers after 24 h
@@ -11,6 +11,12 @@ const DETAILS_TTL = 24 * 60 * 60 * 1000; // plan: refresh providers after 24 h
 const mode = v.union(v.literal("trending"), v.literal("series"), v.literal("films"));
 const BROWSE_PATH = { trending: "/trending/all/week", series: "/trending/tv/week", films: "/trending/movie/week" };
 const MODE_TYPE = { trending: undefined, series: "tv", films: "movie" } as const;
+const filters = v.object({
+  genre: v.optional(v.number()),
+  decade: v.optional(v.number()),
+  minRating: v.optional(v.number()),
+  sort: v.optional(v.union(v.literal("popular"), v.literal("rating"), v.literal("newest"))),
+});
 
 const showFields = v.object({
   tmdbId: v.number(),
@@ -39,20 +45,28 @@ async function tmdb(path: string, params: Record<string, string> = {}) {
   return res.json();
 }
 
-/** Discover grid: trending by type, or a title search. Results are cached for an hour. */
+/** Discover grid: trending by type, filtered by type, or a title search. Results are cached for an hour. */
 export const browse = action({
-  args: { mode, query: v.optional(v.string()) },
+  args: { mode, query: v.optional(v.string()), filters: v.optional(filters) },
   handler: async (ctx, args): Promise<Doc<"shows">[]> => {
     const q = (args.query ?? "").trim().toLowerCase().replace(/\s+/g, " ").slice(0, 100);
     const searching = q.length >= 2;
-    const key = searching ? `search:${args.mode}:${q}` : `browse:${args.mode}`;
+    const want = MODE_TYPE[args.mode];
+    // Filters apply to series and films only; search ignores them.
+    const discover = !searching && want ? discoverParams(want, args.filters ?? {}, new Date().toISOString().slice(0, 10)) : null;
+    const key = searching
+      ? `search:${args.mode}:${q}`
+      : discover
+        ? `discover:${want}:${new URLSearchParams(discover)}`
+        : `browse:${args.mode}`;
     const cached = await ctx.runQuery(internal.tmdb.cached, { key, since: Date.now() - BROWSE_TTL });
     if (cached) return cached;
 
     const json = searching
       ? await tmdb("/search/multi", { query: q, include_adult: "false" })
-      : await tmdb(BROWSE_PATH[args.mode]);
-    const want = MODE_TYPE[args.mode];
+      : discover
+        ? await tmdb(`/discover/${want}`, discover)
+        : await tmdb(BROWSE_PATH[args.mode]);
     const items = (Array.isArray(json?.results) ? json.results : [])
       .map((r: unknown) => mapItem(r, searching ? undefined : want))
       .filter((s: ShowFields | null): s is ShowFields => s !== null && (!want || s.type === want))
@@ -96,10 +110,13 @@ export const store = internalMutation({
   },
 });
 
-/** Reactive show data for the details panel and list rows. */
+/** Reactive show data for the show page. Takes the raw URL segment, so a bad link returns null instead of throwing. */
 export const show = query({
-  args: { id: v.id("shows") },
-  handler: (ctx, { id }) => ctx.db.get(id),
+  args: { id: v.string() },
+  handler: async (ctx, { id }) => {
+    const showId = ctx.db.normalizeId("shows", id);
+    return showId ? await ctx.db.get(showId) : null;
+  },
 });
 
 /** Fetches seasons and Croatian providers when missing or older than 24 h. */

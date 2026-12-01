@@ -2,14 +2,13 @@ import { useAction } from "convex/react";
 import { m, useMotionValue, useReducedMotion, useSpring, useTransform, type MotionValue } from "motion/react";
 import { useCallback, useEffect, useState, type PointerEvent } from "react";
 import { api } from "../../convex/_generated/api";
-import type { Doc, Id } from "../../convex/_generated/dataModel";
-import { DetailsHost } from "../components/DetailsHost";
+import type { Doc } from "../../convex/_generated/dataModel";
 import { Icon } from "../components/icons";
 import { BlurFade } from "../components/magicui/blur-fade";
 import { PosterCard } from "../components/PosterCard";
 import { cn, errorMessage, img } from "../lib/format";
 import { useDebounced, useEntriesByShow, useMediaQuery } from "../lib/hooks";
-import { useSearchParam } from "../lib/router";
+import { navigate, setSearchParams, useSearchParam } from "../lib/router";
 
 type Mode = "trending" | "series" | "films";
 const MODES: { id: Mode; label: string }[] = [
@@ -17,112 +16,166 @@ const MODES: { id: Mode; label: string }[] = [
   { id: "series", label: "Series" },
   { id: "films", label: "Films" },
 ];
+type Option = readonly [value: string | number, label: string];
+// shortcut: TMDB genre ids are hardcoded; fetch /genre/{type}/list if TMDB adds genres.
+const GENRES: Record<"tv" | "movie", Option[]> = {
+  movie: [[28, "Action"], [12, "Adventure"], [16, "Animation"], [35, "Comedy"], [80, "Crime"], [99, "Documentary"], [18, "Drama"], [10751, "Family"], [14, "Fantasy"], [36, "History"], [27, "Horror"], [10402, "Music"], [9648, "Mystery"], [10749, "Romance"], [878, "Science fiction"], [53, "Thriller"], [10752, "War"], [37, "Western"]],
+  tv: [[10759, "Action & adventure"], [16, "Animation"], [35, "Comedy"], [80, "Crime"], [99, "Documentary"], [18, "Drama"], [10751, "Family"], [10762, "Kids"], [9648, "Mystery"], [10764, "Reality"], [10765, "Sci-fi & fantasy"], [10768, "War & politics"], [37, "Western"]],
+};
+const DECADES: Option[] = [2020, 2010, 2000, 1990, 1980, 1970, 1960].map((d) => [d, `${d}s`]);
+const RATINGS: Option[] = [[8, "8+ rating"], [7, "7+ rating"], [6, "6+ rating"]];
+const SORTS: Option[] = [["popular", "Most popular"], ["rating", "Top rated"], ["newest", "Newest"]];
+const FILTER_KEYS = ["genre", "decade", "rating", "sort"] as const;
+
+// Last results per request, so coming back from a show page renders the grid at once and keeps the scroll spot.
+const seen = new Map<string, Doc<"shows">[]>();
+const num = (s: string) => (s ? Number(s) : undefined);
 
 export function Discover() {
   const q = useSearchParam("q");
   const query = useDebounced(q.trim(), 250); // network only; the input itself updates instantly
-  const [mode, setMode] = useState<Mode>("trending");
+  const typeParam = useSearchParam("type");
+  const mode: Mode = typeParam === "series" || typeParam === "films" ? typeParam : "trending";
+  const genre = useSearchParam("genre");
+  const decade = useSearchParam("decade");
+  const rating = useSearchParam("rating");
+  const sortParam = useSearchParam("sort");
+  const sort = sortParam === "rating" || sortParam === "newest" ? sortParam : undefined;
+  const searching = query.length >= 2;
+  const filterable = mode !== "trending" && !searching;
+
+  const args = {
+    mode,
+    query: query || undefined,
+    filters: filterable ? { genre: num(genre), decade: num(decade), minRating: num(rating), sort } : undefined,
+  };
+  const key = JSON.stringify(args);
   const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<{ shows?: Doc<"shows">[]; error?: string }>({});
-  const [selected, setSelected] = useState<Id<"shows">>();
+  const [result, setResult] = useState<{ shows?: Doc<"shows">[]; error?: string }>(() => ({ shows: seen.get(key) }));
   const browse = useAction(api.tmdb.browse);
   const byShow = useEntriesByShow();
-  const desktop = useMediaQuery("(min-width: 1024px)");
 
   useEffect(() => {
     let live = true;
-    setResult((r) => ({ shows: r.shows, error: undefined }));
-    browse({ mode, query: query || undefined })
-      .then((shows) => live && setResult({ shows }))
+    setResult((r) => ({ shows: seen.get(key) ?? r.shows, error: undefined }));
+    browse(JSON.parse(key))
+      .then((shows) => {
+        seen.set(key, shows);
+        if (live) setResult({ shows });
+      })
       .catch((e) => live && setResult({ error: errorMessage(e) }));
     return () => {
       live = false;
     };
-  }, [browse, mode, query, attempt]);
+  }, [browse, key, attempt]);
 
-  // On wide screens the panel is part of the layout, so start with the first show open.
   const shows = result.shows;
-  useEffect(() => {
-    if (desktop && shows?.length && !selected) setSelected(shows[0]._id);
-  }, [desktop, shows, selected]);
-
-  const close = useCallback(() => setSelected(undefined), []);
-  const searching = query.length >= 2;
+  const filtered = filterable && [genre, decade, rating, sortParam].some(Boolean);
 
   return (
     <main id="main" className="mx-auto max-w-[1360px] px-4 pb-20 pt-10 sm:px-8 sm:pt-14">
-      {!searching && <Hero shows={shows} onOpen={setSelected} />}
+      {!searching && <Hero shows={shows} />}
 
-      <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter">
-          {MODES.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              aria-pressed={mode === m.id}
-              onClick={() => setMode(m.id)}
-              className={cn(
-                "press h-10 rounded-full px-4 text-sm font-medium",
-                mode === m.id ? "bg-ink text-bg" : "border border-line-2 text-ink-2 hover:bg-hover hover:text-ink",
-              )}
-            >
-              {m.label}
-            </button>
-          ))}
+      <div className="mb-7 flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Type">
+            {MODES.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                aria-pressed={mode === m.id}
+                // Genre ids differ between series and films, so a type switch clears the genre.
+                onClick={() => setSearchParams({ type: m.id === "trending" ? undefined : m.id, genre: undefined })}
+                className={cn(
+                  "press h-10 rounded-full px-4 text-sm font-medium",
+                  mode === m.id ? "bg-ink text-bg" : "border border-line-2 text-ink-2 hover:bg-hover hover:text-ink",
+                )}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+          {searching && (
+            <p className="text-sm text-ink-3" aria-live="polite">
+              {shows ? `${shows.length} result${shows.length === 1 ? "" : "s"} for “${query}”` : `Searching for “${query}”…`}
+            </p>
+          )}
         </div>
-        {searching && (
-          <p className="text-sm text-ink-3" aria-live="polite">
-            {shows ? `${shows.length} result${shows.length === 1 ? "" : "s"} for “${query}”` : `Searching for “${query}”…`}
-          </p>
+        {filterable && (
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filters">
+            <Select label="Genre" value={genre} onChange={(v) => setSearchParams({ genre: v })} options={[["", "All genres"], ...GENRES[mode === "series" ? "tv" : "movie"]]} />
+            <Select label="Decade" value={decade} onChange={(v) => setSearchParams({ decade: v })} options={[["", "Any year"], ...DECADES]} />
+            <Select label="Minimum rating" value={rating} onChange={(v) => setSearchParams({ rating: v })} options={[["", "Any rating"], ...RATINGS]} />
+            <Select label="Sort by" value={sort ?? "popular"} onChange={(v) => setSearchParams({ sort: v === "popular" ? undefined : v })} options={SORTS} />
+            {filtered && (
+              <button
+                type="button"
+                onClick={() => setSearchParams(Object.fromEntries(FILTER_KEYS.map((k) => [k, undefined])))}
+                className="press h-10 rounded-lg px-3 text-sm font-medium text-ink-3 hover:bg-hover hover:text-ink"
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
         )}
       </div>
 
-      <div className="flex items-start gap-8">
-        <section aria-label={searching ? "Search results" : "Shows"} className="min-w-0 flex-1" aria-busy={!shows && !result.error}>
-          {result.error ? (
-            <div role="alert" className="flex flex-col items-start gap-4 rounded-3xl border border-line bg-surface p-8">
-              <p className="text-ink-2">{result.error}</p>
-              <button
-                type="button"
-                onClick={() => setAttempt((a) => a + 1)}
-                className="press flex h-11 items-center gap-2 rounded-xl bg-ink px-4 text-sm font-semibold text-bg"
-              >
-                <Icon name="refresh" size={18} /> Try again
-              </button>
-            </div>
-          ) : !shows ? (
-            <Grid>
-              {Array.from({ length: 12 }, (_, i) => (
-                <div key={i} className="flex flex-col gap-2.5" aria-hidden>
-                  <div className="skeleton aspect-[2/3] rounded-2xl" />
-                  <div className="skeleton h-4 w-3/4 rounded" />
-                </div>
-              ))}
-            </Grid>
-          ) : shows.length === 0 ? (
-            <div className="rounded-3xl border border-line bg-surface p-8">
-              <p className="font-display text-2xl font-semibold tracking-[-0.02em]">Nothing found for “{query}”</p>
-              <p className="mt-2 text-ink-2">Check the spelling, try the original title, or switch the filter.</p>
-            </div>
-          ) : (
-            <Grid>
-              {shows.map((s, i) => (
-                <BlurFade key={s._id} delay={Math.min(i * 0.03, 0.3)} blur="0px" offset={10} direction="up" inView>
-                  <PosterCard
-                    show={s}
-                    selected={selected === s._id}
-                    inList={byShow.has(s._id)}
-                    onOpen={() => setSelected(s._id)}
-                    eager={i < 6}
-                  />
-                </BlurFade>
-              ))}
-            </Grid>
-          )}
-        </section>
-        <DetailsHost showId={selected} onClose={close} />
-      </div>
+      <section aria-label={searching ? "Search results" : "Shows"} aria-busy={!shows && !result.error}>
+        {result.error ? (
+          <div role="alert" className="flex flex-col items-start gap-4 rounded-3xl border border-line bg-surface p-8">
+            <p className="text-ink-2">{result.error}</p>
+            <button
+              type="button"
+              onClick={() => setAttempt((a) => a + 1)}
+              className="press flex h-11 items-center gap-2 rounded-xl bg-ink px-4 text-sm font-semibold text-bg"
+            >
+              <Icon name="refresh" size={18} /> Try again
+            </button>
+          </div>
+        ) : !shows ? (
+          <Grid>
+            {Array.from({ length: 12 }, (_, i) => (
+              <div key={i} className="flex flex-col gap-2.5" aria-hidden>
+                <div className="skeleton aspect-[2/3] rounded-2xl" />
+                <div className="skeleton h-4 w-3/4 rounded" />
+              </div>
+            ))}
+          </Grid>
+        ) : shows.length === 0 ? (
+          <div className="rounded-3xl border border-line bg-surface p-8">
+            <p className="font-display text-2xl font-semibold tracking-[-0.02em]">{searching ? `Nothing found for “${query}”` : "Nothing matches these filters"}</p>
+            <p className="mt-2 text-ink-2">{searching ? "Check the spelling, try the original title, or switch the type." : "Try a different genre or decade, or a lower rating."}</p>
+          </div>
+        ) : (
+          <Grid>
+            {shows.map((s, i) => (
+              <BlurFade key={s._id} delay={Math.min(i * 0.03, 0.3)} blur="0px" offset={10} direction="up" inView>
+                <PosterCard show={s} inList={byShow.has(s._id)} eager={i < 6} />
+              </BlurFade>
+            ))}
+          </Grid>
+        )}
+      </section>
     </main>
+  );
+}
+
+function Select({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string | undefined) => void; options: Option[] }) {
+  return (
+    <label className="flex">
+      <span className="sr-only">{label}</span>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value || undefined)}
+        className={cn("h-10 rounded-lg border bg-raised px-2 text-sm", value ? "border-ink-3 text-ink" : "border-line-2 text-ink-2")}
+      >
+        {options.map(([v, l]) => (
+          <option key={v} value={v}>
+            {l}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
@@ -132,7 +185,7 @@ const Grid = ({ children }: { children: React.ReactNode }) => (
 
 const HEADLINE = "Every show. Where to watch it. What you’ve seen.";
 
-function Hero({ shows, onOpen }: { shows?: Doc<"shows">[]; onOpen: (id: Id<"shows">) => void }) {
+function Hero({ shows }: { shows?: Doc<"shows">[] }) {
   const reduce = useReducedMotion();
   const fine = useMediaQuery("(hover: hover) and (pointer: fine)");
   const mx = useMotionValue(0);
@@ -185,7 +238,7 @@ function Hero({ shows, onOpen }: { shows?: Doc<"shows">[]; onOpen: (id: Id<"show
 
       <div className="relative hidden h-[300px] lg:block" role="group" aria-label="Trending this week">
         {fan.map((s, i) => (
-          <FanPoster key={s._id} show={s} index={i} x={x} y={y} onOpen={() => onOpen(s._id)} />
+          <FanPoster key={s._id} show={s} index={i} x={x} y={y} onOpen={() => navigate(`/show/${s._id}`)} />
         ))}
       </div>
     </section>

@@ -7,6 +7,7 @@ import { Discover } from "./pages/Discover";
 // Secondary routes load on demand so the Discover screen ships the least JS.
 const Lists = lazy(() => import("./pages/Lists").then((m) => ({ default: m.Lists })));
 const Shared = lazy(() => import("./pages/Shared").then((m) => ({ default: m.Shared })));
+const Show = lazy(() => import("./components/ShowDetails").then((m) => ({ default: m.ShowDetails })));
 
 const SignInContext = createContext<(reason?: string) => void>(() => {});
 /** Opens the sign-in dialog, e.g. when a signed-out visitor taps "Add to list". */
@@ -22,7 +23,16 @@ export function App() {
   }, []);
 
   const token = path.match(/^\/l\/([\w-]+)\/?$/)?.[1];
-  const page = token ? <Shared token={token} /> : path.startsWith("/lists") ? <Lists /> : <Discover />;
+  const showId = path.match(/^\/show\/(\w+)\/?$/)?.[1];
+  const page = token ? (
+    <Shared token={token} />
+  ) : showId ? (
+    <Show key={showId} id={showId} />
+  ) : path.startsWith("/lists") ? (
+    <Lists />
+  ) : (
+    <Discover />
+  );
 
   return (
     <SignInContext.Provider value={requireSignIn}>
