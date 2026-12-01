@@ -140,7 +140,7 @@ export function Reviews({ show }: { show: Doc<"shows"> }) {
                   onClick={() => setFilter(f as Verdict | undefined)}
                   className={cn(
                     "press h-9 rounded-full px-3.5 text-[13px] font-medium",
-                    filter === f ? "bg-ink text-bg" : "border border-line-2 text-ink-2 hover:bg-hover hover:text-ink",
+                    filter === f ? "bg-ink text-bg" : "border border-line-2 text-ink-2 hover:bg-hover hover:text-ink hover:border-accent/40",
                   )}
                 >
                   {f === "love" ? `💛 Loved (${data.loves})` : f === "hate" ? `💔 Hated (${data.hates})` : "All"}
@@ -243,7 +243,7 @@ function Composer({ show, mine }: { show: Doc<"shows">; mine: Mine }) {
         </p>
         <p className="whitespace-pre-line break-words text-sm leading-relaxed text-ink-2">{mine.text}</p>
         <div className="flex gap-2">
-          <button type="button" onClick={() => setEditing(true)} className="press h-10 rounded-xl border border-line-2 px-4 text-sm font-semibold hover:bg-hover">
+          <button type="button" onClick={() => setEditing(true)} className="press h-10 rounded-xl border border-line-2 px-4 text-sm font-semibold hover:bg-hover hover:border-accent/40">
             Edit
           </button>
           <button

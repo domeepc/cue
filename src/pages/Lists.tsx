@@ -4,6 +4,7 @@ import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { useEnsureUser, useRequireSignIn } from "../App";
 import { Icon } from "../components/icons";
+import { SlidingPill } from "../components/SlidingPill";
 import { SharePanel } from "../components/SharePanel";
 import { cn, errorMessage, img, nextEpisode, showMeta, STATUS_LABEL, watched, type Status } from "../lib/format";
 import { providerLink } from "../lib/providers";
@@ -46,7 +47,7 @@ export function Lists() {
           >
             {starting ? "One moment…" : "Start without an account"}
           </button>
-          <button type="button" onClick={() => requireSignIn()} className="press h-12 rounded-xl border border-line-2 px-6 font-semibold hover:bg-hover">
+          <button type="button" onClick={() => requireSignIn()} className="press h-12 rounded-xl border border-line-2 px-6 font-semibold hover:bg-hover hover:border-accent/40">
             Sign in
           </button>
         </div>
@@ -309,16 +310,18 @@ function ListView({ list, onDeleted }: { list: List; onDeleted: () => void }) {
           </div>
         </div>
 
-        <div role="tablist" aria-label="Status" className="mb-5 inline-flex max-w-full gap-1 overflow-x-auto rounded-2xl border border-line bg-sunk p-1">
+        <div role="tablist" aria-label="Status" className="relative mb-5 inline-flex max-w-full gap-1 overflow-x-auto rounded-2xl border border-line bg-sunk p-1">
+          <SlidingPill active={active} className="rounded-[calc(16px-4px-1px)] bg-line ring-1 ring-inset ring-accent/25 shadow-[0_0_14px_rgba(242,184,75,0.12)]" />
           {TABS.map((s) => (
             <button
               key={s}
               type="button"
               role="tab"
               aria-selected={active === s}
+              data-active={active === s}
               aria-controls="list-rows"
               onClick={() => setTab(s)}
-              className={cn("press h-10 shrink-0 rounded-[calc(16px-4px-1px)] px-3.5 text-[13px] font-semibold", active === s ? "bg-line text-ink" : "text-ink-3 hover:text-ink")}
+              className={cn("press relative h-10 shrink-0 rounded-[calc(16px-4px-1px)] px-3.5 text-[13px] font-semibold transition-colors duration-300", active === s ? "text-ink" : "text-ink-3 hover:text-ink")}
             >
               {STATUS_LABEL[s]} <span className="font-medium opacity-60">{counts[s]}</span>
             </button>

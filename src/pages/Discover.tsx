@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Pointer
 import { api } from "../../convex/_generated/api";
 import type { Doc } from "../../convex/_generated/dataModel";
 import { Dropdown, type DropdownOption } from "../components/Dropdown";
+import { SlidingPill } from "../components/SlidingPill";
 import { Icon } from "../components/icons";
 import { BlurFade } from "../components/magicui/blur-fade";
 import { PosterCard, RatingPill } from "../components/PosterCard";
@@ -78,20 +79,22 @@ export function Discover() {
       {/* Above the grid: card glows and lifted cards would otherwise paint over the pills and open menus. */}
       <div className="relative z-10 mb-7 flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex rounded-full border border-line-2 p-[3px]" role="group" aria-label="Type">
+          <div className="relative flex rounded-full border border-line-2 p-[3px]" role="group" aria-label="Type">
+            <SlidingPill active={mode} className="rounded-full bg-ink shadow-[0_0_14px_rgba(242,184,75,0.18)]" />
             {MODES.map((m) => (
               <button
                 key={m.id}
                 type="button"
                 aria-pressed={mode === m.id}
+                data-active={mode === m.id}
                 // Keep the genre unless the new type doesn't have it (e.g. Horror on Series).
                 onClick={() => {
                   const t = MODE_TYPE[m.id];
                   setSearchParams({ type: t ? m.id : undefined, genre: t && !genreId(genre, t) ? undefined : genre || undefined });
                 }}
                 className={cn(
-                  "press h-8 rounded-full px-3.5 text-[13px] font-medium",
-                  mode === m.id ? "bg-ink text-bg" : "text-ink-2 hover:text-ink",
+                  "press relative h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors duration-300",
+                  mode === m.id ? "text-bg" : "text-ink-2 hover:text-ink",
                 )}
               >
                 {m.label}
@@ -120,16 +123,18 @@ export function Discover() {
           )}
         </div>
         {filterable && (
-          <ChipRow label="Genre">
+          <ChipRow label="Genre" active={genre}>
             {[["", "All genres"] as const, ...Object.entries(GENRES).filter(([slug]) => !type || genreId(slug, type)).map(([slug, g]) => [slug, g.label] as const)].map(([slug, label]) => (
               <button
                 key={slug}
                 type="button"
                 aria-pressed={genre === slug}
+                data-active={genre === slug}
                 onClick={() => setSearchParams({ genre: slug || undefined })}
                 className={cn(
-                  "press h-8 shrink-0 rounded-full px-3 text-[13px] font-medium",
-                  genre === slug ? "bg-accent text-bg" : "bg-surface text-ink-2 ring-1 ring-inset ring-line hover:bg-hover hover:text-ink",
+                  "press relative h-8 shrink-0 rounded-full px-3 text-[13px] font-medium transition-colors duration-300",
+                  // Outline only (no fill), so the sliding highlight stays visible as it passes behind them.
+                  genre === slug ? "text-bg" : "text-ink-2 ring-1 ring-inset ring-line hover:bg-white/[0.06] hover:text-ink hover:ring-accent/40",
                 )}
               >
                 {label}
@@ -183,7 +188,7 @@ export function Discover() {
 }
 
 /** One line of chips that scrolls sideways: faded edges show there's more, arrows help mouse users. */
-function ChipRow({ label, children }: { label: string; children: React.ReactNode }) {
+function ChipRow({ label, active, children }: { label: string; active: unknown; children: React.ReactNode }) {
   const row = useRef<HTMLDivElement>(null);
   const [left, setLeft] = useState(false);
   const [right, setRight] = useState(false);
@@ -206,7 +211,7 @@ function ChipRow({ label, children }: { label: string; children: React.ReactNode
   }, [update]);
   const scroll = (dir: 1 | -1) => row.current?.scrollBy({ left: dir * row.current.clientWidth * 0.6, behavior: "smooth" });
   // Centred on the chips, not the box: 4px top padding + half a 32px chip = 20px.
-  const arrow = "absolute top-5 hidden size-8 -translate-y-1/2 items-center justify-center rounded-full border border-line-2 bg-raised text-ink-2 shadow-lg hover:text-ink sm:flex";
+  const arrow = "absolute top-5 hidden size-8 -translate-y-1/2 items-center justify-center rounded-full border border-line-2 bg-raised text-ink-2 shadow-lg hover:text-ink sm:flex hover:border-accent/40";
 
   return (
     <div className="relative -mx-4 sm:mx-0">
@@ -215,11 +220,12 @@ function ChipRow({ label, children }: { label: string; children: React.ReactNode
         onScroll={update}
         role="group"
         aria-label={label}
-        className="flex gap-1.5 overflow-x-auto px-4 pb-3 pt-1 [scrollbar-width:none] sm:px-0 [&::-webkit-scrollbar]:hidden"
+        className="relative flex gap-1.5 overflow-x-auto px-4 pb-3 pt-1 [scrollbar-width:none] sm:px-0 [&::-webkit-scrollbar]:hidden"
         style={{
           maskImage: `linear-gradient(to right, ${left ? "transparent" : "black"}, black 56px, black calc(100% - 56px), ${right ? "transparent" : "black"})`,
         }}
       >
+        <SlidingPill active={active} className="rounded-full bg-accent shadow-[0_0_14px_rgba(242,184,75,0.3)]" />
         {children}
       </div>
       {/* Keyboard users tab through the chips (focus scrolls them into view), so the arrows are mouse-only. */}

@@ -70,7 +70,7 @@ export function Header() {
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "press rounded-full px-3.5 py-2 text-sm font-medium",
-                  active ? "bg-hover text-ink" : "text-ink-2 hover:bg-hover hover:text-ink",
+                  active ? "bg-hover text-ink ring-1 ring-inset ring-accent/25" : "text-ink-2 hover:bg-hover hover:text-ink",
                 )}
               >
                 {n.label}
@@ -129,7 +129,7 @@ function TabBar({ path, searchOpen, onSearch }: { path: string; searchOpen: bool
       <span
         aria-hidden
         className={cn(
-          "absolute inset-y-1.5 left-1.5 w-[calc((100%-12px)/3)] rounded-full bg-white/[0.09] transition-[transform,opacity] duration-300 ease-[var(--ease-out-soft)]",
+          "absolute inset-y-1.5 left-1.5 w-[calc((100%-12px)/3)] rounded-full bg-white/[0.09] ring-1 ring-inset ring-accent/25 shadow-[0_0_14px_rgba(242,184,75,0.12)] transition-[transform,opacity] duration-300 ease-[var(--ease-out-soft)]",
           current < 0 && "opacity-0",
         )}
         style={{ transform: `translateX(${Math.max(current, 0) * 100}%)` }}
@@ -144,12 +144,12 @@ function TabBar({ path, searchOpen, onSearch }: { path: string; searchOpen: bool
             aria-expanded={searchOpen}
             className={cn(tab, searchOpen ? "text-ink" : "text-ink-3 hover:text-ink")}
           >
-            <Icon name={t.icon} size={22} />
+            <Icon name={t.icon} size={22} className={cn("transition-colors duration-300", searchOpen && "text-accent")} />
             {t.label}
           </button>
         ) : (
           <Link key={t.to} to={t.to} aria-current={current === i ? "page" : undefined} className={cn(tab, current === i ? "text-ink" : "text-ink-3 hover:text-ink")}>
-            <Icon name={t.icon} size={22} />
+            <Icon name={t.icon} size={22} className={cn("transition-colors duration-300", current === i && "text-accent")} />
             {t.label}
           </Link>
         ),
@@ -421,7 +421,7 @@ function SearchDrawer({ dialogRef, onClose }: { dialogRef: RefObject<HTMLDialogE
                   </li>
                 ))}
               </ul>
-              <button type="button" onClick={seeAll} className="press mx-2 mt-2 flex h-12 w-[calc(100%-1rem)] items-center justify-center rounded-xl border border-line-2 text-sm font-semibold hover:bg-hover">
+              <button type="button" onClick={seeAll} className="press mx-2 mt-2 flex h-12 w-[calc(100%-1rem)] items-center justify-center rounded-xl border border-line-2 text-sm font-semibold hover:bg-hover hover:border-accent/40">
                 See all results for “{typed}”
               </button>
             </>
@@ -480,7 +480,7 @@ function Account() {
       type="button"
       onClick={() => void signOut()}
       aria-label="Sign out"
-      className="press flex h-11 items-center gap-2 rounded-xl border border-line px-3 text-sm font-medium text-ink-2 hover:bg-hover hover:text-ink"
+      className="press flex h-11 items-center gap-2 rounded-xl border border-line px-3 text-sm font-medium text-ink-2 hover:bg-hover hover:text-ink hover:border-accent/40"
     >
       <Icon name="logout" size={18} />
       <span className="hidden sm:inline">Sign out</span>

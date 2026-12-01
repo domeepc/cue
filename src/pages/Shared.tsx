@@ -58,7 +58,7 @@ export function Shared({ token }: { token: string }) {
           </p>
         </div>
         {data.isOwner ? (
-          <Link to="/lists" className="press flex h-12 items-center gap-2 rounded-xl border border-line-2 px-5 text-sm font-semibold hover:bg-hover">
+          <Link to="/lists" className="press flex h-12 items-center gap-2 rounded-xl border border-line-2 px-5 text-sm font-semibold hover:bg-hover hover:border-accent/40">
             <Icon name="pen" size={18} /> This is your list. Manage it
           </Link>
         ) : (
@@ -69,7 +69,7 @@ export function Shared({ token }: { token: string }) {
               onClick={() => act(() => (data.following ? unfollow({ token }) : follow({ token })))}
               className={cn(
                 "press flex h-12 items-center gap-2 rounded-xl px-5 text-sm font-semibold",
-                data.following ? "border border-line-2 text-ink hover:bg-hover" : "bg-ink text-bg",
+                data.following ? "border border-line-2 text-ink hover:bg-hover hover:border-accent/40" : "bg-ink text-bg",
               )}
             >
               <Icon name={data.following ? "check" : "group"} size={18} />

@@ -144,8 +144,10 @@ export const update = mutation({
     if (patch.season !== undefined) int(patch.season, 1, 200, "Season");
     if (patch.episode !== undefined) int(patch.episode, 0, 5000, "Episode");
     // Finishing a series means every episode is watched: move to the last episode of the last season.
+    // Back to "want" means not started: clear the progress.
     let end = {};
-    if (patch.status === "finished") {
+    if (patch.status === "want") end = { season: 1, episode: 0 };
+    else if (patch.status === "finished") {
       const seasons = (await ctx.db.get(entry.showId))?.seasons;
       if (seasons?.length) end = { season: seasons.length, episode: seasons[seasons.length - 1] };
     }

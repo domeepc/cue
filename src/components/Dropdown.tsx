@@ -18,6 +18,7 @@ export function Dropdown({
   text,
   highlight,
   icon,
+  glass = false,
 }: {
   label: string;
   value: string;
@@ -29,6 +30,8 @@ export function Dropdown({
   highlight?: boolean;
   /** Decoration before each option's label (and the button's), e.g. a flag. */
   icon?: (value: string) => ReactNode;
+  /** Dark frosted glass button, for sitting on artwork. */
+  glass?: boolean;
 }) {
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -126,8 +129,12 @@ export function Dropdown({
         onKeyDown={onKey}
         className={cn(
           "press flex h-10 items-center gap-1.5 rounded-full border pl-4 pr-3 text-sm font-medium",
-          tinted ? "border-accent/50 bg-accent/10 text-ink" : "border-line-2 text-ink-2 hover:bg-hover hover:text-ink",
-          open && "bg-hover text-ink",
+          glass
+            ? "frosted-dark border-transparent text-ink hover:bg-black/75"
+            : tinted
+              ? "border-accent/50 bg-accent/10 text-ink"
+              : "border-line-2 text-ink-2 hover:border-accent/40 hover:bg-hover hover:text-ink",
+          open && (glass ? "bg-black/75" : "bg-hover text-ink"),
         )}
       >
         {icon?.(String(options[selected][0]))}

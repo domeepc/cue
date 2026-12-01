@@ -162,6 +162,10 @@ test("finishing a series marks every episode watched, and wrapped counts it once
   const entries = await asAna.query(api.lists.myEntries, {});
   expect(entries.find((e) => e._id === entryId)).toMatchObject({ season: 2, episode: 8 });
 
+  await asAna.mutation(api.lists.update, { entryId, status: "want" });
+  expect((await asAna.query(api.lists.myEntries, {})).find((e) => e._id === entryId)).toMatchObject({ season: 1, episode: 0 });
+  await asAna.mutation(api.lists.update, { entryId, status: "finished" });
+
   const w = (await asAna.query(api.stats.wrapped, { region: "HR" }))!;
   expect([w.tracked, w.series, w.finishedSeries, w.episodes, w.minutes, w.avgRating]).toEqual([1, 1, 1, 18, 18 * 42, 9]);
   expect(w.mostBinged).toMatchObject({ title: "Overclock", episodes: 18 });

@@ -9,6 +9,7 @@ import { providerLink } from "../lib/providers";
 import { regionName, useRegion } from "../lib/region";
 import { goBack, Link } from "../lib/router";
 import { Dropdown } from "./Dropdown";
+import { SlidingPill } from "./SlidingPill";
 import { Icon } from "./icons";
 import { RatingDial, Reviews } from "./Ratings";
 
@@ -81,7 +82,7 @@ export function ShowDetails({ id }: { id: string }) {
             // Frosted pill over the backdrop. Concentric: the 28px circle (14px radius) + 6px padding = the 40px pill's 20px radius.
             // Phones: on the artwork's top-left corner, above the clear part of the image.
             className={cn(
-              "press group flex h-10 items-center gap-2 frosted rounded-full py-1.5 pl-1.5 pr-4 text-sm font-medium text-ink transition-colors hover:bg-white/20",
+              "press group flex h-10 items-center gap-2 frosted-dark rounded-full py-1.5 pl-1.5 pr-4 text-sm font-medium text-ink transition-colors hover:bg-black/75",
               (backdrop || poster) && "max-sm:absolute max-sm:left-4 max-sm:top-3 max-sm:z-10",
             )}
           >
@@ -283,6 +284,7 @@ function ListActions({ show, listId, onPick }: { show: Doc<"shows">; listId?: Id
             onChange={(v) => v && onPick(v as Id<"lists">)}
             options={lists.map((l) => [l._id, `${l.name}${mine.some((e) => e.listId === l._id) ? " ✓" : ""}`] as const)}
             highlight={false}
+            glass
           />
         )}
       </div>
@@ -428,15 +430,17 @@ function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
             )}
           </div>
 
-          <div role="radiogroup" aria-label="Status" className="grid grid-cols-4 gap-1 rounded-full border border-line bg-sunk p-1">
+          <div role="radiogroup" aria-label="Status" className="relative grid grid-cols-4 gap-1 rounded-full border border-line bg-sunk p-1">
+            <SlidingPill active={entry.status} className="rounded-full bg-line ring-1 ring-inset ring-accent/25 shadow-[0_0_14px_rgba(242,184,75,0.12)]" />
             {STATUSES.map((st) => (
               <button
                 key={st}
                 type="button"
                 role="radio"
                 aria-checked={entry.status === st}
+                data-active={entry.status === st}
                 onClick={() => run(update({ entryId: entry._id, status: st }))}
-                className={cn("press h-9 rounded-full text-[13px] font-semibold", entry.status === st ? "bg-line text-ink" : "text-ink-3 hover:text-ink")}
+                className={cn("press relative h-9 rounded-full text-[13px] font-semibold transition-colors duration-300", entry.status === st ? "text-ink" : "text-ink-3 hover:text-ink")}
               >
                 {STATUS_LABEL[st]}
               </button>
