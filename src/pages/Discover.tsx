@@ -155,7 +155,7 @@ export function Discover() {
           <Grid>
             {Array.from({ length: 12 }, (_, i) => (
               <div key={i} className="flex flex-col gap-2.5" aria-hidden>
-                <div className="skeleton aspect-[2/3] rounded-[25px]" />
+                <div className="skeleton aspect-[2/3] rounded-[23px]" />
                 <div className="mx-1 flex flex-col gap-1.5">
                   <div className="skeleton h-4 w-3/4 rounded" />
                   <div className="skeleton h-3 w-1/2 rounded" />
@@ -205,7 +205,8 @@ function ChipRow({ label, children }: { label: string; children: React.ReactNode
     return () => ro.disconnect();
   }, [update]);
   const scroll = (dir: 1 | -1) => row.current?.scrollBy({ left: dir * row.current.clientWidth * 0.6, behavior: "smooth" });
-  const arrow = "absolute top-1/2 hidden size-8 -translate-y-1/2 items-center justify-center rounded-full border border-line-2 bg-raised text-ink-2 shadow-lg hover:text-ink sm:flex";
+  // Centred on the chips, not the box: 4px top padding + half a 32px chip = 20px.
+  const arrow = "absolute top-5 hidden size-8 -translate-y-1/2 items-center justify-center rounded-full border border-line-2 bg-raised text-ink-2 shadow-lg hover:text-ink sm:flex";
 
   return (
     <div className="relative -mx-4 sm:mx-0">
@@ -214,7 +215,7 @@ function ChipRow({ label, children }: { label: string; children: React.ReactNode
         onScroll={update}
         role="group"
         aria-label={label}
-        className="flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:px-0 [&::-webkit-scrollbar]:hidden"
+        className="flex gap-1.5 overflow-x-auto px-4 pb-3 pt-1 [scrollbar-width:none] sm:px-0 [&::-webkit-scrollbar]:hidden"
         style={{
           maskImage: `linear-gradient(to right, ${left ? "transparent" : "black"}, black 56px, black calc(100% - 56px), ${right ? "transparent" : "black"})`,
         }}
@@ -339,8 +340,8 @@ function FanPoster({ show, index, x, y, onOpen }: { show: Doc<"shows">; index: n
           whileHover={{ y: -14, scale: 1.04 }}
           whileTap={{ scale: 0.98 }}
           transition={{ type: "spring", bounce: 0.2, duration: 0.45 }}
-          // Concentric with the rating pill: its 18px radius + 6px padding = 24px corners.
-          className="group relative block w-full overflow-hidden rounded-[24px] shadow-[0_30px_70px_-10px_rgba(0,0,0,0.75)] ring-1 ring-white/15"
+          // Concentric with the rating pill: its 16px radius + 6px padding = 22px corners.
+          className="group relative block w-full overflow-hidden rounded-[22px] shadow-[0_30px_70px_-10px_rgba(0,0,0,0.75)] ring-1 ring-white/15"
         >
           <img src={img(show.posterPath, "w500")} alt="" width={500} height={750} fetchPriority="high" className="aspect-[2/3] w-full object-cover" />
           {/* Glossy edge light, like a printed card. */}
@@ -349,7 +350,7 @@ function FanPoster({ show, index, x, y, onOpen }: { show: Doc<"shows">; index: n
           <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/90 via-black/45 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100" />
           <span
             aria-hidden
-            className="pointer-events-none absolute inset-x-0 bottom-[54px] flex flex-col items-start gap-0.5 px-3 text-left opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100"
+            className="pointer-events-none absolute inset-x-0 bottom-[46px] flex flex-col items-start gap-0.5 px-3 text-left opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100"
           >
             <span className="font-display text-base font-semibold leading-tight tracking-[-0.01em] text-white">{show.title}</span>
             {show.year && <span className="text-xs text-white/75">{show.year}</span>}

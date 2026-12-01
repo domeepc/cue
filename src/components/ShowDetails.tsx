@@ -17,6 +17,7 @@ export function ShowDetails({ id }: { id: string }) {
   const show = useQuery(api.tmdb.show, { id });
   const refresh = useAction(api.tmdb.refresh);
   const [refreshError, setRefreshError] = useState<string>();
+  const [listId, setListId] = useState<Id<"lists">>(); // picked in the header, used by "Your progress"
   const showId = show?._id;
 
   useEffect(() => {
@@ -102,11 +103,15 @@ export function ShowDetails({ id }: { id: string }) {
                 className="hidden aspect-[2/3] w-60 shrink-0 rounded-2xl object-cover shadow-[0_24px_60px_rgba(0,0,0,0.6)] ring-1 ring-white/10 sm:block"
               />
             )}
-            <div className="min-w-0 max-w-3xl">
+            <div className="min-w-0 flex-1">
               <p className="text-[13px] font-semibold uppercase tracking-[0.08em] text-accent">{showMeta(show)}</p>
-              <h1 className="mt-2 font-display text-[clamp(2.25rem,5vw,4rem)] font-semibold leading-[1.02] tracking-[-0.035em] text-balance">
-                {show.title}
-              </h1>
+              {/* Title left, list actions at the far right of the same row, centred with it. */}
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                <h1 className="min-w-0 max-w-3xl font-display text-[clamp(2.25rem,5vw,4rem)] font-semibold leading-[1.02] tracking-[-0.035em] text-balance">
+                  {show.title}
+                </h1>
+                <ListActions show={show} listId={listId} onPick={setListId} />
+              </div>
               <RatingDial show={show} />
               {show.overview && <p className="mt-5 max-w-2xl text-base leading-relaxed text-ink-2">{show.overview}</p>}
             </div>
@@ -116,7 +121,7 @@ export function ShowDetails({ id }: { id: string }) {
 
       <div className="mx-auto grid max-w-[1360px] items-start gap-10 px-4 pb-20 pt-2 sm:px-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-14">
         <Providers show={show} error={refreshError} />
-        <Progress show={show} />
+        <Progress show={show} listId={listId} />
       </div>
 
       <Reviews show={show} />
@@ -235,20 +240,67 @@ const RATING_OPTIONS = [["", "Rate it"], ...Array.from({ length: 10 }, (_, i) =>
 
 const STATUSES: Status[] = ["want", "watching", "finished", "dropped"];
 
-function Progress({ show }: { show: Doc<"shows"> }) {
+/** Which list this show is being tracked in (the picked one, else the first that has it, else the first list). */
+function useListEntry(show: Doc<"shows">, listId?: Id<"lists">) {
+  const lists = useQuery(api.lists.mine);
+  const mine = useEntriesByShow().get(show._id) ?? [];
+  const activeList = listId ?? mine[0]?.listId ?? lists?.[0]?._id;
+  return { lists, mine, activeList, entry: mine.find((e) => e.listId === activeList) };
+}
+
+/** Next to the title: "Add to Watchlist" until the show is on the picked list, and the list picker when there are several. */
+function ListActions({ show, listId, onPick }: { show: Doc<"shows">; listId?: Id<"lists">; onPick: (id: Id<"lists">) => void }) {
   const { isLoading } = useConvexAuth();
   const ensureUser = useEnsureUser();
-  const lists = useQuery(api.lists.mine);
-  const byShow = useEntriesByShow();
   const add = useMutation(api.lists.add);
+  const { lists, mine, activeList, entry } = useListEntry(show, listId);
+  const [error, setError] = useState<string>();
+  if (isLoading) return null;
+
+  return (
+    <div className="flex shrink-0 flex-col items-end gap-1.5">
+      <div className="flex items-center gap-2">
+        {!entry && (
+          <button
+            type="button"
+            // No account needed: an anonymous one is made on first use.
+            onClick={() => {
+              setError(undefined);
+              ensureUser()
+                .then(() => add({ showId: show._id, listId: activeList }))
+                .catch((e) => setError(errorMessage(e)));
+            }}
+            className="press inline-flex h-10 items-center gap-2 rounded-full bg-accent pl-3 pr-4 text-sm font-semibold text-bg hover:brightness-110"
+          >
+            <Icon name="add" size={18} />
+            Add to {lists?.find((l) => l._id === activeList)?.name ?? "Watchlist"}
+          </button>
+        )}
+        {lists && lists.length > 1 && (
+          <Dropdown
+            label="List"
+            value={activeList ?? ""}
+            onChange={(v) => v && onPick(v as Id<"lists">)}
+            options={lists.map((l) => [l._id, `${l.name}${mine.some((e) => e.listId === l._id) ? " ✓" : ""}`] as const)}
+            highlight={false}
+          />
+        )}
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }) {
+  const { isLoading } = useConvexAuth();
   const update = useMutation(api.lists.update);
   const removeEntry = useMutation(api.lists.removeEntry);
-  const [listId, setListId] = useState<Id<"lists">>();
+  const { entry } = useListEntry(show, listId);
   const [error, setError] = useState<string>();
-
-  const mine = byShow.get(show._id) ?? [];
-  const activeList = listId ?? mine[0]?.listId ?? lists?.[0]?._id;
-  const entry = mine.find((e) => e.listId === activeList);
   const run = (p: Promise<unknown>) => {
     setError(undefined);
     p.catch((e) => setError(errorMessage(e)));
@@ -263,31 +315,16 @@ function Progress({ show }: { show: Doc<"shows"> }) {
 
   return (
     <section aria-labelledby="progress-title" className="flex flex-col gap-3.5">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 id="progress-title" className="eyebrow">
           Your progress
         </h3>
-        {lists && lists.length > 1 && (
-          <Dropdown
-            label="List"
-            value={activeList ?? ""}
-            onChange={(v) => v && setListId(v as Id<"lists">)}
-            options={lists.map((l) => [l._id, `${l.name}${mine.some((e) => e.listId === l._id) ? " ✓" : ""}`] as const)}
-            highlight={false}
-          />
-        )}
       </div>
 
       {!entry ? (
-        <button
-          type="button"
-          // No account needed: an anonymous one is made on first use.
-          onClick={() => run(ensureUser().then(() => add({ showId: show._id, listId: activeList })))}
-          className="press inline-flex h-11 items-center gap-2 self-start rounded-full bg-accent pl-3.5 pr-5 text-sm font-semibold text-bg hover:brightness-110"
-        >
-          <Icon name="add" size={18} />
-          Add to {lists?.find((l) => l._id === activeList)?.name ?? "Watchlist"}
-        </button>
+        <p className="rounded-[22px] border border-dashed border-line-2 px-5 py-6 text-sm text-ink-3">
+          Add it to a list (next to the title) to track episodes, rate it and set its status.
+        </p>
       ) : (
         <>
           {/* Hero card, after Hulu/Netflix's "Resume episode": what's next, one big action, the bar and what's left.
