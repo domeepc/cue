@@ -1,0 +1,355 @@
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { api } from "../../convex/_generated/api";
+import type { Doc, Id } from "../../convex/_generated/dataModel";
+import { useRequireSignIn } from "../App";
+import { DetailsHost } from "../components/DetailsHost";
+import { Icon } from "../components/icons";
+import { SharePanel } from "../components/SharePanel";
+import { cn, errorMessage, img, nextEpisode, showMeta, STATUS_LABEL, watched, type Status } from "../lib/format";
+import { Link } from "../lib/router";
+
+const TABS: Status[] = ["watching", "want", "finished", "dropped"];
+type List = NonNullable<ReturnType<typeof useQuery<typeof api.lists.mine>>>[number];
+
+export function Lists() {
+  const { isAuthenticated, isLoading } = useConvexAuth();
+  const requireSignIn = useRequireSignIn();
+  const lists = useQuery(api.lists.mine);
+  const followed = useQuery(api.shared.followed);
+  const [listId, setListId] = useState<Id<"lists">>();
+  const list = lists?.find((l) => l._id === listId) ?? lists?.[0];
+
+  if (isLoading || (isAuthenticated && lists === undefined)) {
+    return <main id="main" className="mx-auto h-[60vh] max-w-[1360px]" aria-busy="true" />;
+  }
+  if (!isAuthenticated) {
+    return (
+      <main id="main" className="mx-auto max-w-[1360px] px-4 py-24 sm:px-8">
+        <h1 className="font-display text-5xl font-semibold tracking-[-0.035em]">Your lists live here</h1>
+        <p className="mt-4 max-w-md text-ink-2">Sign in to keep a Watchlist, track episodes, and share lists with friends.</p>
+        <button type="button" onClick={() => requireSignIn()} className="press mt-8 h-12 rounded-xl bg-accent px-6 font-semibold text-bg">
+          Sign in
+        </button>
+      </main>
+    );
+  }
+
+  return (
+    <main id="main" className="mx-auto flex max-w-[1360px] flex-col gap-8 px-4 pb-20 pt-8 sm:px-8 lg:flex-row lg:items-start lg:pt-10">
+      <Sidebar lists={lists ?? []} activeId={list?._id} onPick={setListId} followed={followed ?? []} />
+      {list ? (
+        <ListView key={list._id} list={list} onDeleted={() => setListId(undefined)} />
+      ) : (
+        <section className="flex-1 rounded-3xl border border-line bg-surface p-8">
+          <h1 className="font-display text-3xl font-semibold tracking-[-0.03em]">No lists yet</h1>
+          <p className="mt-2 text-ink-2">Add a show from Discover and it lands in your Watchlist, or create a list on the left.</p>
+          <Link to="/" className="press mt-6 inline-flex h-11 items-center rounded-xl bg-accent px-5 text-sm font-semibold text-bg">
+            Discover shows
+          </Link>
+        </section>
+      )}
+    </main>
+  );
+}
+
+function Sidebar({
+  lists,
+  activeId,
+  onPick,
+  followed,
+}: {
+  lists: List[];
+  activeId?: Id<"lists">;
+  onPick: (id: Id<"lists">) => void;
+  followed: { token: string; name: string; owner: string }[];
+}) {
+  const create = useMutation(api.lists.create);
+  const [adding, setAdding] = useState(false);
+  const [error, setError] = useState<string>();
+
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const name = String(new FormData(e.currentTarget).get("name") ?? "");
+    try {
+      onPick(await create({ name }));
+      setAdding(false);
+      setError(undefined);
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+
+  const row = "press flex min-h-11 items-center justify-between gap-3 rounded-xl px-3 text-sm";
+  return (
+    <nav aria-label="Your lists" className="flex flex-col gap-1 lg:w-64 lg:shrink-0">
+      <p className="eyebrow mb-2 ml-3">Your lists</p>
+      <ul className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
+        {lists.map((l) => (
+          <li key={l._id} className="shrink-0">
+            <button
+              type="button"
+              onClick={() => onPick(l._id)}
+              aria-current={l._id === activeId || undefined}
+              className={cn(
+                row,
+                "w-full text-left",
+                l._id === activeId ? "border border-line bg-surface font-semibold text-ink" : "text-ink-2 hover:bg-surface hover:text-ink",
+              )}
+            >
+              <span className="truncate">{l.name}</span>
+              <span className="text-ink-3">{l.count}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {adding ? (
+        <form onSubmit={submit} className="mt-2 flex flex-col gap-2">
+          <label htmlFor="new-list" className="sr-only">
+            New list name
+          </label>
+          <input
+            id="new-list"
+            name="name"
+            autoFocus
+            required
+            maxLength={60}
+            placeholder="e.g. Weekend with Ana"
+            className="h-11 rounded-xl border border-line-2 bg-sunk px-3 text-sm outline-none placeholder:text-ink-3 focus:border-accent"
+            onKeyDown={(e) => e.key === "Escape" && setAdding(false)}
+          />
+          <div className="flex gap-2">
+            <button type="submit" className="press h-10 flex-1 rounded-xl bg-ink text-sm font-semibold text-bg">
+              Create
+            </button>
+            <button type="button" onClick={() => setAdding(false)} className="press h-10 rounded-xl px-3 text-sm text-ink-2 hover:bg-surface">
+              Cancel
+            </button>
+          </div>
+          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+        </form>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setAdding(true)}
+          className="press mt-2 flex h-11 items-center justify-center gap-2 rounded-xl border border-dashed border-line-2 text-sm text-ink-2 hover:border-ink-3 hover:text-ink"
+        >
+          <Icon name="addSquare" size={18} /> New list
+        </button>
+      )}
+
+      {followed.length > 0 && (
+        <>
+          <p className="eyebrow mb-2 ml-3 mt-7">Shared with you</p>
+          <ul className="flex flex-col gap-1">
+            {followed.map((f) => (
+              <li key={f.token}>
+                <Link to={`/l/${f.token}`} className={cn(row, "text-ink-2 hover:bg-surface hover:text-ink")}>
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <Icon name="group" size={18} className="shrink-0 text-ink-3" />
+                    <span className="truncate">{f.name}</span>
+                  </span>
+                  <span className="truncate text-xs text-ink-3">{f.owner}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </nav>
+  );
+}
+
+function ListView({ list, onDeleted }: { list: List; onDeleted: () => void }) {
+  const entries = useQuery(api.lists.entries, { listId: list._id });
+  const rename = useMutation(api.lists.rename);
+  const remove = useMutation(api.lists.remove);
+  const [tab, setTab] = useState<Status>();
+  const [panel, setPanel] = useState<"share" | Id<"shows"> | undefined>();
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState<string>();
+  const closePanel = useCallback(() => setPanel(undefined), []);
+
+  const counts = Object.fromEntries(TABS.map((s) => [s, entries?.filter((e) => e.status === s).length ?? 0])) as Record<Status, number>;
+  // Open on the first tab that has something in it.
+  useEffect(() => {
+    if (entries && !tab) setTab(TABS.find((s) => counts[s] > 0) ?? "want");
+  }, [entries, tab, counts]);
+  const active = tab ?? "watching";
+  const rows = entries?.filter((e) => e.status === active) ?? [];
+  const episodes = entries?.reduce((n, e) => n + watched(e, e.show?.seasons), 0) ?? 0;
+
+  const onRename = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    try {
+      await rename({ listId: list._id, name: String(new FormData(e.currentTarget).get("name") ?? "") });
+      setEditing(false);
+      setError(undefined);
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+  const onDelete = async () => {
+    if (!confirm(`Delete “${list.name}” and its ${list.count} shows? This can't be undone.`)) return;
+    await remove({ listId: list._id });
+    onDeleted();
+  };
+
+  return (
+    <div className="flex min-w-0 flex-1 flex-col gap-8 lg:flex-row lg:items-start">
+      <section className="min-w-0 flex-1">
+        <div className="mb-7 flex flex-wrap items-end justify-between gap-5">
+          <div className="min-w-0">
+            {editing ? (
+              <form onSubmit={onRename} className="flex flex-wrap items-center gap-2">
+                <label htmlFor="list-name" className="sr-only">
+                  List name
+                </label>
+                <input
+                  id="list-name"
+                  name="name"
+                  defaultValue={list.name}
+                  maxLength={60}
+                  required
+                  autoFocus
+                  onKeyDown={(e) => e.key === "Escape" && setEditing(false)}
+                  className="h-14 min-w-0 rounded-xl border border-line-2 bg-sunk px-3 font-display text-3xl font-semibold tracking-[-0.03em] outline-none focus:border-accent"
+                />
+                <button type="submit" className="press h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-bg">
+                  Save
+                </button>
+              </form>
+            ) : (
+              <div className="flex items-center gap-2">
+                <h1 className="truncate font-display text-[clamp(2.25rem,4vw,3.25rem)] font-semibold leading-none tracking-[-0.035em]">{list.name}</h1>
+                <button
+                  type="button"
+                  onClick={() => setEditing(true)}
+                  aria-label="Rename list"
+                  className="press flex size-11 shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-surface hover:text-ink"
+                >
+                  <Icon name="pen" size={18} />
+                </button>
+              </div>
+            )}
+            {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
+            <p className="mt-2.5 text-[15px] text-ink-2">
+              {list.count} show{list.count === 1 ? "" : "s"} · {counts.watching} in progress · {episodes} episodes watched
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={onDelete}
+              aria-label="Delete list"
+              className="press flex size-11 items-center justify-center rounded-xl border border-line-2 text-ink-3 hover:border-danger/50 hover:text-danger"
+            >
+              <Icon name="trash" size={18} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setPanel(panel === "share" ? undefined : "share")}
+              aria-expanded={panel === "share"}
+              className="press flex h-11 items-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-bg"
+            >
+              <Icon name="share" size={18} /> Share list
+            </button>
+          </div>
+        </div>
+
+        <div role="tablist" aria-label="Status" className="mb-5 inline-flex max-w-full gap-1 overflow-x-auto rounded-2xl border border-line bg-sunk p-1">
+          {TABS.map((s) => (
+            <button
+              key={s}
+              type="button"
+              role="tab"
+              aria-selected={active === s}
+              aria-controls="list-rows"
+              onClick={() => setTab(s)}
+              className={cn("press h-10 shrink-0 rounded-xl px-3.5 text-[13px] font-semibold", active === s ? "bg-line text-ink" : "text-ink-3 hover:text-ink")}
+            >
+              {STATUS_LABEL[s]} <span className="font-medium opacity-60">{counts[s]}</span>
+            </button>
+          ))}
+        </div>
+
+        <div id="list-rows" role="tabpanel" aria-busy={!entries} className="flex flex-col border-t border-hover">
+          {!entries ? (
+            Array.from({ length: 3 }, (_, i) => <div key={i} className="skeleton my-2 h-24 rounded-xl" aria-hidden />)
+          ) : rows.length === 0 ? (
+            <p className="py-10 text-center text-ink-2">
+              Nothing marked “{STATUS_LABEL[active]}” yet.{" "}
+              <Link to="/" className="font-semibold text-accent underline-offset-4 hover:underline">
+                Find a show
+              </Link>
+            </p>
+          ) : (
+            rows.map((e) => <Row key={e._id} entry={e} onOpen={() => setPanel(e.showId)} />)
+          )}
+        </div>
+      </section>
+
+      {panel === "share" ? (
+        <SharePanel list={list} onClose={closePanel} />
+      ) : (
+        <DetailsHost showId={panel} onClose={closePanel} />
+      )}
+    </div>
+  );
+}
+
+function Row({ entry, onOpen }: { entry: Doc<"entries"> & { show: Doc<"shows"> | null }; onOpen: () => void }) {
+  const update = useMutation(api.lists.update);
+  const show = entry.show!;
+  const seasons = show.seasons;
+  const total = seasons?.reduce((a, b) => a + b, 0) ?? 0;
+  const seen = watched(entry, seasons);
+  const next = show.type === "tv" && entry.status !== "finished" ? nextEpisode(entry, seasons) : null;
+  const pct = entry.status === "finished" ? 100 : total ? (seen / total) * 100 : 0;
+  const progress =
+    entry.status === "finished"
+      ? `Finished${entry.rating ? ` · rated ${entry.rating}` : ""}`
+      : show.type === "tv" && seasons?.length
+        ? entry.episode === 0 && entry.season === 1
+          ? "Not started"
+          : `S${entry.season} · E${entry.episode} of ${seasons[entry.season - 1] ?? "?"}`
+        : "Not started";
+  const service = show.providers?.items.find((p) => p.kinds.includes("Stream"))?.name ?? show.providers?.items[0]?.name;
+
+  return (
+    <div className="flex flex-wrap items-center gap-4 rounded-xl border-b border-hover px-2 py-4 transition-colors hover:bg-surface sm:gap-5 sm:px-3">
+      <button type="button" onClick={onOpen} className="flex min-w-0 flex-[1_1_240px] items-center gap-4 text-left" aria-label={`Details for ${show.title}`}>
+        {show.posterPath ? (
+          <img src={img(show.posterPath, "w185")} alt="" width={56} height={84} loading="lazy" decoding="async" className="h-[84px] w-14 shrink-0 rounded-[10px] object-cover ring-1 ring-white/[0.06]" />
+        ) : (
+          <span className="h-[84px] w-14 shrink-0 rounded-[10px] bg-raised" aria-hidden />
+        )}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-base font-semibold">{show.title}</span>
+          <span className="mt-0.5 block text-[13px] text-ink-3">{showMeta(show)}</span>
+          <span className="mt-2.5 flex max-w-sm items-center gap-2.5">
+            <span className="h-[5px] flex-1 overflow-hidden rounded-full bg-line">
+              <span className={cn("block h-full rounded-full", pct === 100 ? "bg-done" : "bg-accent")} style={{ width: `${pct}%` }} />
+            </span>
+            <span className="whitespace-nowrap text-xs text-ink-2">{progress}</span>
+          </span>
+        </span>
+      </button>
+      {service && <span className="rounded-full border border-line-2 px-2.5 py-1.5 text-[13px] text-ink-2">{service}</span>}
+      {next ? (
+        <button
+          type="button"
+          onClick={() => update({ entryId: entry._id, ...next, ...(entry.status === "want" ? { status: "watching" as const } : {}) })}
+          className="press flex h-11 items-center gap-2 rounded-xl border border-line-2 bg-raised px-3.5 text-[13px] font-semibold hover:bg-hover"
+        >
+          <Icon name="check" size={16} className="text-accent" />
+          Watched S{next.season} E{next.episode}
+        </button>
+      ) : (
+        <button type="button" onClick={onOpen} className="press flex h-11 items-center gap-2 rounded-xl border border-line-2 bg-raised px-3.5 text-[13px] font-semibold hover:bg-hover">
+          Where to watch <Icon name="open" size={14} />
+        </button>
+      )}
+    </div>
+  );
+}

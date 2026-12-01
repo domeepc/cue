@@ -1,0 +1,106 @@
+/// <reference types="vite/client" />
+import { convexTest } from "convex-test";
+import { expect, test } from "vitest";
+import { api } from "../convex/_generated/api";
+import schema from "../convex/schema";
+
+const modules = import.meta.glob("../convex/**/*.*s");
+
+async function setup() {
+  const t = convexTest(schema, modules);
+  const [ana, ivo] = await t.run(async (ctx) => [
+    await ctx.db.insert("users", { name: "Ana", email: "ana@example.com" }),
+    await ctx.db.insert("users", { name: "Ivo", email: "ivo@example.com" }),
+  ]);
+  const show = await t.run((ctx) =>
+    ctx.db.insert("shows", { tmdbId: 1, type: "tv", title: "Overclock", overview: "", rating: 8.9, voteCount: 5, seasons: [10, 8] }),
+  );
+  const asAna = t.withIdentity({ subject: `${ana}|s1` });
+  const asIvo = t.withIdentity({ subject: `${ivo}|s2` });
+  return { t, ana, ivo, show, asAna, asIvo };
+}
+
+test("adding a show creates a Watchlist and is idempotent", async () => {
+  const { asAna, show } = await setup();
+  const e1 = await asAna.mutation(api.lists.add, { showId: show });
+  const e2 = await asAna.mutation(api.lists.add, { showId: show });
+  expect(e1).toBe(e2);
+  const lists = await asAna.query(api.lists.mine, {});
+  expect(lists?.map((l) => [l.name, l.count, l.visibility])).toEqual([["Watchlist", 1, "private"]]);
+});
+
+test("signed-out users and other users cannot touch a list", async () => {
+  const { t, asAna, asIvo, show } = await setup();
+  const entryId = await asAna.mutation(api.lists.add, { showId: show });
+  const [list] = (await asAna.query(api.lists.mine, {}))!;
+
+  await expect(t.mutation(api.lists.add, { showId: show })).rejects.toThrow(/Sign in/);
+  await expect(asIvo.query(api.lists.entries, { listId: list._id })).rejects.toThrow(/not found/);
+  await expect(asIvo.mutation(api.lists.rename, { listId: list._id, name: "mine now" })).rejects.toThrow(/not found/);
+  await expect(asIvo.mutation(api.lists.update, { entryId, status: "dropped" })).rejects.toThrow(/not found/);
+  await expect(asIvo.mutation(api.lists.removeEntry, { entryId })).rejects.toThrow(/not found/);
+  await expect(asIvo.mutation(api.lists.setSharing, { listId: list._id, visibility: "link" })).rejects.toThrow(/not found/);
+  await expect(asIvo.mutation(api.lists.add, { showId: show, listId: list._id })).rejects.toThrow(/not found/);
+  expect(await asIvo.query(api.lists.myEntries, {})).toEqual([]);
+});
+
+test("inputs are validated", async () => {
+  const { asAna, show } = await setup();
+  const entryId = await asAna.mutation(api.lists.add, { showId: show });
+  await expect(asAna.mutation(api.lists.create, { name: "   " })).rejects.toThrow(/1–60/);
+  await expect(asAna.mutation(api.lists.create, { name: "x".repeat(61) })).rejects.toThrow(/1–60/);
+  await expect(asAna.mutation(api.lists.update, { entryId, rating: 11 })).rejects.toThrow(/Rating/);
+  await expect(asAna.mutation(api.lists.update, { entryId, episode: 1.5 })).rejects.toThrow(/Episode/);
+});
+
+test("shared view respects visibility and privacy switches and leaks no ids", async () => {
+  const { t, asAna, asIvo, show } = await setup();
+  const entryId = await asAna.mutation(api.lists.add, { showId: show });
+  await asAna.mutation(api.lists.update, { entryId, status: "watching", season: 2, episode: 4, rating: 9 });
+  const [list] = (await asAna.query(api.lists.mine, {}))!;
+  const token = list.shareToken;
+  expect(token).toMatch(/^[\w-]{22}$/);
+
+  // Private by default.
+  expect(await t.query(api.shared.view, { token })).toBeNull();
+
+  await asAna.mutation(api.lists.setSharing, { listId: list._id, visibility: "link", showRatings: false });
+  const view = await t.query(api.shared.view, { token });
+  expect(view?.owner).toBe("Ana");
+  expect(view?.entries[0]).toMatchObject({ status: "watching", season: 2, episode: 4 });
+  expect(view?.entries[0]).not.toHaveProperty("myRating");
+  const json = JSON.stringify(view);
+  for (const secret of [list._id, list.ownerId, entryId, "ana@example.com"]) expect(json).not.toContain(secret);
+
+  await asAna.mutation(api.lists.setSharing, { listId: list._id, showProgress: false });
+  expect((await t.query(api.shared.view, { token }))?.entries[0]).not.toHaveProperty("season");
+
+  await asAna.mutation(api.lists.update, { entryId, status: "dropped" });
+  expect((await asIvo.query(api.shared.view, { token }))?.entries).toEqual([]);
+});
+
+test("resetting the link revokes the old token and follows", async () => {
+  const { asAna, asIvo, show } = await setup();
+  await asAna.mutation(api.lists.add, { showId: show });
+  const [list] = (await asAna.query(api.lists.mine, {}))!;
+  await asAna.mutation(api.lists.setSharing, { listId: list._id, visibility: "link" });
+
+  await asIvo.mutation(api.shared.follow, { token: list.shareToken });
+  expect((await asIvo.query(api.shared.followed, {})).map((f) => f.name)).toEqual(["Watchlist"]);
+  expect((await asAna.query(api.lists.mine, {}))![0].followers).toBe(1);
+
+  await asAna.mutation(api.lists.resetLink, { listId: list._id });
+  expect(await asIvo.query(api.shared.view, { token: list.shareToken })).toBeNull();
+  expect(await asIvo.query(api.shared.followed, {})).toEqual([]);
+  await expect(asIvo.mutation(api.shared.saveCopy, { token: list.shareToken })).rejects.toThrow(/no longer works/);
+});
+
+test("save a copy creates the viewer's own list", async () => {
+  const { asAna, asIvo, show } = await setup();
+  await asAna.mutation(api.lists.add, { showId: show });
+  const [list] = (await asAna.query(api.lists.mine, {}))!;
+  await asAna.mutation(api.lists.setSharing, { listId: list._id, visibility: "link" });
+  await asIvo.mutation(api.shared.saveCopy, { token: list.shareToken });
+  const ivoLists = await asIvo.query(api.lists.mine, {});
+  expect(ivoLists?.map((l) => [l.name, l.count])).toEqual([["Watchlist (copy)", 1]]);
+});

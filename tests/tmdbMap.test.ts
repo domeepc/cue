@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { mapDetails, mapItem, mapProviders, safeLink } from "../convex/tmdbMap.ts";
+
+test("mapItem maps tv and movie, drops people and junk", () => {
+  assert.deepEqual(
+    mapItem({ media_type: "tv", id: 1, name: "Show", first_air_date: "2024-05-01", poster_path: "/p.jpg", vote_average: 8.66, vote_count: 10, overview: "o" }),
+    { tmdbId: 1, type: "tv", title: "Show", year: "2024", posterPath: "/p.jpg", backdropPath: undefined, overview: "o", rating: 8.7, voteCount: 10 },
+  );
+  assert.equal(mapItem({ id: 2, title: "Film" }, "movie")?.type, "movie");
+  assert.equal(mapItem({ media_type: "person", id: 3, name: "X" }), null);
+  assert.equal(mapItem({ media_type: "tv", id: "4", name: "X" }), null);
+  assert.equal(mapItem({ media_type: "tv", id: 5, name: "X", poster_path: "javascript:alert(1)" })?.posterPath, undefined);
+});
+
+test("safeLink only allows https", () => {
+  assert.equal(safeLink("https://www.themoviedb.org/tv/1/watch?locale=HR"), "https://www.themoviedb.org/tv/1/watch?locale=HR");
+  assert.equal(safeLink("javascript:alert(1)"), undefined);
+  assert.equal(safeLink("http://x.com"), undefined);
+  assert.equal(safeLink(42), undefined);
+});
+
+test("mapProviders merges kinds per service", () => {
+  const r = mapProviders({
+    link: "https://x.org/watch",
+    flatrate: [{ provider_id: 8, provider_name: "Netflix", logo_path: "/n.jpg" }],
+    rent: [{ provider_id: 2, provider_name: "Apple TV", logo_path: "/a.jpg" }],
+    buy: [{ provider_id: 2, provider_name: "Apple TV", logo_path: "/a.jpg" }],
+  });
+  assert.equal(r.link, "https://x.org/watch");
+  assert.deepEqual(r.items.map((i) => [i.name, i.kinds]), [["Netflix", ["Stream"]], ["Apple TV", ["Rent", "Buy"]]]);
+  assert.deepEqual(mapProviders(undefined), { link: undefined, items: [] });
+});
+
+test("mapDetails orders seasons and skips specials", () => {
+  const d = mapDetails(
+    { id: 1, name: "S", seasons: [{ season_number: 2, episode_count: 8 }, { season_number: 0, episode_count: 3 }, { season_number: 1, episode_count: 10 }] },
+    "tv",
+  );
+  assert.deepEqual(d.seasons, [10, 8]);
+  assert.equal(mapDetails({ id: 1, title: "F", runtime: 104 }, "movie").runtime, 104);
+});
