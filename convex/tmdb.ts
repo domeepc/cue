@@ -3,7 +3,7 @@ import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery, query } from "./_generated/server";
 import { showType } from "./schema";
-import { discoverParams, mapDetails, mapItem, type ShowFields } from "./tmdbMap";
+import { discoverParams, genreId, interleave, mapDetails, mapItem, type ShowFields, type ShowType } from "./tmdbMap";
 
 const BROWSE_TTL = 60 * 60 * 1000; // 1 h
 const DETAILS_TTL = 24 * 60 * 60 * 1000; // plan: refresh providers after 24 h
@@ -12,7 +12,7 @@ const mode = v.union(v.literal("trending"), v.literal("series"), v.literal("film
 const BROWSE_PATH = { trending: "/trending/all/week", series: "/trending/tv/week", films: "/trending/movie/week" };
 const MODE_TYPE = { trending: undefined, series: "tv", films: "movie" } as const;
 const filters = v.object({
-  genre: v.optional(v.number()),
+  genre: v.optional(v.string()), // category slug from GENRES
   decade: v.optional(v.number()),
   minRating: v.optional(v.number()),
   sort: v.optional(v.union(v.literal("popular"), v.literal("rating"), v.literal("newest"))),
@@ -45,32 +45,44 @@ async function tmdb(path: string, params: Record<string, string> = {}) {
   return res.json();
 }
 
-/** Discover grid: trending by type, filtered by type, or a title search. Results are cached for an hour. */
+/** Discover grid: trending, filtered browsing (one type, or series and films mixed), or a title search. Cached for an hour. */
 export const browse = action({
   args: { mode, query: v.optional(v.string()), filters: v.optional(filters) },
   handler: async (ctx, args): Promise<Doc<"shows">[]> => {
     const q = (args.query ?? "").trim().toLowerCase().replace(/\s+/g, " ").slice(0, 100);
     const searching = q.length >= 2;
     const want = MODE_TYPE[args.mode];
-    // Filters apply to series and films only; search ignores them.
-    const discover = !searching && want ? discoverParams(want, args.filters ?? {}, new Date().toISOString().slice(0, 10)) : null;
+    const f = args.filters ?? {};
+    // Trending + a genre mixes series and films, skipping a type that has no such genre (e.g. Horror series).
+    const types: ShowType[] = want ? [want] : (["tv", "movie"] as const).filter((t) => !f.genre || genreId(f.genre, t));
+    const today = new Date().toISOString().slice(0, 10);
+    // Search ignores filters; with no filter set, browsing stays on trending.
+    const discover = searching
+      ? []
+      : types.flatMap((t) => {
+          const p = discoverParams(t, f, today);
+          return p ? [{ type: t, params: p }] : [];
+        });
     const key = searching
       ? `search:${args.mode}:${q}`
-      : discover
-        ? `discover:${want}:${new URLSearchParams(discover)}`
+      : discover.length
+        ? `discover:${discover.map((d) => `${d.type}?${new URLSearchParams(d.params)}`).join("|")}`
         : `browse:${args.mode}`;
     const cached = await ctx.runQuery(internal.tmdb.cached, { key, since: Date.now() - BROWSE_TTL });
     if (cached) return cached;
 
-    const json = searching
-      ? await tmdb("/search/multi", { query: q, include_adult: "false" })
-      : discover
-        ? await tmdb(`/discover/${want}`, discover)
-        : await tmdb(BROWSE_PATH[args.mode]);
-    const items = (Array.isArray(json?.results) ? json.results : [])
-      .map((r: unknown) => mapItem(r, searching ? undefined : want))
-      .filter((s: ShowFields | null): s is ShowFields => s !== null && (!want || s.type === want))
-      .slice(0, 20);
+    const results = (json: any, type?: ShowType) =>
+      (Array.isArray(json?.results) ? json.results : [])
+        .map((r: unknown) => mapItem(r, type))
+        .filter((s: ShowFields | null): s is ShowFields => s !== null && (!want || s.type === want));
+    // shortcut: mixed lists alternate series and films instead of a true merged ranking; fine for 20 items.
+    const items = (
+      searching
+        ? results(await tmdb("/search/multi", { query: q, include_adult: "false" }))
+        : discover.length
+          ? interleave(await Promise.all(discover.map(async (d) => results(await tmdb(`/discover/${d.type}`, d.params), d.type))))
+          : results(await tmdb(BROWSE_PATH[args.mode]), want)
+    ).slice(0, 20);
     return await ctx.runMutation(internal.tmdb.store, { key, items });
   },
 });

@@ -9,19 +9,16 @@ import { PosterCard } from "../components/PosterCard";
 import { cn, errorMessage, img } from "../lib/format";
 import { useDebounced, useEntriesByShow, useMediaQuery } from "../lib/hooks";
 import { navigate, setSearchParams, useSearchParam } from "../lib/router";
+import { genreId, GENRES } from "../../convex/tmdbMap";
 
 type Mode = "trending" | "series" | "films";
+const MODE_TYPE = { trending: undefined, series: "tv", films: "movie" } as const;
 const MODES: { id: Mode; label: string }[] = [
   { id: "trending", label: "Trending" },
   { id: "series", label: "Series" },
   { id: "films", label: "Films" },
 ];
 type Option = readonly [value: string | number, label: string];
-// shortcut: TMDB genre ids are hardcoded; fetch /genre/{type}/list if TMDB adds genres.
-const GENRES: Record<"tv" | "movie", Option[]> = {
-  movie: [[28, "Action"], [12, "Adventure"], [16, "Animation"], [35, "Comedy"], [80, "Crime"], [99, "Documentary"], [18, "Drama"], [10751, "Family"], [14, "Fantasy"], [36, "History"], [27, "Horror"], [10402, "Music"], [9648, "Mystery"], [10749, "Romance"], [878, "Science fiction"], [53, "Thriller"], [10752, "War"], [37, "Western"]],
-  tv: [[10759, "Action & adventure"], [16, "Animation"], [35, "Comedy"], [80, "Crime"], [99, "Documentary"], [18, "Drama"], [10751, "Family"], [10762, "Kids"], [9648, "Mystery"], [10764, "Reality"], [10765, "Sci-fi & fantasy"], [10768, "War & politics"], [37, "Western"]],
-};
 const DECADES: Option[] = [2020, 2010, 2000, 1990, 1980, 1970, 1960].map((d) => [d, `${d}s`]);
 const RATINGS: Option[] = [[8, "8+ rating"], [7, "7+ rating"], [6, "6+ rating"]];
 const SORTS: Option[] = [["popular", "Most popular"], ["rating", "Top rated"], ["newest", "Newest"]];
@@ -42,12 +39,13 @@ export function Discover() {
   const sortParam = useSearchParam("sort");
   const sort = sortParam === "rating" || sortParam === "newest" ? sortParam : undefined;
   const searching = query.length >= 2;
-  const filterable = mode !== "trending" && !searching;
+  const filterable = !searching;
+  const type = MODE_TYPE[mode];
 
   const args = {
     mode,
     query: query || undefined,
-    filters: filterable ? { genre: num(genre), decade: num(decade), minRating: num(rating), sort } : undefined,
+    filters: filterable ? { genre: genre || undefined, decade: num(decade), minRating: num(rating), sort } : undefined,
   };
   const key = JSON.stringify(args);
   const [attempt, setAttempt] = useState(0);
@@ -84,8 +82,11 @@ export function Discover() {
                 key={m.id}
                 type="button"
                 aria-pressed={mode === m.id}
-                // Genre ids differ between series and films, so a type switch clears the genre.
-                onClick={() => setSearchParams({ type: m.id === "trending" ? undefined : m.id, genre: undefined })}
+                // Keep the genre unless the new type doesn't have it (e.g. Horror on Series).
+                onClick={() => {
+                  const t = MODE_TYPE[m.id];
+                  setSearchParams({ type: t ? m.id : undefined, genre: t && !genreId(genre, t) ? undefined : genre || undefined });
+                }}
                 className={cn(
                   "press h-10 rounded-full px-4 text-sm font-medium",
                   mode === m.id ? "bg-ink text-bg" : "border border-line-2 text-ink-2 hover:bg-hover hover:text-ink",
@@ -102,8 +103,29 @@ export function Discover() {
           )}
         </div>
         {filterable && (
+          <div
+            className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
+            role="group"
+            aria-label="Genre"
+          >
+            {[["", "All"] as const, ...Object.entries(GENRES).filter(([slug]) => !type || genreId(slug, type)).map(([slug, g]) => [slug, g.label] as const)].map(([slug, label]) => (
+              <button
+                key={slug}
+                type="button"
+                aria-pressed={genre === slug}
+                onClick={() => setSearchParams({ genre: slug || undefined })}
+                className={cn(
+                  "press h-9 shrink-0 rounded-full px-3.5 text-[13px] font-medium",
+                  genre === slug ? "bg-accent text-bg" : "border border-line-2 text-ink-2 hover:bg-hover hover:text-ink",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        {filterable && (
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filters">
-            <Select label="Genre" value={genre} onChange={(v) => setSearchParams({ genre: v })} options={[["", "All genres"], ...GENRES[mode === "series" ? "tv" : "movie"]]} />
             <Select label="Decade" value={decade} onChange={(v) => setSearchParams({ decade: v })} options={[["", "Any year"], ...DECADES]} />
             <Select label="Minimum rating" value={rating} onChange={(v) => setSearchParams({ rating: v })} options={[["", "Any rating"], ...RATINGS]} />
             <Select label="Sort by" value={sort ?? "popular"} onChange={(v) => setSearchParams({ sort: v === "popular" ? undefined : v })} options={SORTS} />

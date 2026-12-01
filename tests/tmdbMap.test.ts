@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { discoverParams, mapDetails, mapItem, mapProviders, safeLink } from "../convex/tmdbMap.ts";
+import { discoverParams, genreId, interleave, mapDetails, mapItem, mapProviders, safeLink } from "../convex/tmdbMap.ts";
 
 test("mapItem maps tv and movie, drops people and junk", () => {
   assert.deepEqual(
@@ -43,8 +43,8 @@ test("mapDetails orders seasons and skips specials", () => {
 
 test("discoverParams builds TMDB discover params and ignores junk", () => {
   assert.equal(discoverParams("tv", {}, "2026-12-01"), null);
-  assert.equal(discoverParams("tv", { genre: -1, decade: 1995, minRating: 11, sort: "popular" }, "2026-12-01"), null);
-  assert.deepEqual(discoverParams("movie", { genre: 28, decade: 1990, minRating: 7, sort: "rating" }, "2026-12-01"), {
+  assert.equal(discoverParams("tv", { genre: "horror", decade: 1995, minRating: 11, sort: "popular" }, "2026-12-01"), null);
+  assert.deepEqual(discoverParams("movie", { genre: "action", decade: 1990, minRating: 7, sort: "rating" }, "2026-12-01"), {
     include_adult: "false",
     sort_by: "vote_average.desc",
     "vote_count.gte": "200",
@@ -60,4 +60,16 @@ test("discoverParams builds TMDB discover params and ignores junk", () => {
     "first_air_date.lte": "2026-12-01",
     "first_air_date.gte": "2020-01-01",
   });
+});
+
+test("genreId maps categories per type and rejects unknown slugs", () => {
+  assert.equal(genreId("action", "tv"), 10759);
+  assert.equal(genreId("horror", "tv"), undefined);
+  assert.equal(genreId("constructor", "movie"), undefined);
+  assert.equal(genreId(undefined, "movie"), undefined);
+});
+
+test("interleave alternates lists and keeps the tail", () => {
+  assert.deepEqual(interleave<number | string>([[1, 2, 3], ["a"]]), [1, "a", 2, 3]);
+  assert.deepEqual(interleave([]), []);
 });

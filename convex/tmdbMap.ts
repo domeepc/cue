@@ -91,14 +91,48 @@ export function mapDetails(raw: any, type: ShowType) {
 }
 
 export type Sort = "popular" | "rating" | "newest";
-export type Filters = { genre?: number; decade?: number; minRating?: number; sort?: Sort };
+export type Filters = { genre?: string; decade?: number; minRating?: number; sort?: Sort };
+
+// One category per chip, mapped to TMDB's per-type genre ids (series lump some together, e.g. Sci-fi & Fantasy).
+// shortcut: ids are hardcoded; fetch /genre/{type}/list if TMDB adds genres.
+export const GENRES: Record<string, { label: string; movie?: number; tv?: number }> = {
+  action: { label: "Action", movie: 28, tv: 10759 },
+  adventure: { label: "Adventure", movie: 12, tv: 10759 },
+  animation: { label: "Animation", movie: 16, tv: 16 },
+  comedy: { label: "Comedy", movie: 35, tv: 35 },
+  crime: { label: "Crime", movie: 80, tv: 80 },
+  documentary: { label: "Documentary", movie: 99, tv: 99 },
+  drama: { label: "Drama", movie: 18, tv: 18 },
+  family: { label: "Family", movie: 10751, tv: 10751 },
+  fantasy: { label: "Fantasy", movie: 14, tv: 10765 },
+  "sci-fi": { label: "Sci-fi", movie: 878, tv: 10765 },
+  horror: { label: "Horror", movie: 27 },
+  thriller: { label: "Thriller", movie: 53 },
+  mystery: { label: "Mystery", movie: 9648, tv: 9648 },
+  romance: { label: "Romance", movie: 10749 },
+  history: { label: "History", movie: 36 },
+  war: { label: "War", movie: 10752, tv: 10768 },
+  western: { label: "Western", movie: 37, tv: 37 },
+  music: { label: "Music", movie: 10402 },
+  kids: { label: "Kids", tv: 10762 },
+  reality: { label: "Reality", tv: 10764 },
+};
+
+/** TMDB genre id for a category slug and type; undefined when unknown or that type has no such genre. */
+export const genreId = (slug: string | undefined, type: ShowType) =>
+  slug && Object.hasOwn(GENRES, slug) ? GENRES[slug][type] : undefined;
+
+/** Alternates items from several ranked lists: a1, b1, a2, b2, … */
+export const interleave = <T>(lists: T[][]): T[] =>
+  Array.from({ length: Math.max(0, ...lists.map((l) => l.length)) }, (_, i) => lists.flatMap((l) => (i < l.length ? [l[i]] : [])))
+    .flat();
 
 /**
  * TMDB /discover params for the filters, or null when none is set (the caller then shows trending).
  * Out-of-range values are dropped rather than trusted. `today` is YYYY-MM-DD and hides unreleased titles.
  */
 export function discoverParams(type: ShowType, f: Filters, today: string): Record<string, string> | null {
-  const genre = Number.isInteger(f.genre) && f.genre! > 0 ? f.genre : undefined;
+  const genre = genreId(f.genre, type);
   const decade = Number.isInteger(f.decade) && f.decade! % 10 === 0 && f.decade! >= 1900 && f.decade! <= 2100 ? f.decade : undefined;
   const minRating = f.minRating! > 0 && f.minRating! <= 10 ? f.minRating : undefined;
   const sort = f.sort ?? "popular";
