@@ -12,6 +12,19 @@ const PLUS = "M12 5L12 19M5 12L19 12";
 const CHECK = "M5 12.5L9.5 17M9.5 17L19 7";
 
 /** An 18px version of the show page's score ring: filled to the rating, coloured red to green. */
+/** Frosted 36px pill with the score ring and coloured number. 18px radius: place it 6px from a 24px corner. */
+export function RatingPill({ rating, className }: { rating: number; className?: string }) {
+  return (
+    <span className={cn("flex h-9 items-center gap-1.5 rounded-full bg-black/55 pl-2 pr-3 text-[15px] font-semibold tabular-nums ring-1 ring-white/20 backdrop-blur-md", className)}>
+      <ScoreRing rating={rating} />
+      <span style={{ color: scoreColor(rating) }}>
+        <span className="sr-only">Rated </span>
+        {rating.toFixed(1)}
+      </span>
+    </span>
+  );
+}
+
 function ScoreRing({ rating }: { rating: number }) {
   const color = scoreColor(rating);
   return (
@@ -93,15 +106,7 @@ export function PosterCard({
             )}
             {/* Bottom gradient: the rating (left) and the + (right) sit on it, readable on any poster. */}
             <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black via-black/60 to-transparent" />
-            {show.rating > 0 && (
-              <span className="absolute bottom-1.5 left-1.5 flex h-9 items-center gap-1.5 rounded-full bg-black/55 pl-2 pr-3 text-[15px] font-semibold tabular-nums ring-1 ring-white/20 backdrop-blur-md">
-                <ScoreRing rating={show.rating} />
-                <span style={{ color: scoreColor(show.rating) }}>
-                  <span className="sr-only">Rated </span>
-                  {show.rating.toFixed(1)}
-                </span>
-              </span>
-            )}
+            {show.rating > 0 && <RatingPill rating={show.rating} className="absolute bottom-1.5 left-1.5" />}
           </Link>
           <button
             type="button"

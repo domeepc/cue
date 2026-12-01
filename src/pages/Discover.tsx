@@ -6,7 +6,7 @@ import type { Doc } from "../../convex/_generated/dataModel";
 import { Dropdown, type DropdownOption } from "../components/Dropdown";
 import { Icon } from "../components/icons";
 import { BlurFade } from "../components/magicui/blur-fade";
-import { PosterCard } from "../components/PosterCard";
+import { PosterCard, RatingPill } from "../components/PosterCard";
 import { cn, errorMessage, img } from "../lib/format";
 import { useDebounced, useEntriesByShow, useMediaQuery } from "../lib/hooks";
 import { regionName, useRegion } from "../lib/region";
@@ -339,22 +339,27 @@ function FanPoster({ show, index, x, y, onOpen }: { show: Doc<"shows">; index: n
           whileHover={{ y: -14, scale: 1.04 }}
           whileTap={{ scale: 0.98 }}
           transition={{ type: "spring", bounce: 0.2, duration: 0.45 }}
-          className="group relative block w-full overflow-hidden rounded-[22px] shadow-[0_30px_70px_-10px_rgba(0,0,0,0.75)] ring-1 ring-white/15"
+          // Concentric with the rating pill: its 18px radius + 6px padding = 24px corners.
+          className="group relative block w-full overflow-hidden rounded-[24px] shadow-[0_30px_70px_-10px_rgba(0,0,0,0.75)] ring-1 ring-white/15"
         >
           <img src={img(show.posterPath, "w500")} alt="" width={500} height={750} fetchPriority="high" className="aspect-[2/3] w-full object-cover" />
           {/* Glossy edge light, like a printed card. */}
           <span aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/20 via-transparent to-transparent mix-blend-overlay" />
+          {/* Hover/focus only: the gradient, then the title and year above the rating pill, all fade in together. */}
+          <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/90 via-black/45 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100" />
           <span
             aria-hidden
-            className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-start gap-1 bg-gradient-to-t from-black/90 via-black/50 to-transparent p-4 pt-12 text-left opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100"
+            className="pointer-events-none absolute inset-x-0 bottom-[54px] flex flex-col items-start gap-0.5 px-3 text-left opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100"
           >
             <span className="font-display text-base font-semibold leading-tight tracking-[-0.01em] text-white">{show.title}</span>
-            <span className="flex items-center gap-1 text-xs text-white/75">
-              <Icon name="star" size={12} className="text-accent" />
-              {show.rating ? show.rating.toFixed(1) : "–"}
-              {show.year && ` · ${show.year}`}
-            </span>
+            {show.year && <span className="text-xs text-white/75">{show.year}</span>}
           </span>
+          {show.rating > 0 && (
+            <RatingPill
+              rating={show.rating}
+              className="absolute bottom-1.5 left-1.5 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100"
+            />
+          )}
         </m.button>
       </m.div>
     </m.div>

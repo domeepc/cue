@@ -248,6 +248,23 @@
     background-position: -200% 0;
   }
 }
+/* Score rings fill up from empty to their stroke-dasharray (the real value, set inline). */
+.ring-fill {
+  animation: ring-fill 1.2s var(--ease-out-soft) 0.25s both;
+}
+.bar-fill {
+  animation: bar-fill 1s var(--ease-out-soft) both;
+}
+@keyframes bar-fill {
+  from {
+    width: 0;
+  }
+}
+@keyframes ring-fill {
+  from {
+    stroke-dasharray: 0 1;
+  }
+}
 @keyframes sheet-up {
   from {
     transform: translateY(100%);
@@ -290,6 +307,8 @@
   .hero-glow {
     animation: none;
   }
+  .ring-fill,
+  .bar-fill,
   dialog.sheet-dialog[open],
   dialog.search-sheet[open],
   dialog.search-sheet[open]::backdrop {

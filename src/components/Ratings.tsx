@@ -27,7 +27,8 @@ export function tier(rating: number, votes: number): readonly [emoji: string, la
 /** The show page's score: a ring that fills to the rating, its verdict, and the Cue love meter. */
 export function RatingDial({ show }: { show: Doc<"shows"> }) {
   const [emoji, label] = tier(show.rating, show.voteCount);
-  const rated = Boolean(show.rating) && show.voteCount >= 10;
+  // Draw the arc whenever there's a number to match; few votes only changes the label ("Too new to call").
+  const rated = show.rating > 0;
   const color = scoreColor(show.rating);
   return (
     <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-4">
@@ -35,7 +36,9 @@ export function RatingDial({ show }: { show: Doc<"shows"> }) {
         <svg viewBox="0 0 100 100" className="size-full -rotate-90 overflow-visible" aria-hidden>
           <circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" strokeWidth="9" className="text-white/[0.08]" />
           {rated && (
-            <m.circle
+            // The fill is drawn by the dash itself and only *animated* by CSS (.ring-fill), so it's always right even if
+            // the animation never runs. (Motion's pathLength depended on lazily loaded code and sometimes stayed empty.)
+            <circle
               key={show._id}
               cx="50"
               cy="50"
@@ -44,9 +47,9 @@ export function RatingDial({ show }: { show: Doc<"shows"> }) {
               stroke={color}
               strokeWidth="9"
               strokeLinecap="round"
-              initial={{ pathLength: 0 }}
-              animate={{ pathLength: show.rating / 10 }}
-              transition={{ type: "spring", bounce: 0, duration: 1.4, delay: 0.25 }}
+              pathLength={1}
+              strokeDasharray={`${show.rating / 10} 1`}
+              className="ring-fill"
               style={{ filter: `drop-shadow(0 0 6px ${color})` }}
             />
           )}
@@ -87,7 +90,8 @@ function LoveMeter({ loves, hates, className }: { loves: number; hates: number; 
         aria-valuemax={100}
         aria-valuenow={pct}
       >
-        <m.div className="h-full rounded-full bg-accent" initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ type: "spring", bounce: 0, duration: 1 }} />
+        {/* Real width inline, animated in by CSS (.bar-fill), so it can't get stuck at empty. */}
+        <div className="bar-fill h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${pct}%` }} />
       </div>
     </div>
   );
