@@ -5,6 +5,7 @@ import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { useRequireSignIn } from "../App";
 import { cn, errorMessage, img, nextEpisode, posterSrcSet, showMeta, STATUS_LABEL, timeAgo, watched, type Status } from "../lib/format";
 import { useEntriesByShow } from "../lib/hooks";
+import { providerLink } from "../lib/providers";
 import { regionName, useRegion } from "../lib/region";
 import { goBack, Link } from "../lib/router";
 import { Dropdown } from "./Dropdown";
@@ -122,6 +123,7 @@ function Providers({ show, error }: { show: Doc<"shows">; error?: string }) {
       {p && p.items.length > 0 && (
         <ul className="flex flex-col gap-2">
           {p.items.map((s) => {
+            const link = providerLink(s.name, show.title, p.link);
             const body = (
               <>
                 {s.logoPath ? (
@@ -133,9 +135,9 @@ function Providers({ show, error }: { show: Doc<"shows">; error?: string }) {
                   <span className="text-sm font-semibold">{s.name}</span>
                   <span className="text-xs text-ink-3">{s.kinds.join(" · ")}</span>
                 </span>
-                {p.link && (
+                {link && (
                   <span className="flex items-center gap-1.5 text-[13px] font-semibold text-accent">
-                    Open <Icon name="open" size={14} />
+                    {link.direct ? "Open" : "Options"} <Icon name="open" size={14} />
                   </span>
                 )}
               </>
@@ -143,13 +145,17 @@ function Providers({ show, error }: { show: Doc<"shows">; error?: string }) {
             const cls = "flex items-center gap-3 rounded-2xl border border-line-2 bg-raised px-3 py-2.5";
             return (
               <li key={s.id}>
-                {p.link ? (
+                {link ? (
                   <a
-                    href={p.link}
+                    href={link.href}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={cn(cls, "press hover:border-line-2 hover:bg-hover")}
-                    aria-label={`Open ${show.title} on ${s.name} (via JustWatch, opens in a new tab)`}
+                    aria-label={
+                      link.direct
+                        ? `Find ${show.title} on ${s.name} (opens in a new tab)`
+                        : `See how to watch ${show.title} on ${s.name}, via JustWatch (opens in a new tab)`
+                    }
                   >
                     {body}
                   </a>
@@ -163,6 +169,14 @@ function Providers({ show, error }: { show: Doc<"shows">; error?: string }) {
       )}
       <p className="mt-2.5 text-[11px] text-ink-3">
         Availability from JustWatch via TMDB{show.providersFetchedAt ? ` · checked ${timeAgo(show.providersFetchedAt)}` : ""}
+        {p?.link && p.items.length > 0 && (
+          <>
+            {" · "}
+            <a href={p.link} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-ink">
+              all options and prices
+            </a>
+          </>
+        )}
       </p>
     </section>
   );

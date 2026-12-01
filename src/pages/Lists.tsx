@@ -6,6 +6,7 @@ import { useRequireSignIn } from "../App";
 import { Icon } from "../components/icons";
 import { SharePanel } from "../components/SharePanel";
 import { cn, errorMessage, img, nextEpisode, showMeta, STATUS_LABEL, watched, type Status } from "../lib/format";
+import { providerLink } from "../lib/providers";
 import { useRegion } from "../lib/region";
 import { Link, navigate } from "../lib/router";
 
@@ -313,6 +314,7 @@ function Row({ entry, onOpen }: { entry: Doc<"entries"> & { show: Doc<"shows"> |
   const region = useRegion(); // outside the ?. below: optional chaining would skip the hook call
   const here = show.regions?.[region];
   const service = here?.items.find((p) => p.kinds.includes("Stream"))?.name ?? here?.items[0]?.name;
+  const serviceLink = service ? providerLink(service, show.title, here?.link) : undefined;
 
   return (
     <div className="flex flex-wrap items-center gap-4 rounded-xl border-b border-hover px-2 py-4 transition-colors hover:bg-surface sm:gap-5 sm:px-3">
@@ -333,7 +335,20 @@ function Row({ entry, onOpen }: { entry: Doc<"entries"> & { show: Doc<"shows"> |
           </span>
         </span>
       </button>
-      {service && <span className="rounded-full border border-line-2 px-2.5 py-1.5 text-[13px] text-ink-2">{service}</span>}
+      {service &&
+        (serviceLink ? (
+          <a
+            href={serviceLink.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Watch ${show.title} on ${service} (opens in a new tab)`}
+            className="press flex items-center gap-1.5 rounded-full border border-line-2 px-2.5 py-1.5 text-[13px] text-ink-2 hover:border-ink-3 hover:text-ink"
+          >
+            {service} <Icon name="open" size={12} />
+          </a>
+        ) : (
+          <span className="rounded-full border border-line-2 px-2.5 py-1.5 text-[13px] text-ink-2">{service}</span>
+        ))}
       {next ? (
         <button
           type="button"
