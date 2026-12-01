@@ -1,7 +1,10 @@
 import { useAuthActions } from "@convex-dev/auth/react";
+import { useMutation, useQuery } from "convex/react";
 import { useState, type FormEvent, type Ref } from "react";
+import { api } from "../../convex/_generated/api";
 import { cn } from "../lib/format";
 import { Link } from "../lib/router";
+import { saveTransfer } from "../lib/transfer";
 import { Icon } from "./icons";
 
 /** Native <dialog>: focus trap, Esc to close and inert background come from the browser. */
@@ -9,6 +12,8 @@ const closeDialog = (e: { currentTarget: Element }) => e.currentTarget.closest("
 
 export function SignInDialog({ ref, reason }: { ref: Ref<HTMLDialogElement>; reason?: string }) {
   const { signIn } = useAuthActions();
+  const viewer = useQuery(api.users.viewer);
+  const startTransfer = useMutation(api.users.startTransfer);
   const [flow, setFlow] = useState<"signIn" | "signUp">("signIn");
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -20,6 +25,11 @@ export function SignInDialog({ ref, reason }: { ref: Ref<HTMLDialogElement>; rea
     setBusy(true);
     setError(undefined);
     try {
+      // Lists made without an account follow you into the one you sign up or in with (see App's claim).
+      if (viewer?.anonymous) {
+        const token = await startTransfer({});
+        if (token) saveTransfer(token);
+      }
       await signIn("password", new FormData(form));
       form.reset();
       dialog?.close();

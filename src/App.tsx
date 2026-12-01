@@ -1,8 +1,12 @@
-import { createContext, lazy, Suspense, useCallback, useContext, useRef, useState } from "react";
+import { useAuthActions } from "@convex-dev/auth/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { api } from "../convex/_generated/api";
 import { Header } from "./components/Header";
 import { SignInDialog } from "./components/SignInDialog";
 import { useOnline } from "./lib/hooks";
 import { Link, usePathname } from "./lib/router";
+import { takeTransfer } from "./lib/transfer";
 import { Discover } from "./pages/Discover";
 
 // Secondary routes load on demand so the Discover screen ships the least JS.
@@ -12,12 +16,55 @@ const Legal = lazy(() => import("./pages/Legal").then((m) => ({ default: m.Legal
 const Show = lazy(() => import("./components/ShowDetails").then((m) => ({ default: m.ShowDetails })));
 
 const SignInContext = createContext<(reason?: string) => void>(() => {});
-/** Opens the sign-in dialog, e.g. when a signed-out visitor taps "Add to list". */
+/** Opens the sign-in dialog, for things that need a real account (reviews, keeping lists across devices). */
 export const useRequireSignIn = () => useContext(SignInContext);
+
+const EnsureUserContext = createContext<() => Promise<void>>(async () => {});
+/**
+ * Makes sure there is a session, signing in anonymously if needed, so lists work without an account.
+ * Resolves once the server has accepted the session, so the next mutation runs as that user.
+ */
+export const useEnsureUser = () => useContext(EnsureUserContext);
+
+function useAnonymousSessions() {
+  const { signIn } = useAuthActions();
+  const { isAuthenticated } = useConvexAuth();
+  const authed = useRef(isAuthenticated);
+  const waiters = useRef<(() => void)[]>([]);
+  const pending = useRef<Promise<void> | null>(null);
+
+  useEffect(() => {
+    authed.current = isAuthenticated;
+    if (isAuthenticated) waiters.current.splice(0).forEach((resolve) => resolve());
+  }, [isAuthenticated]);
+
+  // Once a real account is signed in, pull in the lists from the anonymous session it replaced.
+  const viewer = useQuery(api.users.viewer);
+  const claim = useMutation(api.users.claimTransfer);
+  useEffect(() => {
+    if (!viewer || viewer.anonymous) return;
+    const token = takeTransfer();
+    if (token) claim({ token }).catch((e) => console.warn("Couldn't move your lists over:", e));
+  }, [viewer, claim]);
+
+  return useCallback(() => {
+    if (authed.current) return Promise.resolve();
+    // One anonymous account even if several buttons are pressed at once.
+    pending.current ??= (async () => {
+      const ready = new Promise<void>((resolve) => waiters.current.push(resolve));
+      await signIn("anonymous");
+      await ready;
+    })().finally(() => {
+      pending.current = null;
+    });
+    return pending.current;
+  }, [signIn]);
+}
 
 export function App() {
   const path = usePathname();
   const online = useOnline();
+  const ensureUser = useAnonymousSessions();
   const dialog = useRef<HTMLDialogElement>(null);
   const [reason, setReason] = useState<string>();
   const requireSignIn = useCallback((why?: string) => {
@@ -41,6 +88,7 @@ export function App() {
 
   return (
     <SignInContext.Provider value={requireSignIn}>
+      <EnsureUserContext.Provider value={ensureUser}>
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-ink focus:px-4 focus:py-2 focus:text-bg"
@@ -58,6 +106,7 @@ export function App() {
       <Suspense fallback={<div className="mx-auto h-[60vh] max-w-[1360px]" aria-busy="true" />}>{page}</Suspense>
       <Footer />
       <SignInDialog ref={dialog} reason={reason} />
+      </EnsureUserContext.Provider>
     </SignInContext.Provider>
   );
 }

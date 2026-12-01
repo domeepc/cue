@@ -60,3 +60,6 @@ export function errorMessage(e: unknown) {
   return "Something went wrong. Try again.";
 }
 
+
+/** 4/10 and below is red, 9/10 and above is green, amber in between. */
+export const scoreColor = (rating: number) => `hsl(${Math.round(Math.min(1, Math.max(0, (rating - 4) / 5)) * 120)} 78% 60%)`;

@@ -40,8 +40,17 @@ export function Dropdown({
   const selected = Math.max(0, options.findIndex(([v]) => String(v) === value));
   const tinted = highlight ?? selected > 0;
 
+  // Keep the highlighted option visible by scrolling the list itself. (scrollIntoView would also scroll
+  // every ancestor, which shifted the phone menu around the country picker.)
   useEffect(() => {
-    if (open) document.getElementById(`${id}-${active}`)?.scrollIntoView({ block: "nearest" });
+    const list = menu.current;
+    const option = open ? document.getElementById(`${id}-${active}`) : null;
+    if (!list || !option) return;
+    const pad = 6; // the list's padding
+    if (option.offsetTop < list.scrollTop) list.scrollTop = option.offsetTop - pad;
+    else if (option.offsetTop + option.offsetHeight > list.scrollTop + list.clientHeight) {
+      list.scrollTop = option.offsetTop + option.offsetHeight - list.clientHeight + pad;
+    }
   }, [open, active, id]);
 
   // Flip to the right edge when the menu would run off a narrow screen.
@@ -153,7 +162,7 @@ export function Dropdown({
                 onPointerEnter={() => setActive(i)}
                 onClick={() => pick(i)}
                 className={cn(
-                  "flex h-10 cursor-pointer items-center justify-between gap-6 rounded-xl px-3 text-sm",
+                  "flex h-10 cursor-pointer items-center justify-between gap-6 rounded-[calc(16px-6px-1px)] px-3 text-sm",
                   i === active ? "bg-hover text-ink" : "text-ink-2",
                 )}
               >

@@ -75,7 +75,8 @@ export function Discover() {
     <main id="main" className="mx-auto max-w-[1360px] px-4 pb-20 pt-10 sm:px-8 sm:pt-14">
       {!searching && <Hero shows={shows} />}
 
-      <div className="mb-7 flex flex-col gap-3">
+      {/* Above the grid: card glows and lifted cards would otherwise paint over the pills and open menus. */}
+      <div className="relative z-10 mb-7 flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex rounded-full border border-line-2 p-[3px]" role="group" aria-label="Type">
             {MODES.map((m) => (
@@ -155,7 +156,10 @@ export function Discover() {
             {Array.from({ length: 12 }, (_, i) => (
               <div key={i} className="flex flex-col gap-2.5" aria-hidden>
                 <div className="skeleton aspect-[2/3] rounded-2xl" />
-                <div className="skeleton h-4 w-3/4 rounded" />
+                <div className="mx-1 flex flex-col gap-1.5">
+                  <div className="skeleton h-4 w-3/4 rounded" />
+                  <div className="skeleton h-3 w-1/2 rounded" />
+                </div>
               </div>
             ))}
           </Grid>
@@ -233,7 +237,7 @@ function ChipRow({ label, children }: { label: string; children: React.ReactNode
 }
 
 const Grid = ({ children }: { children: React.ReactNode }) => (
-  <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-[repeat(auto-fill,minmax(168px,1fr))] sm:gap-x-5">{children}</div>
+  <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(176px,1fr))] sm:gap-x-4 sm:gap-y-7">{children}</div>
 );
 
 const HEADLINE = "Every show. Where to watch it. What you’ve seen.";

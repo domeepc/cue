@@ -16,6 +16,7 @@ import type * as reviews from "../reviews.js";
 import type * as shared from "../shared.js";
 import type * as tmdb from "../tmdb.js";
 import type * as tmdbMap from "../tmdbMap.js";
+import type * as users from "../users.js";
 
 import type {
   ApiFromModules,
@@ -32,6 +33,7 @@ declare const fullApi: ApiFromModules<{
   shared: typeof shared;
   tmdb: typeof tmdb;
   tmdbMap: typeof tmdbMap;
+  users: typeof users;
 }>;
 
 /**

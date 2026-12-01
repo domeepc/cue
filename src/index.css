@@ -96,6 +96,43 @@
       transform: translateY(-4px);
     }
   }
+  /* Magic card (after Magic UI's MagicCard): the element's 1px padding is its border. A spotlight that follows
+     the cursor (--x/--y, set in PosterCard) lights that border, and a blurred copy glows around the card. */
+  .magic-card {
+    position: relative;
+    isolation: isolate; /* no resting border: the 1px edge only shows when the spotlight lights it */
+  }
+  .magic-card::before,
+  .magic-card::after {
+    content: "";
+    position: absolute;
+    border-radius: inherit;
+    background: radial-gradient(240px circle at var(--x, 50%) var(--y, 0%), var(--color-accent), color-mix(in srgb, var(--color-accent) 35%, transparent) 40%, transparent 70%);
+    opacity: 0;
+    transition: opacity 300ms ease;
+    pointer-events: none;
+  }
+  .magic-card::before {
+    inset: 0; /* shows through the 1px padding as the lit border */
+    z-index: 0;
+  }
+  .magic-card > * {
+    position: relative;
+    z-index: 1;
+  }
+  .magic-card::after {
+    inset: -6px; /* the halo, outside the card */
+    z-index: -1;
+    filter: blur(22px);
+  }
+  @media (hover: hover) {
+    .magic-card:hover::before {
+      opacity: 1;
+    }
+    .magic-card:hover::after {
+      opacity: 0.45;
+    }
+  }
   .skeleton {
     background: linear-gradient(100deg, var(--color-surface) 40%, var(--color-raised) 50%, var(--color-surface) 60%) 0 0 / 200% 100%;
     animation: shimmer 1.4s linear infinite;

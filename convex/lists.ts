@@ -5,7 +5,7 @@ import { mutation, query, type MutationCtx } from "./_generated/server";
 import { cleanName, makeToken, requireOwnList, requireUser } from "./lib";
 import { status } from "./schema";
 
-const MAX_LISTS = 50;
+export const MAX_LISTS = 50;
 
 async function liveFollowers(ctx: MutationCtx | Parameters<typeof requireUser>[0], listId: Id<"lists">, token: string) {
   const follows = await ctx.db.query("follows").withIndex("by_list", (q) => q.eq("listId", listId)).collect();

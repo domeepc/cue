@@ -1,7 +1,7 @@
-import { useConvexAuth, useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { useEffect, useState } from "react";
 import { api } from "../../convex/_generated/api";
-import { useRequireSignIn } from "../App";
+import { useEnsureUser } from "../App";
 import { Icon } from "../components/icons";
 import { BlurFade } from "../components/magicui/blur-fade";
 import { cn, errorMessage, posterSrcSet, STATUS_LABEL } from "../lib/format";
@@ -10,8 +10,7 @@ import { Link, navigate } from "../lib/router";
 /** What a friend sees when opening a shared link. Works without an account. */
 export function Shared({ token }: { token: string }) {
   const data = useQuery(api.shared.view, { token });
-  const { isAuthenticated } = useConvexAuth();
-  const requireSignIn = useRequireSignIn();
+  const ensureUser = useEnsureUser();
   const follow = useMutation(api.shared.follow);
   const unfollow = useMutation(api.shared.unfollow);
   const saveCopy = useMutation(api.shared.saveCopy);
@@ -38,10 +37,10 @@ export function Shared({ token }: { token: string }) {
     );
   }
 
-  const act = async (fn: () => Promise<unknown>, why: string) => {
-    if (!isAuthenticated) return requireSignIn(why);
+  const act = async (fn: () => Promise<unknown>) => {
     setError(undefined);
     try {
+      await ensureUser(); // following and saving work without an account
       await fn();
     } catch (e) {
       setError(errorMessage(e));
@@ -67,7 +66,7 @@ export function Shared({ token }: { token: string }) {
             <button
               type="button"
               aria-pressed={data.following}
-              onClick={() => act(() => (data.following ? unfollow({ token }) : follow({ token })), "Sign in to follow this list.")}
+              onClick={() => act(() => (data.following ? unfollow({ token }) : follow({ token })))}
               className={cn(
                 "press flex h-12 items-center gap-2 rounded-xl px-5 text-sm font-semibold",
                 data.following ? "border border-line-2 text-ink hover:bg-hover" : "bg-ink text-bg",
@@ -88,7 +87,7 @@ export function Shared({ token }: { token: string }) {
                   } finally {
                     setSaving(false);
                   }
-                }, "Sign in to save a copy of this list.")
+                })
               }
               className="press flex h-12 items-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-bg disabled:opacity-60"
             >

@@ -2,7 +2,7 @@ import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
-import { useRequireSignIn } from "../App";
+import { useEnsureUser, useRequireSignIn } from "../App";
 import { Icon } from "../components/icons";
 import { SharePanel } from "../components/SharePanel";
 import { cn, errorMessage, img, nextEpisode, showMeta, STATUS_LABEL, watched, type Status } from "../lib/format";
@@ -16,6 +16,9 @@ type List = NonNullable<ReturnType<typeof useQuery<typeof api.lists.mine>>>[numb
 export function Lists() {
   const { isAuthenticated, isLoading } = useConvexAuth();
   const requireSignIn = useRequireSignIn();
+  const ensureUser = useEnsureUser();
+  const viewer = useQuery(api.users.viewer);
+  const [starting, setStarting] = useState(false);
   const lists = useQuery(api.lists.mine);
   const followed = useQuery(api.shared.followed);
   const [listId, setListId] = useState<Id<"lists">>();
@@ -28,15 +31,45 @@ export function Lists() {
     return (
       <main id="main" className="mx-auto max-w-[1360px] px-4 py-24 sm:px-8">
         <h1 className="font-display text-5xl font-semibold tracking-[-0.035em]">Your lists live here</h1>
-        <p className="mt-4 max-w-md text-ink-2">Sign in to keep a Watchlist, track episodes, and share lists with friends.</p>
-        <button type="button" onClick={() => requireSignIn()} className="press mt-8 h-12 rounded-xl bg-accent px-6 font-semibold text-bg">
-          Sign in
-        </button>
+        <p className="mt-4 max-w-md text-ink-2">
+          Keep a Watchlist, track episodes, and share lists with friends. No account needed to start; sign in to keep them on every device.
+        </p>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <button
+            type="button"
+            disabled={starting}
+            onClick={() => {
+              setStarting(true);
+              ensureUser().finally(() => setStarting(false));
+            }}
+            className="press h-12 rounded-xl bg-accent px-6 font-semibold text-bg disabled:opacity-60"
+          >
+            {starting ? "One moment…" : "Start without an account"}
+          </button>
+          <button type="button" onClick={() => requireSignIn()} className="press h-12 rounded-xl border border-line-2 px-6 font-semibold hover:bg-hover">
+            Sign in
+          </button>
+        </div>
       </main>
     );
   }
 
   return (
+    <>
+      {viewer?.anonymous && (
+        <div className="mx-auto max-w-[1360px] px-4 pt-6 sm:px-8">
+          <p className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/30 bg-accent/10 py-2 pl-4 pr-2 text-sm text-ink-2">
+            <span>These lists are saved in this browser only. Create a free account to keep them on every device.</span>
+            <button
+              type="button"
+              onClick={() => requireSignIn("Create an account or sign in. The lists you've made so far come with you.")}
+              className="press h-9 rounded-[calc(16px-8px-1px)] bg-accent px-3.5 text-[13px] font-semibold text-bg"
+            >
+              Keep my lists
+            </button>
+          </p>
+        </div>
+      )}
     <main id="main" className="mx-auto flex max-w-[1360px] flex-col gap-8 px-4 pb-20 pt-8 sm:px-8 lg:flex-row lg:items-start lg:pt-10">
       <Sidebar lists={lists ?? []} activeId={list?._id} onPick={setListId} followed={followed ?? []} />
       {list ? (
@@ -51,6 +84,7 @@ export function Lists() {
         </section>
       )}
     </main>
+    </>
   );
 }
 
@@ -267,7 +301,7 @@ function ListView({ list, onDeleted }: { list: List; onDeleted: () => void }) {
               aria-selected={active === s}
               aria-controls="list-rows"
               onClick={() => setTab(s)}
-              className={cn("press h-10 shrink-0 rounded-xl px-3.5 text-[13px] font-semibold", active === s ? "bg-line text-ink" : "text-ink-3 hover:text-ink")}
+              className={cn("press h-10 shrink-0 rounded-[calc(16px-4px-1px)] px-3.5 text-[13px] font-semibold", active === s ? "bg-line text-ink" : "text-ink-3 hover:text-ink")}
             >
               {STATUS_LABEL[s]} <span className="font-medium opacity-60">{counts[s]}</span>
             </button>

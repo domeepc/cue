@@ -84,6 +84,13 @@ export default defineSchema({
     .index("by_list", ["listId"])
     .index("by_list_show", ["listId", "showId"]),
 
+  // One-time hand-over of an anonymous account's lists to the account its owner signs up or in with.
+  transfers: defineTable({
+    token: v.string(),
+    fromUserId: v.id("users"),
+    expiresAt: v.number(),
+  }).index("by_token", ["token"]),
+
   // A follow holds the token it was made with, so resetting the link revokes it.
   follows: defineTable({
     listId: v.id("lists"),

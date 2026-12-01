@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc } from "../../convex/_generated/dataModel";
 import { useRequireSignIn } from "../App";
-import { cn, compact, errorMessage, timeAgo } from "../lib/format";
+import { cn, compact, errorMessage, scoreColor, timeAgo } from "../lib/format";
 import { NumberTicker } from "./magicui/number-ticker";
 
 type Verdict = "love" | "hate";
@@ -23,8 +23,6 @@ export function tier(rating: number, votes: number): readonly [emoji: string, la
   const [, emoji, label] = TIERS.find(([min]) => rating >= min)!;
   return [emoji, label];
 }
-/** 4/10 and below is red, 9/10 and above is green, amber in between. */
-const scoreColor = (rating: number) => `hsl(${Math.round(Math.min(1, Math.max(0, (rating - 4) / 5)) * 120)} 78% 60%)`;
 
 /** The show page's score: a ring that fills to the rating, its verdict, and the Cue love meter. */
 export function RatingDial({ show }: { show: Doc<"shows"> }) {
@@ -190,6 +188,7 @@ type Mine = { verdict: Verdict; text: string } | null;
 
 function Composer({ show, mine }: { show: Doc<"shows">; mine: Mine }) {
   const { isAuthenticated } = useConvexAuth();
+  const viewer = useQuery(api.users.viewer);
   const requireSignIn = useRequireSignIn();
   const save = useMutation(api.reviews.save);
   const remove = useMutation(api.reviews.remove);
@@ -223,7 +222,10 @@ function Composer({ show, mine }: { show: Doc<"shows">; mine: Mine }) {
     e.preventDefault();
     if (!verdict) return setError("Pick one first: loved it or hated it?");
     // The draft stays in the form while the sign-in dialog is open.
-    if (!isAuthenticated) return requireSignIn("Sign in to post your review. It's still shown without your name.");
+    // Anonymous sessions can keep lists but not review (spam): both need a real, free account here.
+    if (!isAuthenticated || !viewer || viewer.anonymous) {
+      return requireSignIn("Sign in or create a free account to post your review. It's still shown without your name.");
+    }
     void run(() => save({ showId: show._id, verdict, text }));
   };
 

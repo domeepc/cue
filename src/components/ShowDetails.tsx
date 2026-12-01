@@ -2,7 +2,7 @@ import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react";
 import { useEffect, useState } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
-import { useRequireSignIn } from "../App";
+import { useEnsureUser } from "../App";
 import { cn, errorMessage, img, nextEpisode, posterSrcSet, showMeta, STATUS_LABEL, timeAgo, watched, type Status } from "../lib/format";
 import { useEntriesByShow } from "../lib/hooks";
 import { providerLink } from "../lib/providers";
@@ -187,8 +187,8 @@ const RATING_OPTIONS = [["", "Not rated"], ...Array.from({ length: 10 }, (_, i) 
 const STATUSES: Status[] = ["want", "watching", "finished", "dropped"];
 
 function Progress({ show }: { show: Doc<"shows"> }) {
-  const { isAuthenticated, isLoading } = useConvexAuth();
-  const requireSignIn = useRequireSignIn();
+  const { isLoading } = useConvexAuth();
+  const ensureUser = useEnsureUser();
   const lists = useQuery(api.lists.mine);
   const byShow = useEntriesByShow();
   const add = useMutation(api.lists.add);
@@ -206,20 +206,6 @@ function Progress({ show }: { show: Doc<"shows"> }) {
   };
 
   if (isLoading) return null;
-  if (!isAuthenticated) {
-    return (
-      <section className="flex flex-col gap-3 rounded-2xl border border-line bg-sunk p-4">
-        <p className="text-sm text-ink-2">Sign in to add {show.title} to a list and track your progress.</p>
-        <button
-          type="button"
-          onClick={() => requireSignIn(`Sign in to save ${show.title} and track your progress.`)}
-          className="press h-12 rounded-xl bg-accent text-sm font-semibold text-bg"
-        >
-          Sign in to track
-        </button>
-      </section>
-    );
-  }
 
   const seasons = show.seasons ?? [];
   const total = seasons.reduce((a, b) => a + b, 0);
@@ -246,7 +232,8 @@ function Progress({ show }: { show: Doc<"shows"> }) {
       {!entry ? (
         <button
           type="button"
-          onClick={() => run(add({ showId: show._id, listId: activeList }))}
+          // No account needed: an anonymous one is made on first use.
+          onClick={() => run(ensureUser().then(() => add({ showId: show._id, listId: activeList })))}
           className="press flex h-12 items-center justify-center gap-2 rounded-xl bg-accent text-sm font-semibold text-bg"
         >
           <Icon name="add" size={18} />
@@ -263,7 +250,7 @@ function Progress({ show }: { show: Doc<"shows"> }) {
                 aria-checked={entry.status === s}
                 onClick={() => run(update({ entryId: entry._id, status: s }))}
                 className={cn(
-                  "press h-10 rounded-[9px] text-[13px] font-semibold",
+                  "press h-10 rounded-[calc(12px-4px-1px)] text-[13px] font-semibold",
                   entry.status === s ? "bg-line text-ink" : "text-ink-3 hover:text-ink",
                 )}
               >

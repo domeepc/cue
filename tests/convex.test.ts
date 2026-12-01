@@ -124,3 +124,28 @@ test("reviews are anonymous, one per user, and keep love/hate totals in step", a
   const after = (await t.query(api.reviews.forShow, { showId: show }))!;
   expect([after.loves, after.hates, after.items.length]).toEqual([1, 0, 1]);
 });
+
+test("an anonymous account's lists move to the real account on sign-up, merging same-name lists", async () => {
+  const { t, ana, show, asAna } = await setup();
+  const anon = await t.run((ctx) => ctx.db.insert("users", { isAnonymous: true }));
+  const asAnon = t.withIdentity({ subject: `${anon}|s3` });
+  const other = await t.run((ctx) =>
+    ctx.db.insert("shows", { tmdbId: 2, type: "movie", title: "Second", overview: "", rating: 7, voteCount: 50 }),
+  );
+
+  await asAnon.mutation(api.lists.add, { showId: show }); // anonymous "Watchlist"
+  await asAnon.mutation(api.lists.add, { showId: other });
+  await asAnon.mutation(api.lists.create, { name: "Weekend" });
+  await asAna.mutation(api.lists.add, { showId: show }); // Ana's own "Watchlist" already has the first show
+  await expect(asAnon.mutation(api.reviews.save, { showId: show, verdict: "love", text: "Nice one" })).rejects.toThrow(/free account/);
+
+  const token = (await asAnon.mutation(api.users.startTransfer, {}))!;
+  expect(await asAna.mutation(api.users.startTransfer, {})).toBeNull(); // real accounts can't be handed over
+  await asAna.mutation(api.users.claimTransfer, { token });
+  await asAna.mutation(api.users.claimTransfer, { token }); // second use is a no-op
+
+  const lists = (await asAna.query(api.lists.mine, {}))!;
+  expect(lists.map((l) => [l.name, l.count]).sort()).toEqual([["Watchlist", 2], ["Weekend", 0]]);
+  expect(await t.run((ctx) => ctx.db.get(anon))).toBeNull();
+  expect(await t.run((ctx) => ctx.db.get(ana))).not.toBeNull();
+});
