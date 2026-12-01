@@ -2,12 +2,13 @@ import { createContext, lazy, Suspense, useCallback, useContext, useRef, useStat
 import { Header } from "./components/Header";
 import { SignInDialog } from "./components/SignInDialog";
 import { useOnline } from "./lib/hooks";
-import { usePathname } from "./lib/router";
+import { Link, usePathname } from "./lib/router";
 import { Discover } from "./pages/Discover";
 
 // Secondary routes load on demand so the Discover screen ships the least JS.
 const Lists = lazy(() => import("./pages/Lists").then((m) => ({ default: m.Lists })));
 const Shared = lazy(() => import("./pages/Shared").then((m) => ({ default: m.Shared })));
+const Legal = lazy(() => import("./pages/Legal").then((m) => ({ default: m.Legal })));
 const Show = lazy(() => import("./components/ShowDetails").then((m) => ({ default: m.ShowDetails })));
 
 const SignInContext = createContext<(reason?: string) => void>(() => {});
@@ -30,6 +31,8 @@ export function App() {
     <Shared token={token} />
   ) : showId ? (
     <Show key={showId} id={showId} />
+  ) : path.startsWith("/legal") ? (
+    <Legal />
   ) : path.startsWith("/lists") ? (
     <Lists />
   ) : (
@@ -73,6 +76,17 @@ function Footer() {
         </a>{" "}
         via TMDB.
       </p>
+      <nav aria-label="Legal" className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
+        <Link to="/legal#terms" className="underline-offset-4 hover:text-ink hover:underline">
+          Terms of Service
+        </Link>
+        <Link to="/legal#privacy" className="underline-offset-4 hover:text-ink hover:underline">
+          Privacy Policy
+        </Link>
+        <Link to="/legal#credits" className="underline-offset-4 hover:text-ink hover:underline">
+          Credits
+        </Link>
+      </nav>
     </footer>
   );
 }

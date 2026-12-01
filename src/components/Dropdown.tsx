@@ -1,5 +1,5 @@
 import { AnimatePresence, m } from "motion/react";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "../lib/format";
 import { Icon } from "./icons";
 
@@ -17,15 +17,18 @@ export function Dropdown({
   options,
   text,
   highlight,
+  icon,
 }: {
   label: string;
   value: string;
   onChange: (v: string | undefined) => void;
-  options: DropdownOption[];
+  options: readonly DropdownOption[];
   /** Button text instead of the selected option's label. */
   text?: string;
   /** Tint the button as "filter on"; defaults to any choice but the first. */
   highlight?: boolean;
+  /** Decoration before each option's label (and the button's), e.g. a flag. */
+  icon?: (value: string) => ReactNode;
 }) {
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -118,6 +121,7 @@ export function Dropdown({
           open && "bg-hover text-ink",
         )}
       >
+        {icon?.(String(options[selected][0]))}
         {text ?? options[selected][1]}
         <Icon name="chevronDown" size={16} className={cn("transition-transform duration-200", open && "rotate-180")} />
       </button>
@@ -153,7 +157,10 @@ export function Dropdown({
                   i === active ? "bg-hover text-ink" : "text-ink-2",
                 )}
               >
-                {l}
+                <span className="flex items-center gap-2.5">
+                  {icon?.(String(v))}
+                  {l}
+                </span>
                 {i === selected && <Icon name="check" size={16} className="text-accent" />}
               </li>
             ))}

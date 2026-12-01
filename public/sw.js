@@ -1,6 +1,6 @@
 // Offline app shell for the installed app. Show data arrives over Convex's websocket and is not cached here.
 // Bump CACHE to drop everything stored by older versions.
-const CACHE = "cue-v2";
+const CACHE = "cue-v3";
 
 self.addEventListener("install", (event) => {
   // Precache every built file (lazy pages included) so any screen opens offline, not just the ones visited.
@@ -52,7 +52,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (url.pathname.startsWith("/assets/") || url.pathname.startsWith("/icons/")) {
+  if (/^\/(assets|icons|flags)\//.test(url.pathname)) {
     // shortcut: old hashed files pile up in this cache across deploys until CACHE is bumped; fine at this size.
     event.respondWith(
       caches.match(req).then(

@@ -1,9 +1,12 @@
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useState, type FormEvent, type Ref } from "react";
 import { cn } from "../lib/format";
+import { Link } from "../lib/router";
 import { Icon } from "./icons";
 
 /** Native <dialog>: focus trap, Esc to close and inert background come from the browser. */
+const closeDialog = (e: { currentTarget: Element }) => e.currentTarget.closest("dialog")?.close();
+
 export function SignInDialog({ ref, reason }: { ref: Ref<HTMLDialogElement>; reason?: string }) {
   const { signIn } = useAuthActions();
   const [flow, setFlow] = useState<"signIn" | "signUp">("signIn");
@@ -97,6 +100,19 @@ export function SignInDialog({ ref, reason }: { ref: Ref<HTMLDialogElement>; rea
         >
           {busy ? "One moment…" : flow === "signIn" ? "Sign in" : "Create account"}
         </button>
+        {flow === "signUp" && (
+          <p className="text-center text-xs leading-relaxed text-ink-3">
+            By creating an account you agree to the{" "}
+            <Link to="/legal#terms" onClick={closeDialog} className="text-ink-2 underline underline-offset-2 hover:text-ink">
+              Terms of Service
+            </Link>{" "}
+            and{" "}
+            <Link to="/legal#privacy" onClick={closeDialog} className="text-ink-2 underline underline-offset-2 hover:text-ink">
+              Privacy Policy
+            </Link>
+            .
+          </p>
+        )}
         <p className="text-center text-sm text-ink-2">
           {flow === "signIn" ? "New to Cue?" : "Already have an account?"}{" "}
           <button

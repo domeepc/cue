@@ -9,8 +9,6 @@ export const REGIONS =
 
 const names = new Intl.DisplayNames(["en"], { type: "region" });
 export const regionName = (code: string) => names.of(code) ?? code;
-/** Regional-indicator flag emoji, e.g. "HR" → 🇭🇷. */
-export const flag = (code: string) => String.fromCodePoint(...[...code].map((c) => 0x1f1a5 + c.charCodeAt(0)));
 
 const KEY = "cue:region";
 let memory: string | undefined; // used when storage is blocked (private mode, disabled site data)

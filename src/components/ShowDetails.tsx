@@ -7,6 +7,7 @@ import { cn, errorMessage, img, nextEpisode, posterSrcSet, showMeta, STATUS_LABE
 import { useEntriesByShow } from "../lib/hooks";
 import { regionName, useRegion } from "../lib/region";
 import { goBack, Link } from "../lib/router";
+import { Dropdown } from "./Dropdown";
 import { Icon } from "./icons";
 import { RatingDial, Reviews } from "./Ratings";
 
@@ -167,6 +168,8 @@ function Providers({ show, error }: { show: Doc<"shows">; error?: string }) {
   );
 }
 
+const RATING_OPTIONS = [["", "Not rated"], ...Array.from({ length: 10 }, (_, i) => [10 - i, `${10 - i} / 10`] as const)] as const;
+
 const STATUSES: Status[] = ["want", "watching", "finished", "dropped"];
 
 function Progress({ show }: { show: Doc<"shows"> }) {
@@ -216,21 +219,13 @@ function Progress({ show }: { show: Doc<"shows"> }) {
           Your progress
         </h3>
         {lists && lists.length > 1 && (
-          <label className="flex items-center gap-2 text-xs text-ink-3">
-            <span className="sr-only">List</span>
-            <select
-              value={activeList}
-              onChange={(e) => setListId(e.target.value as Id<"lists">)}
-              className="h-9 max-w-44 truncate rounded-lg border border-line-2 bg-raised px-2 text-[13px] text-ink"
-            >
-              {lists.map((l) => (
-                <option key={l._id} value={l._id}>
-                  {l.name}
-                  {mine.some((e) => e.listId === l._id) ? " ✓" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Dropdown
+            label="List"
+            value={activeList ?? ""}
+            onChange={(v) => v && setListId(v as Id<"lists">)}
+            options={lists.map((l) => [l._id, `${l.name}${mine.some((e) => e.listId === l._id) ? " ✓" : ""}`] as const)}
+            highlight={false}
+          />
         )}
       </div>
 
@@ -266,20 +261,13 @@ function Progress({ show }: { show: Doc<"shows"> }) {
           {show.type === "tv" && seasons.length > 0 && (
             <div className="flex flex-col gap-2.5">
               <div className="flex flex-wrap items-center gap-2">
-                <label className="flex items-center gap-2 text-sm">
-                  <span className="text-ink-3">Season</span>
-                  <select
-                    value={Math.min(entry.season, seasons.length)}
-                    onChange={(e) => run(update({ entryId: entry._id, season: Number(e.target.value), episode: 0 }))}
-                    className="h-10 rounded-lg border border-line-2 bg-raised px-2 text-sm"
-                  >
-                    {seasons.map((_, i) => (
-                      <option key={i} value={i + 1}>
-                        {i + 1}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <Dropdown
+                  label="Season"
+                  value={String(Math.min(entry.season, seasons.length))}
+                  onChange={(v) => v && run(update({ entryId: entry._id, season: Number(v), episode: 0 }))}
+                  options={seasons.map((_, i) => [i + 1, `Season ${i + 1}`] as const)}
+                  highlight={false}
+                />
                 <div className="flex items-center gap-1" role="group" aria-label="Episode">
                   <button
                     type="button"
@@ -329,21 +317,17 @@ function Progress({ show }: { show: Doc<"shows"> }) {
           )}
 
           <div className="flex items-center justify-between gap-3">
-            <label className="flex items-center gap-2 text-sm">
-              <span className="text-ink-3">Your rating</span>
-              <select
-                value={entry.rating ?? ""}
-                onChange={(e) => run(update({ entryId: entry._id, rating: e.target.value ? Number(e.target.value) : null }))}
-                className="h-10 rounded-lg border border-line-2 bg-raised px-2 text-sm"
-              >
-                <option value="">—</option>
-                {Array.from({ length: 10 }, (_, i) => 10 - i).map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="flex items-center gap-2 text-sm">
+              <span className="text-ink-3" aria-hidden>
+                Your rating
+              </span>
+              <Dropdown
+                label="Your rating"
+                value={String(entry.rating ?? "")}
+                onChange={(v) => run(update({ entryId: entry._id, rating: v ? Number(v) : null }))}
+                options={RATING_OPTIONS}
+              />
+            </div>
             <button
               type="button"
               onClick={() => run(removeEntry({ entryId: entry._id }))}

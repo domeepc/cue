@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRequireSignIn } from "../App";
 import { cn } from "../lib/format";
 import { Link, navigate, usePathname, useSearchParam } from "../lib/router";
-import { flag, REGIONS, regionName, setRegion, useRegion } from "../lib/region";
+import { REGIONS, regionName, setRegion, useRegion } from "../lib/region";
 import { Dropdown } from "./Dropdown";
 import { Icon } from "./icons";
 
@@ -100,9 +100,10 @@ export function Header() {
   );
 }
 
-// Sorted by name once; labels carry the flag so the menu scans quickly.
-const REGION_OPTIONS = REGIONS.map((c) => [c, `${flag(c)}  ${regionName(c)}`] as const).sort((a, b) =>
-  regionName(a[0]).localeCompare(regionName(b[0])),
+const REGION_OPTIONS = REGIONS.map((c) => [c, regionName(c)] as const).sort((a, b) => a[1].localeCompare(b[1]));
+// SVG flags from public/flags: flag emoji don't render in every browser (Brave, Chrome on Windows).
+const Flag = (code: string) => (
+  <img src={`/flags/${code}.svg`} alt="" width={20} height={14} loading="lazy" decoding="async" className="h-3.5 w-5 shrink-0 rounded-[3px] object-cover ring-1 ring-white/15" />
 );
 
 /** Country for "where to watch". Saved in this browser. */
@@ -114,7 +115,8 @@ function RegionPicker() {
       value={region}
       onChange={(v) => v && setRegion(v)}
       options={REGION_OPTIONS}
-      text={`${flag(region)} ${region}`}
+      text={region}
+      icon={Flag}
       highlight={false}
     />
   );

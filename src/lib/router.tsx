@@ -14,10 +14,13 @@ function subscribe(cb: () => void) {
 }
 
 export function navigate(to: string, { replace = false } = {}) {
-  const samePath = new URL(to, location.href).pathname === location.pathname;
+  const url = new URL(to, location.href);
+  const samePath = url.pathname === location.pathname;
   history[replace ? "replaceState" : "pushState"]({ inApp: true }, "", to); // lets a back button know it can go back
-  if (!samePath) window.scrollTo(0, 0);
   notify();
+  // A #section link scrolls to it once rendered (a lazy page scrolls itself on mount); other new pages start at the top.
+  if (url.hash) requestAnimationFrame(() => document.getElementById(decodeURIComponent(url.hash.slice(1)))?.scrollIntoView());
+  else if (!samePath) window.scrollTo(0, 0);
 }
 
 export const usePathname = () => useSyncExternalStore(subscribe, () => location.pathname);

@@ -34,7 +34,7 @@ export function RatingDial({ show }: { show: Doc<"shows"> }) {
   return (
     <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-4">
       <div className="relative size-24 shrink-0" role="img" aria-label={`TMDB rating ${show.rating.toFixed(1)} out of 10: ${label}`}>
-        <svg viewBox="0 0 100 100" className="size-full -rotate-90" aria-hidden>
+        <svg viewBox="0 0 100 100" className="size-full -rotate-90 overflow-visible" aria-hidden>
           <circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" strokeWidth="9" className="text-white/[0.08]" />
           {rated && (
             <m.circle

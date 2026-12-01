@@ -1,6 +1,6 @@
 import { useAction } from "convex/react";
 import { m, useMotionValue, useReducedMotion, useSpring, useTransform, type MotionValue } from "motion/react";
-import { useCallback, useEffect, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc } from "../../convex/_generated/dataModel";
 import { Dropdown, type DropdownOption } from "../components/Dropdown";
@@ -76,8 +76,8 @@ export function Discover() {
       {!searching && <Hero shows={shows} />}
 
       <div className="mb-7 flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Type">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex rounded-full border border-line-2 p-[3px]" role="group" aria-label="Type">
             {MODES.map((m) => (
               <button
                 key={m.id}
@@ -89,57 +89,52 @@ export function Discover() {
                   setSearchParams({ type: t ? m.id : undefined, genre: t && !genreId(genre, t) ? undefined : genre || undefined });
                 }}
                 className={cn(
-                  "press h-10 rounded-full px-4 text-sm font-medium",
-                  mode === m.id ? "bg-ink text-bg" : "border border-line-2 text-ink-2 hover:bg-hover hover:text-ink",
+                  "press h-8 rounded-full px-3.5 text-[13px] font-medium",
+                  mode === m.id ? "bg-ink text-bg" : "text-ink-2 hover:text-ink",
                 )}
               >
                 {m.label}
               </button>
             ))}
           </div>
-          {searching && (
+          {searching ? (
             <p className="text-sm text-ink-3" aria-live="polite">
               {shows ? `${shows.length} result${shows.length === 1 ? "" : "s"} for “${query}”` : `Searching for “${query}”…`}
             </p>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filters">
+              {filtered && (
+                <button
+                  type="button"
+                  onClick={() => setSearchParams(Object.fromEntries(FILTER_KEYS.map((k) => [k, undefined])))}
+                  className="press h-10 rounded-full px-3 text-[13px] font-medium text-ink-3 hover:bg-hover hover:text-ink"
+                >
+                  Clear all
+                </button>
+              )}
+              <Dropdown label="Decade" value={decade} onChange={(v) => setSearchParams({ decade: v })} options={[["", "Any year"], ...DECADES]} />
+              <Dropdown label="Minimum rating" value={rating} onChange={(v) => setSearchParams({ rating: v })} options={[["", "Any rating"], ...RATINGS]} />
+              <Dropdown label="Sort by" value={sort ?? "popular"} onChange={(v) => setSearchParams({ sort: v === "popular" ? undefined : v })} options={SORTS} />
+            </div>
           )}
         </div>
         {filterable && (
-          <div
-            className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
-            role="group"
-            aria-label="Genre"
-          >
-            {[["", "All"] as const, ...Object.entries(GENRES).filter(([slug]) => !type || genreId(slug, type)).map(([slug, g]) => [slug, g.label] as const)].map(([slug, label]) => (
+          <ChipRow label="Genre">
+            {[["", "All genres"] as const, ...Object.entries(GENRES).filter(([slug]) => !type || genreId(slug, type)).map(([slug, g]) => [slug, g.label] as const)].map(([slug, label]) => (
               <button
                 key={slug}
                 type="button"
                 aria-pressed={genre === slug}
                 onClick={() => setSearchParams({ genre: slug || undefined })}
                 className={cn(
-                  "press h-9 shrink-0 rounded-full px-3.5 text-[13px] font-medium",
-                  genre === slug ? "bg-accent text-bg" : "border border-line-2 text-ink-2 hover:bg-hover hover:text-ink",
+                  "press h-8 shrink-0 rounded-full px-3 text-[13px] font-medium",
+                  genre === slug ? "bg-accent text-bg" : "bg-surface text-ink-2 ring-1 ring-inset ring-line hover:bg-hover hover:text-ink",
                 )}
               >
                 {label}
               </button>
             ))}
-          </div>
-        )}
-        {filterable && (
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filters">
-            <Dropdown label="Decade" value={decade} onChange={(v) => setSearchParams({ decade: v })} options={[["", "Any year"], ...DECADES]} />
-            <Dropdown label="Minimum rating" value={rating} onChange={(v) => setSearchParams({ rating: v })} options={[["", "Any rating"], ...RATINGS]} />
-            <Dropdown label="Sort by" value={sort ?? "popular"} onChange={(v) => setSearchParams({ sort: v === "popular" ? undefined : v })} options={SORTS} />
-            {filtered && (
-              <button
-                type="button"
-                onClick={() => setSearchParams(Object.fromEntries(FILTER_KEYS.map((k) => [k, undefined])))}
-                className="press h-10 rounded-lg px-3 text-sm font-medium text-ink-3 hover:bg-hover hover:text-ink"
-              >
-                Clear filters
-              </button>
-            )}
-          </div>
+          </ChipRow>
         )}
       </div>
 
@@ -180,6 +175,60 @@ export function Discover() {
         )}
       </section>
     </main>
+  );
+}
+
+/** One line of chips that scrolls sideways: faded edges show there's more, arrows help mouse users. */
+function ChipRow({ label, children }: { label: string; children: React.ReactNode }) {
+  const row = useRef<HTMLDivElement>(null);
+  const [left, setLeft] = useState(false);
+  const [right, setRight] = useState(false);
+  const update = useCallback(() => {
+    const el = row.current;
+    if (!el) return;
+    setLeft(el.scrollLeft > 4);
+    setRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
+  useLayoutEffect(update); // chips change with the type tab; booleans make repeat calls free
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    // Start with the selected chip in view, e.g. after a reload on ?genre=western.
+    const on = el.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (on) el.scrollLeft = on.offsetLeft - el.clientWidth / 3;
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [update]);
+  const scroll = (dir: 1 | -1) => row.current?.scrollBy({ left: dir * row.current.clientWidth * 0.6, behavior: "smooth" });
+  const arrow = "absolute top-1/2 hidden size-8 -translate-y-1/2 items-center justify-center rounded-full border border-line-2 bg-raised text-ink-2 shadow-lg hover:text-ink sm:flex";
+
+  return (
+    <div className="relative -mx-4 sm:mx-0">
+      <div
+        ref={row}
+        onScroll={update}
+        role="group"
+        aria-label={label}
+        className="flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:px-0 [&::-webkit-scrollbar]:hidden"
+        style={{
+          maskImage: `linear-gradient(to right, ${left ? "transparent" : "black"}, black 56px, black calc(100% - 56px), ${right ? "transparent" : "black"})`,
+        }}
+      >
+        {children}
+      </div>
+      {/* Keyboard users tab through the chips (focus scrolls them into view), so the arrows are mouse-only. */}
+      {left && (
+        <button type="button" tabIndex={-1} aria-hidden onClick={() => scroll(-1)} className={cn(arrow, "left-0")}>
+          <Icon name="chevronDown" size={16} className="rotate-90" />
+        </button>
+      )}
+      {right && (
+        <button type="button" tabIndex={-1} aria-hidden onClick={() => scroll(1)} className={cn(arrow, "right-0")}>
+          <Icon name="chevronDown" size={16} className="-rotate-90" />
+        </button>
+      )}
+    </div>
   );
 }
 
