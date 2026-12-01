@@ -138,6 +138,8 @@ test("an anonymous account's lists move to the real account on sign-up, merging 
   await asAnon.mutation(api.lists.create, { name: "Weekend" });
   await asAna.mutation(api.lists.add, { showId: show }); // Ana's own "Watchlist" already has the first show
   await expect(asAnon.mutation(api.reviews.save, { showId: show, verdict: "love", text: "Nice one" })).rejects.toThrow(/free account/);
+  expect(await asAnon.query(api.stats.wrapped, {})).toBeNull(); // Wrapped is for real accounts
+  await expect(asAnon.mutation(api.stats.share, {})).rejects.toThrow(/free account/);
 
   const token = (await asAnon.mutation(api.users.startTransfer, {}))!;
   expect(await asAna.mutation(api.users.startTransfer, {})).toBeNull(); // real accounts can't be handed over
@@ -163,4 +165,24 @@ test("finishing a series marks every episode watched, and wrapped counts it once
   const w = (await asAna.query(api.stats.wrapped, { region: "HR" }))!;
   expect([w.tracked, w.series, w.finishedSeries, w.episodes, w.minutes, w.avgRating]).toEqual([1, 1, 1, 18, 18 * 42, 9]);
   expect(w.mostBinged).toMatchObject({ title: "Overclock", episodes: 18 });
+});
+
+test("a Wrapped link shows the owner's first name and stats to anyone, until it's turned off", async () => {
+  const { t, asAna, asIvo, show } = await setup();
+  const entryId = await asAna.mutation(api.lists.add, { showId: show });
+  await asAna.mutation(api.lists.update, { entryId, status: "finished" });
+
+  const token = await asAna.mutation(api.stats.share, {});
+  expect(await asAna.mutation(api.stats.share, {})).toBe(token); // same link when shared again
+  expect(await asAna.query(api.stats.myLink, {})).toBe(token);
+
+  const seen = (await t.query(api.stats.shared, { token }))!; // signed out
+  expect(seen.name).toBe("Ana");
+  expect(seen.stats.episodes).toBe(18);
+  expect(JSON.stringify(seen)).not.toMatch(/ana@|"userId"|"_id"/);
+  expect(await asIvo.query(api.stats.myLink, {})).toBeNull();
+
+  await asAna.mutation(api.stats.unshare, {});
+  expect(await t.query(api.stats.shared, { token })).toBeNull();
+  expect(await t.query(api.stats.shared, { token: "../../nope" })).toBeNull();
 });

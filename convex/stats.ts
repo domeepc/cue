@@ -1,7 +1,8 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { query } from "./_generated/server";
+import { mutation, query, type QueryCtx } from "./_generated/server";
+import { makeToken, requireUser } from "./lib";
 import { MAX_LISTS } from "./lists";
 import { genreLabel } from "./tmdbMap";
 
@@ -28,9 +29,66 @@ const top = <T,>(counts: Map<string, T & { count: number }>, n: number) => [...c
 export const wrapped = query({
   args: { region: v.optional(v.string()) },
   handler: async (ctx, { region }) => {
+    // Wrapped is for real accounts only: null when signed out or in an anonymous session.
+    const userId = await getAuthUserId(ctx);
+    const user = userId ? await ctx.db.get(userId) : null;
+    return user && !user.isAnonymous ? await computeWrapped(ctx, user._id, region) : null;
+  },
+});
+
+/**
+ * Someone's Wrapped, opened from the link they shared. Returns only their first name and the stats
+ * (no ids, email or lists); null when the link is wrong or was turned off.
+ */
+export const shared = query({
+  args: { token: v.string(), region: v.optional(v.string()) },
+  handler: async (ctx, { token, region }) => {
+    if (!/^[\w-]{16,64}$/.test(token)) return null;
+    const link = await ctx.db.query("wrappedLinks").withIndex("by_token", (q) => q.eq("token", token)).unique();
+    if (!link) return null;
+    const owner = await ctx.db.get(link.userId);
+    if (!owner) return null;
+    const name = (typeof owner.name === "string" && owner.name.trim().split(/\s+/)[0]) || "A Cue viewer";
+    return { name, stats: await computeWrapped(ctx, link.userId, region) };
+  },
+});
+
+/** The viewer's own Wrapped link token, if they've shared one. */
+export const myLink = query({
+  args: {},
+  handler: async (ctx) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) return null;
+    return (await ctx.db.query("wrappedLinks").withIndex("by_user", (q) => q.eq("userId", userId)).unique())?.token ?? null;
+  },
+});
 
+/** Creates the viewer's Wrapped link, or returns the one they already have. Real accounts only. */
+export const share = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await requireUser(ctx);
+    if ((await ctx.db.get(userId))?.isAnonymous) throw new ConvexError("Create a free account to share your Wrapped.");
+    const existing = await ctx.db.query("wrappedLinks").withIndex("by_user", (q) => q.eq("userId", userId)).unique();
+    if (existing) return existing.token;
+    const token = makeToken();
+    await ctx.db.insert("wrappedLinks", { userId, token });
+    return token;
+  },
+});
+
+/** Turns the viewer's Wrapped link off: the old link stops working, and sharing again makes a new one. */
+export const unshare = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await requireUser(ctx);
+    const existing = await ctx.db.query("wrappedLinks").withIndex("by_user", (q) => q.eq("userId", userId)).unique();
+    if (existing) await ctx.db.delete(existing._id);
+    return null;
+  },
+});
+
+async function computeWrapped(ctx: QueryCtx, userId: Id<"users">, region: string | undefined) {
     const best = new Map<Id<"shows">, Doc<"entries">>();
     const lists = await ctx.db.query("lists").withIndex("by_owner", (q) => q.eq("ownerId", userId)).take(MAX_LISTS);
     for (const list of lists) {
@@ -108,5 +166,4 @@ export const wrapped = query({
       loves: reviews.filter((r) => r.verdict === "love").length,
       hates: reviews.filter((r) => r.verdict === "hate").length,
     };
-  },
-});
+}

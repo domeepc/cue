@@ -70,7 +70,7 @@ export function Lists() {
           </p>
         </div>
       )}
-      {lists?.some((l) => l.count > 0) && (
+      {viewer && !viewer.anonymous && lists?.some((l) => l.count > 0) && (
         <div className="mx-auto max-w-[1360px] px-4 pt-6 sm:px-8">
           <Link
             to="/wrapped"

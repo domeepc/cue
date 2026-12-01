@@ -73,6 +73,10 @@ export const claimTransfer = mutation({
       else await ctx.db.patch(f._id, { userId: me });
     }
 
+    // An anonymous Wrapped link is about lists that now belong to `me`; drop it rather than expose them under it.
+    const link = await ctx.db.query("wrappedLinks").withIndex("by_user", (q) => q.eq("userId", from._id)).unique();
+    if (link) await ctx.db.delete(link._id);
+
     await deleteAuthUser(ctx, from._id);
     return null;
   },

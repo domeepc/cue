@@ -81,7 +81,7 @@ export function ShowDetails({ id }: { id: string }) {
             // Frosted pill over the backdrop. Concentric: the 28px circle (14px radius) + 6px padding = the 40px pill's 20px radius.
             // Phones: on the artwork's top-left corner, above the clear part of the image.
             className={cn(
-              "press group flex h-10 items-center gap-2 rounded-full bg-black/40 py-1.5 pl-1.5 pr-4 text-sm font-medium text-ink ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-black/60",
+              "press group flex h-10 items-center gap-2 frosted rounded-full py-1.5 pl-1.5 pr-4 text-sm font-medium text-ink transition-colors hover:bg-white/20",
               (backdrop || poster) && "max-sm:absolute max-sm:left-4 max-sm:top-3 max-sm:z-10",
             )}
           >

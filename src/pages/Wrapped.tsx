@@ -1,8 +1,9 @@
-import { useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { api } from "../../convex/_generated/api";
 import { Icon } from "../components/icons";
 import { NumberTicker } from "../components/magicui/number-ticker";
+import { useRequireSignIn } from "../App";
 import { img } from "../lib/format";
 import { useMediaQuery } from "../lib/hooks";
 import { regionName, useRegion } from "../lib/region";
@@ -15,13 +16,13 @@ const SLIDE_MS = 6500;
 
 /** A watcher "personality" from the stats, checked from most to least specific. */
 function persona(w: Stats): [emoji: string, title: string, line: string] {
-  if (w.episodes >= 300) return ["🧙", "Binge Wizard", "Whole seasons fall before you like dominoes."];
-  if (w.finishedFilms >= 5 && w.finishedFilms > w.finishedSeries * 2) return ["🎬", "Film Buff", "Two hours, one story, no cliffhangers. You like it tidy."];
+  if (w.episodes >= 300) return ["🧙", "Binge Wizard", "Whole seasons fall like dominoes."];
+  if (w.finishedFilms >= 5 && w.finishedFilms > w.finishedSeries * 2) return ["🎬", "Film Buff", "Two hours, one story, no cliffhangers. Tidy."];
   if (w.avgRating !== null && w.rated >= 3 && w.avgRating < 6) return ["🧐", "Tough Critic", "Hard to impress, impossible to fool."];
-  if (w.avgRating !== null && w.rated >= 3 && w.avgRating >= 8.5) return ["🥰", "Big Softie", "If it's on, you're into it. We love that for you."];
+  if (w.avgRating !== null && w.rated >= 3 && w.avgRating >= 8.5) return ["🥰", "Big Softie", "If it's on, it's a favourite. We love that."];
   if (w.dropped >= 3) return ["🚪", "Quick Quitter", "Life's too short for a boring second episode."];
   if (w.tracked >= 20 && w.episodes < 50) return ["📚", "The Collector", "The list is the hobby. Watching is a bonus."];
-  return ["🍿", "Comfort Watcher", "You know what you like, and you like it a lot."];
+  return ["🍿", "Comfort Watcher", "Knows what they like, and likes it a lot."];
 }
 
 /** Each line rises in after the one before (CSS, so it replays whenever a slide mounts). */
@@ -36,7 +37,9 @@ const Big = ({ children, className = "" }: { children: ReactNode; className?: st
 );
 const Line = ({ children }: { children: ReactNode }) => <p className="max-w-md text-lg leading-snug text-white/85">{children}</p>;
 
-function buildSlides(w: Stats, country: string): Slide[] {
+/** `owner` is set when viewing someone else's shared Wrapped: the copy switches from "you" to their name. */
+function buildSlides(w: Stats, country: string, owner?: string): Slide[] {
+  const your = owner ? `${owner}'s` : "Your";
   const hours = Math.round(w.minutes / 60);
   const days = (w.minutes / 1440).toFixed(1);
   const [emoji, title, line] = persona(w);
@@ -46,8 +49,8 @@ function buildSlides(w: Stats, country: string): Slide[] {
       body: (
         <>
           <In><Eyebrow>Cue Wrapped</Eyebrow></In>
-          <In d={1}><Big>Your watching, wrapped.</Big></In>
-          <In d={2}><Line>Everything you've tracked on Cue, in a few taps.</Line></In>
+          <In d={1}><Big>{your} watching, wrapped.</Big></In>
+          <In d={2}><Line>Everything {owner ?? "you"} {owner ? "has" : "have"} tracked on Cue, in a few taps.</Line></In>
           <In d={4}><p className="text-sm text-white/60">Tap to continue →</p></In>
         </>
       ),
@@ -62,7 +65,7 @@ function buildSlides(w: Stats, country: string): Slide[] {
           <In><Eyebrow>Screen time</Eyebrow></In>
           {w.episodes > 0 ? (
             <>
-              <In d={1}><Line>You've watched</Line></In>
+              <In d={1}><Line>{owner ? `${owner} has watched` : "You've watched"}</Line></In>
               <In d={2}><Big><NumberTicker value={w.episodes} /> episodes</Big></In>
             </>
           ) : (
@@ -70,7 +73,7 @@ function buildSlides(w: Stats, country: string): Slide[] {
           )}
           <In d={3}>
             <Line>
-              That's about <strong>{hours.toLocaleString()} hours</strong>, or {days} days of your life. Worth it? Absolutely.
+              That's about <strong>{hours.toLocaleString()} hours</strong>, or {days} days of screen time. Worth it? Absolutely.
             </Line>
           </In>
         </>
@@ -84,9 +87,9 @@ function buildSlides(w: Stats, country: string): Slide[] {
       bg: `linear-gradient(to top, #0a0a0f 15%, rgb(10 10 15 / 0.55) 55%, rgb(10 10 15 / 0.2)), ${art ? `url(${art}) center / cover` : "#1a1030"}`,
       body: (
         <>
-          <In><Eyebrow>Your most binged</Eyebrow></In>
+          <In><Eyebrow>{your} most binged</Eyebrow></In>
           <In d={1}><Big className="text-[clamp(2.75rem,10vw,6rem)]">{w.mostBinged.title}</Big></In>
-          <In d={2}><Line><strong><NumberTicker value={w.mostBinged.episodes} /> episodes.</strong> You couldn't stop, and nobody blames you.</Line></In>
+          <In d={2}><Line><strong><NumberTicker value={w.mostBinged.episodes} /> episodes.</strong> {owner ?? "You"} couldn't stop, and nobody blames {owner ? "them" : "you"}.</Line></In>
         </>
       ),
     });
@@ -97,7 +100,7 @@ function buildSlides(w: Stats, country: string): Slide[] {
       bg: "radial-gradient(110% 80% at 0% 0%, #19c3a6 0%, transparent 55%), radial-gradient(90% 70% at 100% 100%, #3d6df5 0%, transparent 60%), #071a22",
       body: (
         <>
-          <In><Eyebrow>Your top genres</Eyebrow></In>
+          <In><Eyebrow>{your} top genres</Eyebrow></In>
           <ol className="flex flex-col gap-2">
             {w.topGenres.map((g, i) => (
               <In key={g.label} d={i + 1}>
@@ -108,7 +111,7 @@ function buildSlides(w: Stats, country: string): Slide[] {
               </In>
             ))}
           </ol>
-          <In d={w.topGenres.length + 1}><Line>{w.topGenres[0].label} came up in {w.topGenres[0].count} of your shows. Very on brand.</Line></In>
+          <In d={w.topGenres.length + 1}><Line>{w.topGenres[0].label} came up in {w.topGenres[0].count} of {owner ? "their" : "your"} shows. Very on brand.</Line></In>
         </>
       ),
     });
@@ -119,8 +122,8 @@ function buildSlides(w: Stats, country: string): Slide[] {
       bg: "radial-gradient(120% 90% at 50% 0%, #ff4fa3 0%, transparent 55%), radial-gradient(80% 60% at 50% 110%, #ffb547 0%, transparent 60%), #2b0b26",
       body: (
         <>
-          <In><Eyebrow>Your era</Eyebrow></In>
-          <In d={1}><Line>Most of what you watch comes from the</Line></In>
+          <In><Eyebrow>{your} era</Eyebrow></In>
+          <In d={1}><Line>Most of what {owner ? `${owner} watches` : "you watch"} comes from the</Line></In>
           <In d={2}><Big className="text-[clamp(5rem,22vw,12rem)]">{w.decade}</Big></In>
         </>
       ),
@@ -128,20 +131,20 @@ function buildSlides(w: Stats, country: string): Slide[] {
   }
 
   if (w.rated > 0 && w.avgRating !== null) {
-    const verdict = w.avgRating >= 8.5 ? "Generous! You see the best in everything." : w.avgRating >= 7 ? "Fair but warm. Shows want your approval." : w.avgRating >= 5.5 ? "Balanced. You call it like you see it." : "Ruthless. Showrunners fear you.";
+    const verdict = w.avgRating >= 8.5 ? "Generous! Sees the best in everything." : w.avgRating >= 7 ? "Fair but warm. Shows want that approval." : w.avgRating >= 5.5 ? "Balanced. Calls it like it is." : "Ruthless. Showrunners fear you.";
     slides.push({
       bg: "radial-gradient(100% 80% at 100% 0%, #f2b84b 0%, transparent 55%), radial-gradient(90% 70% at 0% 100%, #a64bf2 0%, transparent 60%), #1c1208",
       body: (
         <>
-          <In><Eyebrow>You, the critic</Eyebrow></In>
-          <In d={1}><Line>Across {w.rated} rating{w.rated === 1 ? "" : "s"}, you give on average</Line></In>
+          <In><Eyebrow>{owner ?? "You"}, the critic</Eyebrow></In>
+          <In d={1}><Line>Across {w.rated} rating{w.rated === 1 ? "" : "s"}, {owner ? `${owner} gives` : "you give"} on average</Line></In>
           <In d={2}><Big><NumberTicker value={w.avgRating} decimalPlaces={1} /><span className="text-[0.4em] text-white/60"> / 10</span></Big></In>
           <In d={3}><Line>{verdict}</Line></In>
           {w.favorite && (
             <In d={4} className="mt-2 flex items-center gap-4">
               {w.favorite.posterPath && <img src={img(w.favorite.posterPath, "w185")} alt="" width={56} height={84} className="h-[84px] w-14 rounded-[10px] object-cover shadow-lg" />}
               <p className="text-white/85">
-                Your top pick: <strong>{w.favorite.title}</strong> ({w.favorite.rating}/10)
+                Top pick: <strong>{w.favorite.title}</strong> ({w.favorite.rating}/10)
               </p>
             </In>
           )}
@@ -160,7 +163,7 @@ function buildSlides(w: Stats, country: string): Slide[] {
           <In d={2}><Big>💔 {w.hates}</Big></In>
           <In d={3}>
             <p className="max-w-md text-lg font-medium leading-snug">
-              {w.loves >= w.hates ? "More love than hate. The internet could learn from you." : "Your reviews have teeth. We respect it."}
+              {w.loves >= w.hates ? "More love than hate. The internet could learn from this." : "Those reviews have teeth. We respect it."}
             </p>
           </In>
         </div>
@@ -173,8 +176,8 @@ function buildSlides(w: Stats, country: string): Slide[] {
       bg: "radial-gradient(110% 80% at 100% 0%, #3d8bf5 0%, transparent 55%), radial-gradient(90% 70% at 0% 100%, #19c37a 0%, transparent 60%), #08131f",
       body: (
         <>
-          <In><Eyebrow>Your streaming setup</Eyebrow></In>
-          <In d={1}><Line>The services you'd need for your lists in {country}:</Line></In>
+          <In><Eyebrow>{your} streaming setup</Eyebrow></In>
+          <In d={1}><Line>The services you'd need for {owner ? `${owner}'s` : "your"} lists in {country}:</Line></In>
           <div className="flex flex-col gap-3">
             {w.services.map((s, i) => (
               <In key={s.name} d={i + 2} className="flex items-center gap-4">
@@ -186,7 +189,7 @@ function buildSlides(w: Stats, country: string): Slide[] {
                 <span>
                   <span className="block font-display text-2xl font-semibold">{s.name}</span>
                   <span className="text-sm text-white/70">
-                    {s.count} of your show{s.count === 1 ? "" : "s"}
+                    {s.count} of {owner ? "their" : "your"} show{s.count === 1 ? "" : "s"}
                   </span>
                 </span>
               </In>
@@ -199,25 +202,32 @@ function buildSlides(w: Stats, country: string): Slide[] {
 
   slides.push({
     bg: "radial-gradient(120% 80% at 50% 0%, #6d3df5 0%, transparent 55%), radial-gradient(100% 70% at 50% 110%, #f2b84b 0%, transparent 60%), #120d24",
-    body: <Summary w={w} persona={[emoji, title, line]} hours={hours} />,
+    body: <Summary w={w} persona={[emoji, title, line]} hours={hours} owner={owner} />,
   });
   return slides;
 }
 
-function Summary({ w, persona: [emoji, title, line], hours }: { w: Stats; persona: [string, string, string]; hours: number }) {
+function Summary({ w, persona: [emoji, title, line], hours, owner }: { w: Stats; persona: [string, string, string]; hours: number; owner?: string }) {
+  const myLink = useQuery(api.stats.myLink, owner ? "skip" : {});
+  const share = useMutation(api.stats.share);
+  const unshare = useMutation(api.stats.unshare);
   const [copied, setCopied] = useState(false);
-  const text = `My Cue Wrapped: I'm a ${title} ${emoji}. ${w.episodes} episodes, about ${hours} hours${w.topGenres[0] ? `, mostly ${w.topGenres[0].label}` : ""}.`;
-  const share = async () => {
+
+  // Own Wrapped: get (or make) this user's link, then the share sheet, or copy it where there's none.
+  const shareLink = async () => {
     try {
-      if (navigator.share) await navigator.share({ text, url: location.origin });
+      const url = `${location.origin}/w/${await share({})}`;
+      const text = `My Cue Wrapped: I'm a ${title} ${emoji}. ${w.episodes} episodes, about ${hours} hours${w.topGenres[0] ? `, mostly ${w.topGenres[0].label}` : ""}.`;
+      if (navigator.share) await navigator.share({ title: "My Cue Wrapped", text, url });
       else {
-        await navigator.clipboard.writeText(`${text} ${location.origin}`);
+        await navigator.clipboard.writeText(url);
         setCopied(true);
       }
     } catch {
       // share sheet dismissed
     }
   };
+
   const tiles = [
     ["Episodes", w.episodes.toLocaleString()],
     ["Hours", hours.toLocaleString()],
@@ -226,12 +236,12 @@ function Summary({ w, persona: [emoji, title, line], hours }: { w: Stats; person
   ];
   return (
     <>
-      <In><Eyebrow>Your watcher personality</Eyebrow></In>
+      <In><Eyebrow>{owner ? `${owner}'s` : "Your"} watcher personality</Eyebrow></In>
       <In d={1}><p className="text-7xl">{emoji}</p></In>
       <In d={2}><Big className="text-[clamp(3rem,12vw,6.5rem)]">{title}</Big></In>
       <In d={3}><Line>{line}</Line></In>
       {/* Concentric: tiles 12px = 20px card − 8px padding. */}
-      <In d={4} className="grid max-w-md grid-cols-2 gap-2 rounded-[20px] bg-white/10 p-2 backdrop-blur-md">
+      <In d={4} className="frosted grid max-w-md grid-cols-2 gap-2 rounded-[20px] p-2">
         {tiles.map(([label, value]) => (
           <div key={label} className="rounded-[12px] bg-black/25 px-3 py-2.5">
             <p className="text-xs font-medium uppercase tracking-[0.08em] text-white/60">{label}</p>
@@ -239,28 +249,62 @@ function Summary({ w, persona: [emoji, title, line], hours }: { w: Stats; person
           </div>
         ))}
       </In>
-      <In d={5} className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          data-no-advance
-          onClick={share}
-          className="press flex h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-[#120d24] hover:bg-white/90"
-        >
-          <Icon name="share" size={18} />
-          {copied ? "Copied!" : "Share"}
-        </button>
-        <button type="button" data-no-advance onClick={() => goBack("/lists")} className="press h-11 rounded-full border border-white/30 px-5 text-sm font-semibold hover:bg-white/10">
-          Done
-        </button>
-      </In>
+      {owner ? (
+        <In d={5} className="flex flex-wrap gap-2">
+          <Link to="/wrapped" data-no-advance className="press flex h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-[#120d24] hover:bg-white/90">
+            ✨ Make your own Wrapped
+          </Link>
+          <Link to="/" data-no-advance className="press frosted flex h-11 items-center rounded-full px-5 text-sm font-semibold hover:bg-white/20">
+            Explore Cue
+          </Link>
+        </In>
+      ) : (
+        <In d={5} className="flex flex-col items-start gap-2.5">
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              data-no-advance
+              onClick={shareLink}
+              className="press flex h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-[#120d24] hover:bg-white/90"
+            >
+              <Icon name="share" size={18} />
+              {copied ? "Link copied!" : "Share my Wrapped"}
+            </button>
+            <button type="button" data-no-advance onClick={() => goBack("/lists")} className="press frosted h-11 rounded-full px-5 text-sm font-semibold hover:bg-white/20">
+              Done
+            </button>
+          </div>
+          {myLink && (
+            <p data-no-advance className="text-xs text-white/70">
+              Anyone with your link can see these stats (not your lists).{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  setCopied(false);
+                  void unshare({});
+                }}
+                className="font-semibold text-white underline underline-offset-2"
+              >
+                Turn link off
+              </button>
+            </p>
+          )}
+        </In>
+      )}
     </>
   );
 }
 
 /** Cue Wrapped: Spotify-Wrapped-style story slides of the viewer's stats. Tap/arrows to move, hold to pause, Esc to close. */
-export function Wrapped() {
+export function Wrapped({ token }: { token?: string }) {
   const region = useRegion();
-  const w = useQuery(api.stats.wrapped, { region });
+  const own = useQuery(api.stats.wrapped, token ? "skip" : { region });
+  const other = useQuery(api.stats.shared, token ? { token, region } : "skip");
+  // undefined = loading, null = nothing to show (signed out, or a dead link)
+  const w = token ? (other === undefined ? undefined : (other?.stats ?? null)) : own;
+  const owner = other?.name;
+  const requireSignIn = useRequireSignIn();
+  const exit = () => goBack(token ? "/" : "/lists");
   const reduce = useMediaQuery("(prefers-reduced-motion: reduce)");
   const [index, setIndex] = useState(0);
   const [held, setHeld] = useState(false);
@@ -269,7 +313,48 @@ export function Wrapped() {
   const slides: Slide[] | null =
     w === undefined
       ? null
-      : w === null || w.tracked === 0
+      : token && w === null
+        ? [
+            {
+              bg: "radial-gradient(120% 80% at 20% 10%, #6d3df5 0%, transparent 60%), #120d24",
+              body: (
+                <>
+                  <In><Eyebrow>Cue Wrapped</Eyebrow></In>
+                  <In d={1}><Big className="text-[clamp(3rem,12vw,6rem)]">This link is switched off.</Big></In>
+                  <In d={2}><Line>Its owner stopped sharing it, or it was copied wrong.</Line></In>
+                  <In d={3}>
+                    <Link to="/wrapped" data-no-advance className="press inline-flex h-11 items-center rounded-full bg-white px-5 text-sm font-semibold text-[#120d24]">
+                      ✨ See your own Wrapped
+                    </Link>
+                  </In>
+                </>
+              ),
+            },
+          ]
+        : w === null
+        ? [
+            {
+              bg: "radial-gradient(120% 80% at 20% 10%, #6d3df5 0%, transparent 60%), radial-gradient(90% 70% at 90% 90%, #f2b84b 0%, transparent 55%), #120d24",
+              body: (
+                <>
+                  <In><Eyebrow>Cue Wrapped</Eyebrow></In>
+                  <In d={1}><Big className="text-[clamp(3rem,12vw,6rem)]">Sign in to see your Wrapped.</Big></In>
+                  <In d={2}><Line>Wrapped is for Cue accounts. Lists you've made without one come with you when you sign up.</Line></In>
+                  <In d={3}>
+                    <button
+                      type="button"
+                      data-no-advance
+                      onClick={() => requireSignIn("Sign in or create a free account to see your Cue Wrapped.")}
+                      className="press inline-flex h-11 items-center rounded-full bg-white px-5 text-sm font-semibold text-[#120d24]"
+                    >
+                      Sign in
+                    </button>
+                  </In>
+                </>
+              ),
+            },
+          ]
+        : w.tracked === 0
         ? [
             {
               bg: "radial-gradient(120% 80% at 20% 10%, #6d3df5 0%, transparent 60%), #120d24",
@@ -287,7 +372,7 @@ export function Wrapped() {
               ),
             },
           ]
-        : buildSlides(w, regionName(region));
+        : buildSlides(w, regionName(region), owner);
   const count = slides?.length ?? 0;
   const last = index >= count - 1;
   const go = (d: 1 | -1) => setIndex((i) => Math.min(Math.max(i + d, 0), Math.max(count - 1, 0)));
@@ -296,7 +381,7 @@ export function Wrapped() {
   useEffect(() => {
     document.documentElement.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") goBack("/lists");
+      if (e.key === "Escape") exit();
       else if (e.key === "ArrowRight" || e.key === " ") (e.preventDefault(), go(1));
       else if (e.key === "ArrowLeft") go(-1);
     };
@@ -331,7 +416,7 @@ export function Wrapped() {
 
   const slide = slides?.[index];
   return (
-    <main id="main" className="fixed inset-0 z-50 overflow-hidden bg-[#0a0a0f] text-white" aria-roledescription="stories" aria-label="Cue Wrapped">
+    <main id="main" className="fixed inset-0 z-50 overflow-hidden bg-[#0a0a0f] text-white" aria-roledescription="stories" aria-label={owner ? `${owner}'s Cue Wrapped` : "Cue Wrapped"}>
       {slide && <div key={`bg${index}`} className="wrap-bg absolute inset-0" style={{ background: slide.bg }} aria-hidden />}
 
       {/* Story progress: done, current (fills over SLIDE_MS, pauses while held) and upcoming. */}
@@ -354,9 +439,9 @@ export function Wrapped() {
       </div>
       <button
         type="button"
-        onClick={() => goBack("/lists")}
+        onClick={exit}
         aria-label="Close Wrapped"
-        className="press absolute right-3 top-[calc(env(safe-area-inset-top)+24px)] z-10 flex size-11 items-center justify-center rounded-full bg-black/25 backdrop-blur-md hover:bg-black/40 sm:right-6"
+        className="press absolute right-3 top-[calc(env(safe-area-inset-top)+24px)] z-10 flex size-11 items-center justify-center frosted rounded-full hover:bg-white/20 sm:right-6"
       >
         <Icon name="close" size={22} />
       </button>
@@ -375,10 +460,10 @@ export function Wrapped() {
 
       {/* Keyboard and screen-reader users get real buttons; taps use the left/right of the slide. */}
       <div className="absolute bottom-[calc(env(safe-area-inset-bottom)+16px)] right-4 z-10 flex gap-2 sm:right-8">
-        <button type="button" onClick={() => go(-1)} disabled={index === 0} aria-label="Previous" className="press flex size-11 items-center justify-center rounded-full bg-black/25 backdrop-blur-md hover:bg-black/40 disabled:opacity-30">
+        <button type="button" onClick={() => go(-1)} disabled={index === 0} aria-label="Previous" className="press flex size-11 items-center justify-center frosted rounded-full hover:bg-white/20 disabled:opacity-30">
           <Icon name="chevronDown" size={20} className="rotate-90" />
         </button>
-        <button type="button" onClick={() => go(1)} disabled={last} aria-label="Next" className="press flex size-11 items-center justify-center rounded-full bg-black/25 backdrop-blur-md hover:bg-black/40 disabled:opacity-30">
+        <button type="button" onClick={() => go(1)} disabled={last} aria-label="Next" className="press flex size-11 items-center justify-center frosted rounded-full hover:bg-white/20 disabled:opacity-30">
           <Icon name="chevronDown" size={20} className="-rotate-90" />
         </button>
       </div>

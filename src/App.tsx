@@ -75,10 +75,13 @@ export function App() {
 
   const token = path.match(/^\/l\/([\w-]+)\/?$/)?.[1];
   const showId = path.match(/^\/show\/(\w+)\/?$/)?.[1];
+  const wrappedToken = path.match(/^\/w\/([\w-]+)\/?$/)?.[1];
   const page = token ? (
     <Shared token={token} />
   ) : showId ? (
     <Show key={showId} id={showId} />
+  ) : wrappedToken ? (
+    <Wrapped key={wrappedToken} token={wrappedToken} />
   ) : path.startsWith("/wrapped") ? (
     <Wrapped />
   ) : path.startsWith("/legal") ? (

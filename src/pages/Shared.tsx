@@ -128,7 +128,7 @@ export function Shared({ token }: { token: string }) {
                     ) : (
                       <span className="flex size-full items-end p-4 font-display text-xl font-semibold">{e.show.title}</span>
                     )}
-                    <span className="absolute left-2 top-2 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-semibold backdrop-blur-md">
+                    <span className="frosted absolute left-2 top-2 rounded-full px-2.5 py-1 text-[11px] font-semibold">
                       {STATUS_LABEL[e.status]}
                     </span>
                   </div>

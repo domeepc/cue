@@ -86,6 +86,14 @@ export default defineSchema({
     .index("by_list", ["listId"])
     .index("by_list_show", ["listId", "showId"]),
 
+  // A user's public Wrapped link (/w/<token>). Deleting the row turns the link off.
+  wrappedLinks: defineTable({
+    userId: v.id("users"),
+    token: v.string(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_token", ["token"]),
+
   // One-time hand-over of an anonymous account's lists to the account its owner signs up or in with.
   transfers: defineTable({
     token: v.string(),

@@ -14,7 +14,7 @@ import { Icon } from "./icons";
 const NAV = [
   { to: "/", label: "Discover" },
   { to: "/lists", label: "My lists" },
-  { to: "/wrapped", label: "Wrapped" },
+  { to: "/wrapped", label: "Wrapped", account: true }, // real accounts only
 ];
 
 export function Header() {
@@ -22,6 +22,8 @@ export function Header() {
   const q = useSearchParam("q");
   const [value, setValue] = useState(q);
   const input = useRef<HTMLInputElement>(null);
+  const viewer = useQuery(api.users.viewer);
+  const hasAccount = !!viewer && !viewer.anonymous;
   const drawer = useRef<HTMLDialogElement>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -59,7 +61,7 @@ export function Header() {
         </Link>
 
         <nav aria-label="Main" className="hidden gap-1 md:flex">
-          {NAV.map((n) => {
+          {NAV.filter((n) => !("account" in n) || hasAccount).map((n) => {
             const active = n.to === "/" ? path === "/" : path.startsWith(n.to);
             return (
               <Link
