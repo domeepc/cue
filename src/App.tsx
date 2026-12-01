@@ -105,6 +105,8 @@ export function App() {
       )}
       <Suspense fallback={<div className="mx-auto h-[60vh] max-w-[1360px]" aria-busy="true" />}>{page}</Suspense>
       <Footer />
+      {/* Room for the phone tab bar, so the footer isn't hidden under it. */}
+      <div aria-hidden className="h-[calc(env(safe-area-inset-bottom)+6rem)] md:hidden" />
       <SignInDialog ref={dialog} reason={reason} />
       </EnsureUserContext.Provider>
     </SignInContext.Provider>

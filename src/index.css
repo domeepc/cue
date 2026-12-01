@@ -140,6 +140,37 @@
   dialog.sheet-dialog[open] {
     animation: dialog-in 220ms var(--ease-out-soft);
   }
+  /* Phone search drawer: half the screen, lifted above the keyboard (--kb, set in SearchDrawer). */
+  dialog.search-sheet {
+    position: fixed;
+    inset: auto 0 var(--kb, 0px) 0;
+    margin: 0;
+    width: 100%;
+    max-width: 100%;
+    height: min(50dvh, calc(100dvh - var(--kb, 0px) - env(safe-area-inset-top) - 12px));
+    min-height: min(320px, calc(100dvh - var(--kb, 0px) - env(safe-area-inset-top) - 12px));
+    max-height: none;
+    padding: 0;
+    border: 0;
+    border-top: 1px solid var(--color-line);
+    border-radius: 28px 28px 0 0;
+    background: var(--color-surface);
+    color: var(--color-ink);
+  }
+  dialog.search-sheet[open] {
+    animation: sheet-up 340ms var(--ease-out-soft);
+  }
+  dialog.search-sheet[open]::backdrop {
+    animation: fade-in 340ms ease-out;
+  }
+  /* Closing (Cancel, backdrop tap, Esc): slide down and fade, then SearchDrawer calls close(). */
+  dialog.search-sheet.closing {
+    animation: sheet-down 240ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+  dialog.search-sheet.closing::backdrop {
+    animation: fade-out 240ms ease-in forwards;
+  }
+  dialog.search-sheet::backdrop,
   dialog.sheet-dialog::backdrop {
     background: rgb(0 0 0 / 0.6);
     backdrop-filter: blur(4px);
@@ -176,6 +207,26 @@
     background-position: -200% 0;
   }
 }
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-down {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
 @keyframes dialog-in {
   from {
     opacity: 0;
@@ -198,7 +249,9 @@
   .hero-glow {
     animation: none;
   }
-  dialog.sheet-dialog[open] {
+  dialog.sheet-dialog[open],
+  dialog.search-sheet[open],
+  dialog.search-sheet[open]::backdrop {
     animation: none;
   }
 }

@@ -1,5 +1,4 @@
 import { useAuthActions } from "@convex-dev/auth/react";
-import { AnimatePresence, m } from "motion/react";
 import { useAction, useConvexAuth, useQuery } from "convex/react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
 import { api } from "../../convex/_generated/api";
@@ -22,17 +21,8 @@ export function Header() {
   const q = useSearchParam("q");
   const [value, setValue] = useState(q);
   const input = useRef<HTMLInputElement>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [menuSettled, setMenuSettled] = useState(false); // overflow is only hidden while the panel animates
-
-  // The phone menu closes when the page changes (a link was used) or on Esc.
-  useEffect(() => setMenuOpen(false), [path]);
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [menuOpen]);
+  const drawer = useRef<HTMLDialogElement>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   // Keep the box in sync with back/forward navigation.
   useEffect(() => setValue(q), [q]);
@@ -59,6 +49,7 @@ export function Header() {
   };
 
   return (
+    <>
     <header className="glass sticky top-0 z-30 border-b border-white/[0.06] pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex max-w-[1360px] flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-8">
         <Link to="/" className="flex items-center gap-2.5 rounded-lg" aria-label="Cue home">
@@ -87,82 +78,72 @@ export function Header() {
 
         <SearchBox inputRef={input} value={value} onSearch={onSearch} />
 
-        <div className="hidden md:block">
+        {/* Phones: just the logo, country and account; search lives in the tab bar's drawer. */}
+        <div className="ml-auto md:ml-0">
           <RegionPicker />
         </div>
-        <div className="hidden md:block">
-          <Account />
-        </div>
-
-        <button
-          type="button"
-          aria-expanded={menuOpen}
-          aria-controls="mobile-menu"
-          aria-label={menuOpen ? "Close menu" : "Open menu"}
-          onClick={() => setMenuOpen((o) => !o)}
-          className="press ml-auto flex size-11 items-center justify-center rounded-xl border border-line text-ink hover:bg-hover md:hidden"
-        >
-          <svg viewBox="0 0 24 24" width={22} height={22} aria-hidden>
-            {/* Two bars morph into an X: both paths are "move, line, move, line", so the points interpolate. */}
-            <m.path
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={1.8}
-              strokeLinecap="round"
-              initial={false}
-              animate={{ d: menuOpen ? "M6 6L18 18M6 18L18 6" : "M4 9L20 9M4 15L20 15" }}
-              transition={{ type: "spring", bounce: 0.2, duration: 0.4 }}
-            />
-          </svg>
-        </button>
+        <Account />
       </div>
-
-      <AnimatePresence initial={false}>
-        {menuOpen && (
-          <m.div
-            id="mobile-menu"
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ type: "spring", bounce: 0, duration: 0.3 }}
-            onAnimationStart={() => setMenuSettled(false)}
-            onAnimationComplete={() => setMenuSettled(true)}
-            // Clipping is needed for the height animation, but once open the country list must be able to spill out.
-            className={cn("border-t border-white/[0.06] md:hidden", menuSettled ? "overflow-visible" : "overflow-hidden")}
-          >
-            <div className="flex flex-col gap-4 px-4 pb-5 pt-3">
-              <nav aria-label="Main">
-                <ul className="flex flex-col gap-1">
-                  {[...NAV, { to: "/legal", label: "Terms & privacy" }].map((n) => {
-                    const active = n.to === "/" ? path === "/" : path.startsWith(n.to);
-                    return (
-                      <li key={n.to}>
-                        <Link
-                          to={n.to}
-                          aria-current={active ? "page" : undefined}
-                          onClick={() => setMenuOpen(false)}
-                          className={cn(
-                            "press flex h-12 items-center rounded-xl px-3 text-base font-medium",
-                            active ? "bg-hover text-ink" : "text-ink-2 hover:bg-hover hover:text-ink",
-                          )}
-                        >
-                          {n.label}
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </nav>
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface py-1.5 pl-4 pr-1.5">
-                <span className="text-sm text-ink-2">Country for where to watch</span>
-                <RegionPicker />
-              </div>
-              <Account wide />
-            </div>
-          </m.div>
-        )}
-      </AnimatePresence>
     </header>
+    {/* Outside the header on purpose: its backdrop-filter would make the header, not the screen, the box that
+        position: fixed is relative to, and the bar would stick to the top. */}
+    <TabBar path={path} searchOpen={drawerOpen} onSearch={() => {
+      drawer.current?.showModal();
+      setDrawerOpen(true);
+    }} />
+    <SearchDrawer dialogRef={drawer} onClose={() => setDrawerOpen(false)} />
+    </>
+  );
+}
+
+const TABS = [
+  { to: "/", label: "Discover", icon: "tv" },
+  { to: "search", label: "Search", icon: "search" },
+  { to: "/lists", label: "My lists", icon: "list" },
+] as const;
+
+/**
+ * Phones: an iOS-style floating tab bar. A pill slides under the current tab; Search isn't a page,
+ * it opens the search drawer. Pages reserve room for it (see App's spacer).
+ */
+function TabBar({ path, searchOpen, onSearch }: { path: string; searchOpen: boolean; onSearch: () => void }) {
+  const current = searchOpen ? 1 : path === "/" ? 0 : path.startsWith("/lists") ? 2 : -1;
+  const tab = "press relative z-10 flex h-14 flex-col items-center justify-center gap-1 rounded-full text-[11px] font-medium";
+  return (
+    <nav
+      aria-label="Main"
+      className="glass fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-40 mx-auto grid max-w-sm grid-cols-3 rounded-full border border-white/10 p-1.5 shadow-[0_18px_50px_rgba(0,0,0,0.6)] md:hidden"
+    >
+      {/* Same height as the tabs inside the 6px padding, so the pill's ends stay concentric with the bar's. */}
+      <span
+        aria-hidden
+        className={cn(
+          "absolute inset-y-1.5 left-1.5 w-[calc((100%-12px)/3)] rounded-full bg-white/[0.09] transition-[transform,opacity] duration-300 ease-[var(--ease-out-soft)]",
+          current < 0 && "opacity-0",
+        )}
+        style={{ transform: `translateX(${Math.max(current, 0) * 100}%)` }}
+      />
+      {TABS.map((t, i) =>
+        t.to === "search" ? (
+          <button
+            key={t.to}
+            type="button"
+            onClick={onSearch}
+            aria-haspopup="dialog"
+            aria-expanded={searchOpen}
+            className={cn(tab, searchOpen ? "text-ink" : "text-ink-3 hover:text-ink")}
+          >
+            <Icon name={t.icon} size={22} />
+            {t.label}
+          </button>
+        ) : (
+          <Link key={t.to} to={t.to} aria-current={current === i ? "page" : undefined} className={cn(tab, current === i ? "text-ink" : "text-ink-3 hover:text-ink")}>
+            <Icon name={t.icon} size={22} />
+            {t.label}
+          </Link>
+        ),
+      )}
+    </nav>
   );
 }
 
@@ -172,32 +153,36 @@ const SUGGESTIONS = 6;
  * Search field with live suggestions (WAI-ARIA combobox with a listbox popup).
  * Typing also filters the Discover grid; picking a suggestion opens that show directly.
  */
-function SearchBox({ inputRef, value, onSearch }: { inputRef: RefObject<HTMLInputElement | null>; value: string; onSearch: (v: string) => void }) {
-  const id = useId();
+/** Live title matches for what's typed (2+ letters), debounced. `q` is the text the current `shows` match. */
+function useSuggestions(value: string, limit: number) {
   const browse = useAction(api.tmdb.browse);
   const query = useDebounced(value.trim(), 200);
   const [results, setResults] = useState<{ q: string; shows: Doc<"shows">[] }>({ q: "", shows: [] });
-  const [focused, setFocused] = useState(false);
-  const [dismissed, setDismissed] = useState(false);
-  const [active, setActive] = useState(-1);
 
   useEffect(() => {
     if (query.length < 2) return;
     let live = true;
     // Same request (and server cache entry) as the Discover grid's "Trending" search.
     browse({ mode: "trending", query })
-      .then((shows) => {
-        if (!live) return;
-        setResults({ q: query, shows: shows.slice(0, SUGGESTIONS) });
-        setActive(-1); // the old highlight may point past the new list
-      })
+      .then((shows) => live && setResults({ q: query, shows: shows.slice(0, limit) }))
       .catch((e) => live && console.warn("Suggestions failed:", errorMessage(e)));
     return () => {
       live = false;
     };
-  }, [browse, query]);
+  }, [browse, query, limit]);
 
-  const shows = value.trim().length >= 2 ? results.shows : [];
+  const typed = value.trim();
+  return { shows: typed.length >= 2 ? results.shows : [], q: results.q, loading: typed.length >= 2 && results.q !== typed };
+}
+
+function SearchBox({ inputRef, value, onSearch }: { inputRef: RefObject<HTMLInputElement | null>; value: string; onSearch: (v: string) => void }) {
+  const id = useId();
+  const { shows, q } = useSuggestions(value, SUGGESTIONS);
+  const [focused, setFocused] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const [active, setActive] = useState(-1);
+  useEffect(() => setActive(-1), [q]); // the old highlight may point past the new list
+
   const open = focused && !dismissed && shows.length > 0;
   const pick = (show: Doc<"shows">) => {
     setDismissed(true);
@@ -225,7 +210,7 @@ function SearchBox({ inputRef, value, onSearch }: { inputRef: RefObject<HTMLInpu
   return (
     <form
       role="search"
-      className="relative order-last flex h-11 min-w-0 basis-full items-center gap-2.5 rounded-xl border border-line bg-surface px-3.5 focus-within:border-accent md:order-none md:flex-1 md:basis-60"
+      className="relative hidden h-11 min-w-0 flex-1 basis-60 items-center gap-2.5 rounded-xl border border-line bg-surface px-3.5 focus-within:border-accent md:flex"
       onSubmit={(e) => e.preventDefault()}
     >
       <Icon name="search" size={16} className="shrink-0 text-ink-3" />
@@ -282,7 +267,7 @@ function SearchBox({ inputRef, value, onSearch }: { inputRef: RefObject<HTMLInpu
                 <span className="h-12 w-8 shrink-0 rounded-[calc(16px-6px-1px-6px)] bg-raised" aria-hidden />
               )}
               <span className="min-w-0 flex-1">
-                <Highlight text={s.title} query={results.q} />
+                <Highlight text={s.title} query={q} />
                 <span className="block text-xs text-ink-3">
                   {s.type === "tv" ? "Series" : "Film"}
                   {s.year && ` · ${s.year}`}
@@ -299,6 +284,137 @@ function SearchBox({ inputRef, value, onSearch }: { inputRef: RefObject<HTMLInpu
         </ul>
       )}
     </form>
+  );
+}
+
+/**
+ * Phones: search as an iOS-style half-height sheet from the bottom (a native <dialog>, so focus stays inside and
+ * Esc or the back gesture closes it). Results show as you type; Enter or "See all" opens the full grid.
+ */
+function SearchDrawer({ dialogRef, onClose }: { dialogRef: RefObject<HTMLDialogElement | null>; onClose: () => void }) {
+  const [value, setValue] = useState("");
+  const { shows, q, loading } = useSuggestions(value, 12);
+  const typed = value.trim();
+
+  // Slide down before closing. The native close() is instant, so play the .closing animation first.
+  const close = () => {
+    const d = dialogRef.current;
+    if (!d?.open || d.classList.contains("closing")) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return d.close();
+    const done = (e: AnimationEvent) => {
+      if (e.target !== d) return; // ignore animations bubbling up from inside the sheet
+      d.removeEventListener("animationend", done);
+      d.classList.remove("closing");
+      d.close();
+    };
+    d.addEventListener("animationend", done);
+    d.classList.add("closing");
+  };
+
+  // Keep the sheet above the on-screen keyboard: the visual viewport shrinks when it opens, the layout one doesn't.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const d = dialogRef.current;
+    if (!vv || !d) return;
+    const update = () => d.style.setProperty("--kb", `${Math.max(0, window.innerHeight - vv.height - vv.offsetTop)}px`);
+    update();
+    vv.addEventListener("resize", update);
+    vv.addEventListener("scroll", update);
+    return () => {
+      vv.removeEventListener("resize", update);
+      vv.removeEventListener("scroll", update);
+    };
+  }, [dialogRef]);
+
+  const seeAll = () => {
+    navigate(`/?q=${encodeURIComponent(typed)}`);
+    close();
+  };
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-label="Search"
+      onClose={onClose}
+      onCancel={(e) => {
+        e.preventDefault(); // Esc / back gesture: animate out like Cancel does
+        close();
+      }}
+      onClick={(e) => e.target === e.currentTarget && close()} // tap on the dimmed backdrop
+      className="search-sheet md:hidden"
+    >
+      <div className="flex h-full flex-col">
+        <span aria-hidden className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-line-2" />
+        <form
+          role="search"
+          className="flex shrink-0 items-center gap-2 px-4 pb-3 pt-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (typed) seeAll();
+          }}
+        >
+          <label className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-line bg-raised px-3.5 focus-within:border-accent">
+            <Icon name="search" size={16} className="shrink-0 text-ink-3" />
+            <span className="sr-only">Search shows and films</span>
+            <input
+              type="search"
+              autoFocus
+              value={value}
+              maxLength={100}
+              autoComplete="off"
+              enterKeyHint="search"
+              onChange={(e) => setValue(e.target.value)}
+              placeholder="Shows and films"
+              className="h-full min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink-3 [&::-webkit-search-cancel-button]:hidden"
+              style={{ outline: "none" }}
+            />
+          </label>
+          <button type="button" onClick={close} className="press h-11 shrink-0 px-2 text-[15px] font-medium text-accent">
+            Cancel
+          </button>
+        </form>
+
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-[calc(env(safe-area-inset-bottom)+16px)]" aria-live="polite">
+          {typed.length < 2 ? (
+            <p className="px-3 pt-6 text-center text-sm text-ink-3">Type a title, like “The Bear” or “Dune”.</p>
+          ) : shows.length === 0 ? (
+            <p className="px-3 pt-6 text-center text-sm text-ink-3">{loading ? "Searching…" : `Nothing found for “${typed}”.`}</p>
+          ) : (
+            <>
+              <ul className={cn("flex flex-col transition-opacity", loading && "opacity-60")}>
+                {shows.map((s) => (
+                  <li key={s._id}>
+                    <Link to={`/show/${s._id}`} onClick={close} className="press flex items-center gap-3 rounded-2xl px-2 py-2 hover:bg-hover">
+                      {s.posterPath ? (
+                        <img src={img(s.posterPath, "w92")} alt="" width={40} height={60} loading="lazy" className="h-[60px] w-10 shrink-0 rounded-lg object-cover" />
+                      ) : (
+                        <span className="h-[60px] w-10 shrink-0 rounded-lg bg-raised" aria-hidden />
+                      )}
+                      <span className="min-w-0 flex-1">
+                        <Highlight text={s.title} query={q} />
+                        <span className="block text-xs text-ink-3">
+                          {s.type === "tv" ? "Series" : "Film"}
+                          {s.year && ` · ${s.year}`}
+                        </span>
+                      </span>
+                      {s.rating > 0 && (
+                        <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-ink-2">
+                          <Icon name="star" size={12} className="text-accent" />
+                          {s.rating.toFixed(1)}
+                        </span>
+                      )}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <button type="button" onClick={seeAll} className="press mx-2 mt-2 flex h-12 w-[calc(100%-1rem)] items-center justify-center rounded-xl border border-line-2 text-sm font-semibold hover:bg-hover">
+                See all results for “{typed}”
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    </dialog>
   );
 }
 
@@ -337,8 +453,8 @@ function RegionPicker() {
   );
 }
 
-/** Sign in, or sign out for real accounts. `wide` fills the phone menu's width. */
-function Account({ wide = false }: { wide?: boolean }) {
+/** Sign in, or sign out for real accounts. */
+function Account() {
   const { isAuthenticated, isLoading } = useConvexAuth();
   const viewer = useQuery(api.users.viewer);
   const { signOut } = useAuthActions();
@@ -349,22 +465,17 @@ function Account({ wide = false }: { wide?: boolean }) {
     <button
       type="button"
       onClick={() => void signOut()}
-      className={cn(
-        "press flex h-11 items-center gap-2 rounded-xl border border-line px-3 text-sm font-medium text-ink-2 hover:bg-hover hover:text-ink",
-        wide && "w-full justify-center",
-      )}
+      aria-label="Sign out"
+      className="press flex h-11 items-center gap-2 rounded-xl border border-line px-3 text-sm font-medium text-ink-2 hover:bg-hover hover:text-ink"
     >
       <Icon name="logout" size={18} />
-      Sign out
+      <span className="hidden sm:inline">Sign out</span>
     </button>
   ) : (
     <button
       type="button"
       onClick={() => requireSignIn()}
-      className={cn(
-        "press flex h-11 items-center gap-2 rounded-xl bg-ink px-4 text-sm font-semibold text-bg hover:bg-white",
-        wide && "w-full justify-center",
-      )}
+      className="press flex h-11 items-center gap-2 rounded-xl bg-ink px-4 text-sm font-semibold text-bg hover:bg-white"
     >
       <Icon name="user" size={18} />
       Sign in

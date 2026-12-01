@@ -308,9 +308,9 @@ function ListView({ list, onDeleted }: { list: List; onDeleted: () => void }) {
           ))}
         </div>
 
-        <div id="list-rows" role="tabpanel" aria-busy={!entries} className="flex flex-col border-t border-hover">
+        <div id="list-rows" role="tabpanel" aria-busy={!entries} className="flex flex-col gap-2.5">
           {!entries ? (
-            Array.from({ length: 3 }, (_, i) => <div key={i} className="skeleton my-2 h-24 rounded-xl" aria-hidden />)
+            Array.from({ length: 3 }, (_, i) => <div key={i} className="skeleton h-[122px] rounded-[22px]" aria-hidden />)
           ) : rows.length === 0 ? (
             <p className="py-10 text-center text-ink-2">
               Nothing marked “{STATUS_LABEL[active]}” yet.{" "}
@@ -329,46 +329,47 @@ function ListView({ list, onDeleted }: { list: List; onDeleted: () => void }) {
   );
 }
 
+/**
+ * One show in a list, after Hulu's "WATCHING / UP NEXT" rows and Prime Video's circular episode actions:
+ * an eyebrow says what's next, and the round button marks it watched while its ring shows overall progress.
+ * Concentric corners, inner radius + padding = outer radius: poster 9px + 12px padding + 1px border = 22px card.
+ */
 function Row({ entry, onOpen }: { entry: Doc<"entries"> & { show: Doc<"shows"> | null }; onOpen: () => void }) {
   const update = useMutation(api.lists.update);
   const show = entry.show!;
   const seasons = show.seasons;
   const total = seasons?.reduce((a, b) => a + b, 0) ?? 0;
   const seen = watched(entry, seasons);
-  const next = show.type === "tv" && entry.status !== "finished" ? nextEpisode(entry, seasons) : null;
-  const pct = entry.status === "finished" ? 100 : total ? (seen / total) * 100 : 0;
-  const progress =
-    entry.status === "finished"
-      ? `Finished${entry.rating ? ` · rated ${entry.rating}` : ""}`
-      : show.type === "tv" && seasons?.length
-        ? entry.episode === 0 && entry.season === 1
-          ? "Not started"
-          : `S${entry.season} · E${entry.episode} of ${seasons[entry.season - 1] ?? "?"}`
-        : "Not started";
+  const finished = entry.status === "finished";
+  const next = show.type === "tv" && !finished ? nextEpisode(entry, seasons) : null;
+  const pct = finished ? 1 : total ? seen / total : 0;
   const region = useRegion(); // outside the ?. below: optional chaining would skip the hook call
   const here = show.regions?.[region];
   const service = here?.items.find((p) => p.kinds.includes("Stream"))?.name ?? here?.items[0]?.name;
   const serviceLink = service ? providerLink(service, show.title, here?.link) : undefined;
 
+  const [eyebrow, tone] = finished
+    ? [`Finished${entry.rating ? ` · you rated it ${entry.rating}` : ""}`, "text-done"]
+    : next
+      ? [seen === 0 ? `Start with S${next.season} E${next.episode}` : `Up next · S${next.season} E${next.episode}`, "text-accent"]
+      : [STATUS_LABEL[entry.status], "text-ink-3"];
+  const detail = show.type === "tv" && total ? `${seen} of ${total} episodes · ${show.year ?? ""}`.replace(/ · $/, "") : showMeta(show);
+
   return (
-    <div className="flex flex-wrap items-center gap-4 rounded-xl border-b border-hover px-2 py-4 transition-colors hover:bg-surface sm:gap-5 sm:px-3">
-      <button type="button" onClick={onOpen} className="flex min-w-0 flex-[1_1_240px] items-center gap-4 text-left" aria-label={`Details for ${show.title}`}>
+    <div className="flex items-center gap-3 rounded-[22px] border border-line bg-surface p-3 transition-colors hover:border-line-2 hover:bg-raised sm:gap-4">
+      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-4 text-left" aria-label={`Details for ${show.title}`}>
         {show.posterPath ? (
-          <img src={img(show.posterPath, "w185")} alt="" width={56} height={84} loading="lazy" decoding="async" className="h-[84px] w-14 shrink-0 rounded-[10px] object-cover ring-1 ring-white/[0.06]" />
+          <img src={img(show.posterPath, "w185")} alt="" width={64} height={96} loading="lazy" decoding="async" className="h-24 w-16 shrink-0 rounded-[9px] object-cover" />
         ) : (
-          <span className="h-[84px] w-14 shrink-0 rounded-[10px] bg-raised" aria-hidden />
+          <span className="h-24 w-16 shrink-0 rounded-[9px] bg-raised" aria-hidden />
         )}
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-base font-semibold">{show.title}</span>
-          <span className="mt-0.5 block text-[13px] text-ink-3">{showMeta(show)}</span>
-          <span className="mt-2.5 flex max-w-sm items-center gap-2.5">
-            <span className="h-[5px] flex-1 overflow-hidden rounded-full bg-line">
-              <span className={cn("block h-full rounded-full", pct === 100 ? "bg-done" : "bg-accent")} style={{ width: `${pct}%` }} />
-            </span>
-            <span className="whitespace-nowrap text-xs text-ink-2">{progress}</span>
-          </span>
+          <span className={cn("block truncate text-[11px] font-semibold uppercase tracking-[0.08em]", tone)}>{eyebrow}</span>
+          <span className="mt-1 block truncate text-base font-semibold">{show.title}</span>
+          <span className="mt-1 block truncate text-[13px] text-ink-3">{detail}</span>
         </span>
       </button>
+
       {service &&
         (serviceLink ? (
           <a
@@ -376,27 +377,72 @@ function Row({ entry, onOpen }: { entry: Doc<"entries"> & { show: Doc<"shows"> |
             target="_blank"
             rel="noopener noreferrer"
             aria-label={`Watch ${show.title} on ${service} (opens in a new tab)`}
-            className="press flex items-center gap-1.5 rounded-full border border-line-2 px-2.5 py-1.5 text-[13px] text-ink-2 hover:border-ink-3 hover:text-ink"
+            className="press hidden h-9 items-center gap-1.5 rounded-full border border-line-2 px-3 text-[13px] text-ink-2 hover:border-ink-3 hover:text-ink sm:flex"
           >
             {service} <Icon name="open" size={12} />
           </a>
         ) : (
-          <span className="rounded-full border border-line-2 px-2.5 py-1.5 text-[13px] text-ink-2">{service}</span>
+          <span className="hidden h-9 items-center rounded-full border border-line-2 px-3 text-[13px] text-ink-2 sm:flex">{service}</span>
         ))}
-      {next ? (
-        <button
-          type="button"
+
+      {finished ? (
+        <ProgressRing pct={1} done label={`${show.title}: finished`}>
+          <Icon name="check" size={18} />
+        </ProgressRing>
+      ) : next ? (
+        <ProgressRing
+          pct={pct}
+          label={`Mark S${next.season} E${next.episode} of ${show.title} as watched (${seen} of ${total} watched)`}
           onClick={() => update({ entryId: entry._id, ...next, ...(entry.status === "want" ? { status: "watching" as const } : {}) })}
-          className="press flex h-11 items-center gap-2 rounded-xl border border-line-2 bg-raised px-3.5 text-[13px] font-semibold hover:bg-hover"
         >
-          <Icon name="check" size={16} className="text-accent" />
-          Watched S{next.season} E{next.episode}
-        </button>
+          <Icon name="check" size={18} />
+        </ProgressRing>
       ) : (
-        <button type="button" onClick={onOpen} className="press flex h-11 items-center gap-2 rounded-xl border border-line-2 bg-raised px-3.5 text-[13px] font-semibold hover:bg-hover">
-          Where to watch <Icon name="open" size={14} />
-        </button>
+        <ProgressRing pct={0} label={`Where to watch ${show.title}`} onClick={onOpen}>
+          <Icon name="open" size={16} />
+        </ProgressRing>
       )}
     </div>
+  );
+}
+
+/** A 48px round action wrapped in a ring that fills with progress (amber, green when done). Static when there's no onClick. */
+function ProgressRing({ pct, done = false, label, onClick, children }: { pct: number; done?: boolean; label: string; onClick?: () => void; children: React.ReactNode }) {
+  const ring = (
+    <svg viewBox="0 0 48 48" className="absolute inset-0 size-12 -rotate-90" aria-hidden>
+      <circle cx="24" cy="24" r="22" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-white/[0.08]" />
+      {pct > 0 && (
+        <circle
+          cx="24"
+          cy="24"
+          r="22"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          pathLength={1}
+          strokeDasharray={`${pct} 1`}
+          className={cn("transition-[stroke-dasharray] duration-500 ease-out", done ? "text-done" : "text-accent")}
+        />
+      )}
+    </svg>
+  );
+  // The face sits 6px inside the ring: 36px across, centred in 48px.
+  const face = "flex size-9 items-center justify-center rounded-full transition-[background-color,color,transform] duration-200";
+  if (!onClick) {
+    return (
+      <span role="img" aria-label={label} className="relative flex size-12 shrink-0 items-center justify-center">
+        {ring}
+        <span className={cn(face, "bg-done/15 text-done")}>{children}</span>
+      </span>
+    );
+  }
+  return (
+    <button type="button" onClick={onClick} aria-label={label} title={label} className="press group/ring relative flex size-12 shrink-0 items-center justify-center rounded-full">
+      {ring}
+      <span className={cn(face, "bg-raised text-ink-2 ring-1 ring-line-2 group-hover/ring:scale-105 group-hover/ring:bg-accent group-hover/ring:text-bg group-hover/ring:ring-accent")}>
+        {children}
+      </span>
+    </button>
   );
 }

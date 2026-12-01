@@ -58,9 +58,12 @@ export function ShowDetails({ id }: { id: string }) {
           <button
             type="button"
             onClick={() => goBack()}
-            className="press -ml-2 flex h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-medium text-ink-2 hover:bg-hover hover:text-ink"
+            // Frosted pill over the backdrop. Concentric: the 28px circle (14px radius) + 6px padding = the 40px pill's 20px radius.
+            className="press group flex h-10 items-center gap-2 rounded-full bg-black/40 py-1.5 pl-1.5 pr-4 text-sm font-medium text-ink ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-black/60"
           >
-            <Icon name="chevronDown" size={18} className="rotate-90" />
+            <span className="flex size-7 items-center justify-center rounded-full bg-white/10 transition-colors duration-200 group-hover:bg-white group-hover:text-bg">
+              <Icon name="chevronDown" size={16} className="rotate-90 transition-transform duration-200 group-hover:-translate-x-0.5" />
+            </span>
             Back
           </button>
           <div className="mt-8 flex flex-col gap-8 sm:mt-14 sm:flex-row sm:items-end">
@@ -88,7 +91,7 @@ export function ShowDetails({ id }: { id: string }) {
         </div>
       </section>
 
-      <div className="mx-auto grid max-w-[1360px] items-start gap-10 px-4 pb-20 pt-2 sm:px-8 lg:grid-cols-2 lg:gap-14">
+      <div className="mx-auto grid max-w-[1360px] items-start gap-10 px-4 pb-20 pt-2 sm:px-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-14">
         <Providers show={show} error={refreshError} />
         <Progress show={show} />
       </div>
@@ -109,9 +112,11 @@ function Providers({ show, error }: { show: Doc<"shows">; error?: string }) {
         Where to watch in {country}
       </h3>
       {!p && !error && (
-        <div className="flex flex-col gap-2" aria-busy="true" aria-label="Loading services">
-          <div className="skeleton h-14 rounded-2xl" />
-          <div className="skeleton h-14 rounded-2xl" />
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3" aria-busy="true" aria-label="Loading services">
+          <div className="skeleton col-span-2 h-[82px] rounded-[22px] sm:col-span-3" />
+          <div className="skeleton h-[124px] rounded-[22px]" />
+          <div className="skeleton h-[124px] rounded-[22px]" />
+          <div className="skeleton hidden h-[124px] rounded-[22px] sm:block" />
         </div>
       )}
       {!p && error && <p className="text-sm text-danger">{error}</p>}
@@ -121,30 +126,51 @@ function Providers({ show, error }: { show: Doc<"shows">; error?: string }) {
         </p>
       )}
       {p && p.items.length > 0 && (
-        <ul className="flex flex-col gap-2">
-          {p.items.map((s) => {
+        // Bento: the first service (TMDB lists streaming before rent/buy) gets a wide tile, the rest share the grid.
+        // Concentric corners, inner radius + padding = outer radius: logos 9px + 12px padding + 1px border = 22px tiles.
+        <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+          {p.items.map((s, i) => {
             const link = providerLink(s.name, show.title, p.link);
-            const body = (
+            const featured = i === 0;
+            const logo = (size: string) =>
+              s.logoPath ? (
+                <img src={img(s.logoPath, "w92")} alt="" width={56} height={56} loading="lazy" className={cn(size, "shrink-0 rounded-[9px]")} />
+              ) : (
+                <span className={cn(size, "shrink-0 rounded-[9px] bg-line")} aria-hidden />
+              );
+            const arrow = link && (
+              <span className="flex items-center gap-1 text-[13px] font-semibold text-accent">
+                {featured && (link.direct ? `Open ${s.name}` : "See options")}
+                <Icon name="open" size={14} className="transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+              </span>
+            );
+            const body = featured ? (
               <>
-                {s.logoPath ? (
-                  <img src={img(s.logoPath, "w92")} alt="" width={36} height={36} loading="lazy" className="size-9 rounded-[10px]" />
-                ) : (
-                  <span className="size-9 rounded-[10px] bg-line" aria-hidden />
-                )}
-                <span className="flex flex-1 flex-col">
-                  <span className="text-sm font-semibold">{s.name}</span>
+                {logo("size-14")}
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="truncate text-base font-semibold">{s.name}</span>
                   <span className="text-xs text-ink-3">{s.kinds.join(" · ")}</span>
                 </span>
-                {link && (
-                  <span className="flex items-center gap-1.5 text-[13px] font-semibold text-accent">
-                    {link.direct ? "Open" : "Options"} <Icon name="open" size={14} />
-                  </span>
-                )}
+                <span className="hidden sm:block">{arrow}</span>
+              </>
+            ) : (
+              <>
+                <span className="flex items-start justify-between gap-2">
+                  {logo("size-10")}
+                  {arrow}
+                </span>
+                <span className="mt-auto flex min-w-0 flex-col gap-0.5 pt-4">
+                  <span className="truncate text-sm font-semibold">{s.name}</span>
+                  <span className="truncate text-xs text-ink-3">{s.kinds.join(" · ")}</span>
+                </span>
               </>
             );
-            const cls = "flex items-center gap-3 rounded-2xl border border-line-2 bg-raised px-3 py-2.5";
+            const cls = cn(
+              "group flex h-full rounded-[22px] border border-line bg-raised p-3",
+              featured ? "items-center gap-4" : "min-h-[124px] flex-col",
+            );
             return (
-              <li key={s.id}>
+              <li key={s.id} className={cn(featured && "col-span-2 sm:col-span-3")}>
                 {link ? (
                   <a
                     href={link.href}
@@ -234,7 +260,7 @@ function Progress({ show }: { show: Doc<"shows"> }) {
           type="button"
           // No account needed: an anonymous one is made on first use.
           onClick={() => run(ensureUser().then(() => add({ showId: show._id, listId: activeList })))}
-          className="press flex h-12 items-center justify-center gap-2 rounded-xl bg-accent text-sm font-semibold text-bg"
+          className="press inline-flex h-11 items-center gap-2 self-start rounded-full bg-accent pl-3.5 pr-5 text-sm font-semibold text-bg hover:brightness-110"
         >
           <Icon name="add" size={18} />
           Add to {lists?.find((l) => l._id === activeList)?.name ?? "Watchlist"}

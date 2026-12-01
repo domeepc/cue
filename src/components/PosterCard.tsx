@@ -61,14 +61,16 @@ export function PosterCard({
   return (
     <article className="card-lift group flex flex-col gap-2.5">
       {/* The poster is the card. Magic glow (see .magic-card in index.css): the 1px padding is an edge that only
-          shows where the cursor lights it. Corners: 16px outside, 16 − 1 = 15px on the poster. */}
-      <div className="magic-card rounded-2xl p-px" onPointerMove={trackPointer}>
+          shows where the cursor lights it.
+          Concentric corners, inner radius + padding = outer radius: the rating pill and the + circle are 36px tall
+          (18px radius) and sit 6px from the edges, so the poster is 18 + 6 = 24px, and the glow edge 24 + 1 = 25px. */}
+      <div className="magic-card rounded-[25px] p-px" onPointerMove={trackPointer}>
         {/* The + button sits over the poster as a sibling of the link: a button can't live inside a link. */}
         <div className="relative">
           <Link
             to={href}
             aria-label={`Details for ${show.title}`}
-            className="relative block aspect-[2/3] w-full overflow-hidden rounded-[calc(16px-1px)] bg-raised text-left"
+            className="relative block aspect-[2/3] w-full overflow-hidden rounded-[24px] bg-raised text-left"
           >
             {srcSet && !failed ? (
               <img
@@ -92,7 +94,7 @@ export function PosterCard({
             {/* Bottom gradient: the rating (left) and the + (right) sit on it, readable on any poster. */}
             <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black via-black/60 to-transparent" />
             {show.rating > 0 && (
-              <span className="absolute bottom-[17px] left-3 flex items-center gap-1.5 text-[15px] font-semibold tabular-nums drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]">
+              <span className="absolute bottom-1.5 left-1.5 flex h-9 items-center gap-1.5 rounded-full bg-black/55 pl-2 pr-3 text-[15px] font-semibold tabular-nums ring-1 ring-white/20 backdrop-blur-md">
                 <ScoreRing rating={show.rating} />
                 <span style={{ color: scoreColor(show.rating) }}>
                   <span className="sr-only">Rated </span>
@@ -106,33 +108,43 @@ export function PosterCard({
             onClick={onAdd}
             disabled={pending}
             aria-label={inList ? `${show.title} is in your lists. Open details` : `Add ${show.title} to Watchlist`}
+            title={inList ? "In your lists" : "Add to Watchlist"}
+            // The visible 36px circle sits 6px from the edges, level with the rating pill; ::before widens the tap area to 44px.
             className={cn(
-              "absolute bottom-1 right-1 flex size-11 items-center justify-center rounded-full drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] transition-colors",
-              inList ? "text-accent" : "text-white hover:text-accent",
+              "group/add absolute bottom-1.5 right-1.5 flex size-9 items-center justify-center rounded-full before:absolute before:-inset-1 before:content-['']",
               pending && "opacity-60",
             )}
           >
-            <m.svg
-              viewBox="0 0 24 24"
-              width={26}
-              height={26}
-              aria-hidden
-              initial={false}
-              animate={{ rotate: inList ? 360 : 0 }}
-              whileTap={{ scale: 0.8 }}
-              transition={{ type: "spring", bounce: 0.35, duration: 0.55 }}
+            <span
+              className={cn(
+                "flex size-9 items-center justify-center rounded-full ring-1 backdrop-blur-md transition-[background-color,color,box-shadow,transform] duration-200 group-hover/add:scale-110 group-active/add:scale-95",
+                inList
+                  ? "bg-accent text-bg ring-accent"
+                  : "bg-black/55 text-white ring-white/20 group-hover/add:bg-accent group-hover/add:text-bg group-hover/add:ring-accent group-hover/add:shadow-[0_0_18px_rgba(242,184,75,0.55)]",
+              )}
             >
-              <m.path
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={2.6}
-                strokeLinecap="round"
-                strokeLinejoin="round"
+              <m.svg
+                viewBox="0 0 24 24"
+                width={20}
+                height={20}
+                aria-hidden
                 initial={false}
-                animate={{ d: inList ? CHECK : PLUS }}
+                animate={{ rotate: inList ? 360 : 0 }}
+                whileTap={{ scale: 0.8 }}
                 transition={{ type: "spring", bounce: 0.35, duration: 0.55 }}
-              />
-            </m.svg>
+              >
+                <m.path
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2.6}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  initial={false}
+                  animate={{ d: inList ? CHECK : PLUS }}
+                  transition={{ type: "spring", bounce: 0.35, duration: 0.55 }}
+                />
+              </m.svg>
+            </span>
           </button>
         </div>
       </div>

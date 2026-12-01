@@ -155,7 +155,7 @@ export function Discover() {
           <Grid>
             {Array.from({ length: 12 }, (_, i) => (
               <div key={i} className="flex flex-col gap-2.5" aria-hidden>
-                <div className="skeleton aspect-[2/3] rounded-2xl" />
+                <div className="skeleton aspect-[2/3] rounded-[25px]" />
                 <div className="mx-1 flex flex-col gap-1.5">
                   <div className="skeleton h-4 w-3/4 rounded" />
                   <div className="skeleton h-3 w-1/2 rounded" />
