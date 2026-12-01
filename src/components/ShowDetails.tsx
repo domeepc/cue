@@ -50,23 +50,46 @@ export function ShowDetails({ id }: { id: string }) {
   return (
     <main id="main">
       <section className="relative isolate overflow-hidden">
-        {backdrop && (
-          <img src={backdrop} alt="" width={1280} height={720} decoding="async" className="absolute inset-0 -z-10 size-full object-cover opacity-45" />
+        {/* Phones: the artwork covers the whole header (object-fit: cover), pinned to its top so that part is always
+            visible, and a gradient takes it down to the page colour behind the text. No poster. */}
+        {(backdrop || poster) && (
+          <>
+            <img
+              src={backdrop ?? img(show.posterPath, "w780")}
+              alt=""
+              width={1280}
+              height={720}
+              fetchPriority="high"
+              className="absolute inset-0 -z-10 size-full object-cover object-top sm:hidden"
+            />
+            <div
+              aria-hidden
+              className="absolute inset-0 -z-10 bg-[linear-gradient(to_bottom,transparent_0%,transparent_28%,rgb(12_12_16/0.7)_55%,var(--color-bg)_100%)] sm:hidden"
+            />
+          </>
         )}
-        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-bg via-bg/80 to-bg/30" aria-hidden />
-        <div className="mx-auto max-w-[1360px] px-4 pb-10 pt-6 sm:px-8 sm:pb-14">
+        {/* Wider screens: the artwork dimmed behind the poster and text. */}
+        {backdrop && (
+          <img src={backdrop} alt="" width={1280} height={720} decoding="async" className="absolute inset-0 -z-10 hidden size-full object-cover opacity-45 sm:block" />
+        )}
+        <div className="absolute inset-0 -z-10 hidden bg-gradient-to-t from-bg via-bg/80 to-bg/30 sm:block" aria-hidden />
+        <div className={cn("relative mx-auto max-w-[1360px] px-4 pb-10 pt-6 sm:px-8 sm:pb-14", (backdrop || poster) && "max-sm:pt-[52vw]")}>
           <button
             type="button"
             onClick={() => goBack()}
             // Frosted pill over the backdrop. Concentric: the 28px circle (14px radius) + 6px padding = the 40px pill's 20px radius.
-            className="press group flex h-10 items-center gap-2 rounded-full bg-black/40 py-1.5 pl-1.5 pr-4 text-sm font-medium text-ink ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-black/60"
+            // Phones: on the artwork's top-left corner, above the clear part of the image.
+            className={cn(
+              "press group flex h-10 items-center gap-2 rounded-full bg-black/40 py-1.5 pl-1.5 pr-4 text-sm font-medium text-ink ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-black/60",
+              (backdrop || poster) && "max-sm:absolute max-sm:left-4 max-sm:top-3 max-sm:z-10",
+            )}
           >
             <span className="flex size-7 items-center justify-center rounded-full bg-white/10 transition-colors duration-200 group-hover:bg-white group-hover:text-bg">
               <Icon name="chevronDown" size={16} className="rotate-90 transition-transform duration-200 group-hover:-translate-x-0.5" />
             </span>
             Back
           </button>
-          <div className="mt-8 flex flex-col gap-8 sm:mt-14 sm:flex-row sm:items-end">
+          <div className="flex flex-col gap-8 sm:mt-14 sm:flex-row sm:items-end">
             {poster && (
               <img
                 srcSet={poster}
@@ -76,7 +99,7 @@ export function ShowDetails({ id }: { id: string }) {
                 width={342}
                 height={513}
                 fetchPriority="high"
-                className="aspect-[2/3] w-40 shrink-0 rounded-2xl object-cover shadow-[0_24px_60px_rgba(0,0,0,0.6)] ring-1 ring-white/10 sm:w-60"
+                className="hidden aspect-[2/3] w-60 shrink-0 rounded-2xl object-cover shadow-[0_24px_60px_rgba(0,0,0,0.6)] ring-1 ring-white/10 sm:block"
               />
             )}
             <div className="min-w-0 max-w-3xl">
