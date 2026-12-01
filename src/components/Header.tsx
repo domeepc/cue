@@ -1,8 +1,11 @@
 import { useAuthActions } from "@convex-dev/auth/react";
-import { useConvexAuth } from "convex/react";
-import { useEffect, useRef, useState } from "react";
+import { useAction, useConvexAuth } from "convex/react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
+import { api } from "../../convex/_generated/api";
+import type { Doc } from "../../convex/_generated/dataModel";
 import { useRequireSignIn } from "../App";
-import { cn } from "../lib/format";
+import { cn, errorMessage, img } from "../lib/format";
+import { useDebounced } from "../lib/hooks";
 import { Link, navigate, usePathname, useSearchParam } from "../lib/router";
 import { REGIONS, regionName, setRegion, useRegion } from "../lib/region";
 import { Dropdown } from "./Dropdown";
@@ -22,7 +25,7 @@ export function Header() {
   // Keep the box in sync with back/forward navigation.
   useEffect(() => setValue(q), [q]);
 
-  // "/" focuses search, like the hint in the field says.
+  // "/" jumps to search, a common web shortcut.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
@@ -70,26 +73,7 @@ export function Header() {
           })}
         </nav>
 
-        <form role="search" className="order-last flex h-11 min-w-0 basis-full items-center gap-2.5 rounded-xl border border-line bg-surface px-3.5 focus-within:border-accent md:order-none md:flex-1 md:basis-60" onSubmit={(e) => e.preventDefault()}>
-          <Icon name="search" size={16} className="shrink-0 text-ink-3" />
-          <label htmlFor="q" className="sr-only">
-            Search shows and films
-          </label>
-          <input
-            ref={input}
-            id="q"
-            type="search"
-            value={value}
-            maxLength={100}
-            autoComplete="off"
-            enterKeyHint="search"
-            onChange={(e) => onSearch(e.target.value)}
-            placeholder="Search shows and films"
-            className="h-full min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-3 [&::-webkit-search-cancel-button]:hidden"
-            style={{ outline: "none" }}
-          />
-          <kbd className="hidden rounded-md border border-line-2 px-1.5 py-0.5 font-sans text-xs text-ink-3 md:inline">/</kbd>
-        </form>
+        <SearchBox inputRef={input} value={value} onSearch={onSearch} />
 
         <div className="ml-auto md:ml-0">
           <RegionPicker />
@@ -97,6 +81,155 @@ export function Header() {
         <Account />
       </div>
     </header>
+  );
+}
+
+const SUGGESTIONS = 6;
+
+/**
+ * Search field with live suggestions (WAI-ARIA combobox with a listbox popup).
+ * Typing also filters the Discover grid; picking a suggestion opens that show directly.
+ */
+function SearchBox({ inputRef, value, onSearch }: { inputRef: RefObject<HTMLInputElement | null>; value: string; onSearch: (v: string) => void }) {
+  const id = useId();
+  const browse = useAction(api.tmdb.browse);
+  const query = useDebounced(value.trim(), 200);
+  const [results, setResults] = useState<{ q: string; shows: Doc<"shows">[] }>({ q: "", shows: [] });
+  const [focused, setFocused] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const [active, setActive] = useState(-1);
+
+  useEffect(() => {
+    if (query.length < 2) return;
+    let live = true;
+    // Same request (and server cache entry) as the Discover grid's "Trending" search.
+    browse({ mode: "trending", query })
+      .then((shows) => {
+        if (!live) return;
+        setResults({ q: query, shows: shows.slice(0, SUGGESTIONS) });
+        setActive(-1); // the old highlight may point past the new list
+      })
+      .catch((e) => live && console.warn("Suggestions failed:", errorMessage(e)));
+    return () => {
+      live = false;
+    };
+  }, [browse, query]);
+
+  const shows = value.trim().length >= 2 ? results.shows : [];
+  const open = focused && !dismissed && shows.length > 0;
+  const pick = (show: Doc<"shows">) => {
+    setDismissed(true);
+    inputRef.current?.blur();
+    navigate(`/show/${show._id}`);
+  };
+
+  const onKey = (e: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (!shows.length) return;
+      e.preventDefault();
+      setDismissed(false);
+      const last = shows.length - 1;
+      setActive((a) => (e.key === "ArrowDown" ? (a >= last ? 0 : a + 1) : a <= 0 ? last : a - 1));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (open && active >= 0) pick(shows[active]);
+      else setDismissed(true); // plain Enter: keep the grid of results, hide the popup
+    } else if (e.key === "Escape" && open) {
+      e.preventDefault();
+      setDismissed(true);
+    }
+  };
+
+  return (
+    <form
+      role="search"
+      className="relative order-last flex h-11 min-w-0 basis-full items-center gap-2.5 rounded-xl border border-line bg-surface px-3.5 focus-within:border-accent md:order-none md:flex-1 md:basis-60"
+      onSubmit={(e) => e.preventDefault()}
+    >
+      <Icon name="search" size={16} className="shrink-0 text-ink-3" />
+      <label htmlFor="q" className="sr-only">
+        Search shows and films
+      </label>
+      <input
+        ref={inputRef}
+        id="q"
+        type="search"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={open}
+        aria-controls={`${id}-list`}
+        aria-activedescendant={open && active >= 0 ? `${id}-${active}` : undefined}
+        value={value}
+        maxLength={100}
+        autoComplete="off"
+        enterKeyHint="search"
+        onChange={(e) => {
+          onSearch(e.target.value);
+          setDismissed(false);
+          setActive(-1);
+        }}
+        onKeyDown={onKey}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        placeholder="Search shows and films"
+        className="h-full min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-3 [&::-webkit-search-cancel-button]:hidden"
+        style={{ outline: "none" }}
+      />
+
+      {open && (
+        <ul
+          id={`${id}-list`}
+          role="listbox"
+          aria-label="Suggestions"
+          className="panel absolute inset-x-0 top-full z-40 mt-2 overflow-hidden rounded-2xl border border-line p-1.5 shadow-[0_24px_60px_rgba(0,0,0,0.55)]"
+        >
+          {shows.map((s, i) => (
+            <li
+              key={s._id}
+              id={`${id}-${i}`}
+              role="option"
+              aria-selected={i === active}
+              onPointerDown={(e) => e.preventDefault()} // keep focus in the field until the click lands
+              onPointerEnter={() => setActive(i)}
+              onClick={() => pick(s)}
+              className={cn("flex cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5", i === active && "bg-hover")}
+            >
+              {s.posterPath ? (
+                <img src={img(s.posterPath, "w92")} alt="" width={32} height={48} loading="lazy" className="h-12 w-8 shrink-0 rounded-md object-cover" />
+              ) : (
+                <span className="h-12 w-8 shrink-0 rounded-md bg-raised" aria-hidden />
+              )}
+              <span className="min-w-0 flex-1">
+                <Highlight text={s.title} query={results.q} />
+                <span className="block text-xs text-ink-3">
+                  {s.type === "tv" ? "Series" : "Film"}
+                  {s.year && ` · ${s.year}`}
+                </span>
+              </span>
+              {s.rating > 0 && (
+                <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-ink-2">
+                  <Icon name="star" size={12} className="text-accent" />
+                  {s.rating.toFixed(1)}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </form>
+  );
+}
+
+/** Title with the typed text in bold, e.g. "the **off**ice". */
+function Highlight({ text, query }: { text: string; query: string }) {
+  const at = text.toLowerCase().indexOf(query.toLowerCase());
+  if (!query || at < 0) return <span className="block truncate text-sm text-ink-2">{text}</span>;
+  return (
+    <span className="block truncate text-sm text-ink-2">
+      {text.slice(0, at)}
+      <strong className="font-semibold text-ink">{text.slice(at, at + query.length)}</strong>
+      {text.slice(at + query.length)}
+    </span>
   );
 }
 
