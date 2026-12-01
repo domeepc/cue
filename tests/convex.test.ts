@@ -149,3 +149,18 @@ test("an anonymous account's lists move to the real account on sign-up, merging 
   expect(await t.run((ctx) => ctx.db.get(anon))).toBeNull();
   expect(await t.run((ctx) => ctx.db.get(ana))).not.toBeNull();
 });
+
+test("finishing a series marks every episode watched, and wrapped counts it once across lists", async () => {
+  const { asAna, show } = await setup(); // Overclock: seasons [10, 8]
+  const entryId = await asAna.mutation(api.lists.add, { showId: show });
+  const second = await asAna.mutation(api.lists.create, { name: "Faves" });
+  await asAna.mutation(api.lists.add, { showId: show, listId: second });
+
+  await asAna.mutation(api.lists.update, { entryId, status: "finished", rating: 9 });
+  const entries = await asAna.query(api.lists.myEntries, {});
+  expect(entries.find((e) => e._id === entryId)).toMatchObject({ season: 2, episode: 8 });
+
+  const w = (await asAna.query(api.stats.wrapped, { region: "HR" }))!;
+  expect([w.tracked, w.series, w.finishedSeries, w.episodes, w.minutes, w.avgRating]).toEqual([1, 1, 1, 18, 18 * 42, 9]);
+  expect(w.mostBinged).toMatchObject({ title: "Overclock", episodes: 18 });
+});

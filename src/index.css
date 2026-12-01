@@ -259,6 +259,23 @@
     background-position: -200% 0;
   }
 }
+/* Wrapped: slide content rises in line by line (--d = order), the background fades in, story bars fill. */
+.wrap-in {
+  animation: word-in 650ms var(--ease-out-soft) both;
+  animation-delay: calc(120ms + var(--d, 0) * 130ms);
+}
+.wrap-bg {
+  animation: fade-in 500ms ease-out both;
+}
+@keyframes story-fill {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+
 /* Score rings fill up from empty to their stroke-dasharray (the real value, set inline). */
 .ring-fill {
   animation: ring-fill 1.2s var(--ease-out-soft) 0.25s both;
@@ -320,6 +337,8 @@
   }
   .ring-fill,
   .bar-fill,
+  .wrap-in,
+  .wrap-bg,
   dialog.sheet-dialog[open],
   dialog.search-sheet[open],
   dialog.search-sheet[open]::backdrop {

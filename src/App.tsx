@@ -12,6 +12,7 @@ import { Discover } from "./pages/Discover";
 // Secondary routes load on demand so the Discover screen ships the least JS.
 const Lists = lazy(() => import("./pages/Lists").then((m) => ({ default: m.Lists })));
 const Shared = lazy(() => import("./pages/Shared").then((m) => ({ default: m.Shared })));
+const Wrapped = lazy(() => import("./pages/Wrapped").then((m) => ({ default: m.Wrapped })));
 const Legal = lazy(() => import("./pages/Legal").then((m) => ({ default: m.Legal })));
 const Show = lazy(() => import("./components/ShowDetails").then((m) => ({ default: m.ShowDetails })));
 
@@ -78,6 +79,8 @@ export function App() {
     <Shared token={token} />
   ) : showId ? (
     <Show key={showId} id={showId} />
+  ) : path.startsWith("/wrapped") ? (
+    <Wrapped />
   ) : path.startsWith("/legal") ? (
     <Legal />
   ) : path.startsWith("/lists") ? (

@@ -31,7 +31,8 @@ export default defineSchema({
     rating: v.number(),
     voteCount: v.number(),
     seasons: v.optional(v.array(v.number())), // episode count per season, season 1 first
-    runtime: v.optional(v.number()),
+    runtime: v.optional(v.number()), // minutes: the film, or one episode of a series
+    genres: v.optional(v.array(v.number())), // TMDB genre ids
     detailsFetchedAt: v.optional(v.number()),
     // shortcut: legacy Croatia-only field, cleared on the next refresh; drop it once no document has it.
     providers: v.optional(providerSet),
@@ -51,7 +52,8 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_show", ["showId", "updatedAt"])
-    .index("by_show_user", ["showId", "userId"]),
+    .index("by_show_user", ["showId", "userId"])
+    .index("by_user", ["userId"]),
 
   // Search and browse results, so repeated queries don't hit TMDB.
   browseCache: defineTable({

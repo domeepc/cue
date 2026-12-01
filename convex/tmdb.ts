@@ -31,6 +31,7 @@ const showFields = v.object({
   overview: v.string(),
   rating: v.number(),
   voteCount: v.number(),
+  genres: v.optional(v.array(v.number())),
 });
 
 /** The API key never leaves the server: it lives in Convex env vars and only actions read it. */
@@ -148,6 +149,7 @@ export const refresh = action({
       overview: d.overview ?? show.overview,
       seasons: d.seasons,
       runtime: d.runtime,
+      genres: d.genres,
       regions: d.regions,
     });
   },
@@ -164,6 +166,7 @@ export const storeDetails = internalMutation({
     overview: v.string(),
     seasons: v.optional(v.array(v.number())),
     runtime: v.optional(v.number()),
+    genres: v.optional(v.array(v.number())),
     regions: v.record(v.string(), providerSet),
   },
   handler: async (ctx, { id, ...fields }) => {

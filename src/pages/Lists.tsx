@@ -70,6 +70,23 @@ export function Lists() {
           </p>
         </div>
       )}
+      {lists?.some((l) => l.count > 0) && (
+        <div className="mx-auto max-w-[1360px] px-4 pt-6 sm:px-8">
+          <Link
+            to="/wrapped"
+            className="press group flex items-center gap-4 rounded-[22px] bg-[radial-gradient(120%_140%_at_0%_0%,#6d3df5_0%,transparent_60%),radial-gradient(100%_140%_at_100%_100%,#f2b84b_0%,transparent_60%),#120d24] p-4 pr-5"
+          >
+            <span className="text-3xl" aria-hidden>
+              ✨
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-display text-lg font-semibold">Your Cue Wrapped</span>
+              <span className="block text-sm text-white/75">Hours watched, top genres, your watcher personality.</span>
+            </span>
+            <Icon name="chevronDown" size={20} className="-rotate-90 transition-transform group-hover:translate-x-0.5" />
+          </Link>
+        </div>
+      )}
     <main id="main" className="mx-auto flex max-w-[1360px] flex-col gap-8 px-4 pb-20 pt-8 sm:px-8 lg:flex-row lg:items-start lg:pt-10">
       <Sidebar lists={lists ?? []} activeId={list?._id} onPick={setListId} followed={followed ?? []} />
       {list ? (

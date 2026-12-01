@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { discoverParams, genreId, interleave, mapDetails, mapItem, mapProviders, mapRegions, safeLink } from "../convex/tmdbMap.ts";
+import { discoverParams, genreId, genreLabel, interleave, mapDetails, mapItem, mapProviders, mapRegions, safeLink } from "../convex/tmdbMap.ts";
 
 test("mapItem maps tv and movie, drops people and junk", () => {
   assert.deepEqual(
     mapItem({ media_type: "tv", id: 1, name: "Show", first_air_date: "2024-05-01", poster_path: "/p.jpg", vote_average: 8.66, vote_count: 10, overview: "o" }),
-    { tmdbId: 1, type: "tv", title: "Show", year: "2024", posterPath: "/p.jpg", backdropPath: undefined, overview: "o", rating: 8.7, voteCount: 10 },
+    { tmdbId: 1, type: "tv", title: "Show", year: "2024", posterPath: "/p.jpg", backdropPath: undefined, overview: "o", rating: 8.7, voteCount: 10, genres: [] },
   );
   assert.equal(mapItem({ id: 2, title: "Film" }, "movie")?.type, "movie");
   assert.equal(mapItem({ media_type: "person", id: 3, name: "X" }), null);
@@ -79,4 +79,12 @@ test("mapRegions keeps every country and drops bad keys", () => {
   assert.deepEqual(Object.keys(r), ["HR", "US"]);
   assert.equal(r.HR.items[0].name, "Netflix");
   assert.deepEqual(mapRegions(null), {});
+});
+
+test("genres and episode length come through, labelled with our categories", () => {
+  assert.deepEqual(mapItem({ media_type: "tv", id: 1, name: "S", genre_ids: [10759, 18, "x"] })?.genres, [10759, 18]);
+  assert.deepEqual(mapDetails({ id: 1, title: "F", genres: [{ id: 28 }], runtime: 100 }, "movie").genres, [28]);
+  assert.equal(mapDetails({ id: 1, name: "S", episode_run_time: [], last_episode_to_air: { runtime: 51 } }, "tv").runtime, 51);
+  assert.equal(genreLabel(10759, "tv"), "Action");
+  assert.equal(genreLabel(99999, "movie"), undefined);
 });

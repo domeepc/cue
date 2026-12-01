@@ -14,6 +14,7 @@ import { Icon } from "./icons";
 const NAV = [
   { to: "/", label: "Discover" },
   { to: "/lists", label: "My lists" },
+  { to: "/wrapped", label: "Wrapped" },
 ];
 
 export function Header() {

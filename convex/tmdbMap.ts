@@ -11,6 +11,7 @@ export type ShowFields = {
   overview: string;
   rating: number;
   voteCount: number;
+  genres?: number[]; // TMDB genre ids
 };
 
 const str = (x: unknown) => (typeof x === "string" && x.length > 0 ? x : undefined);
@@ -35,6 +36,10 @@ export function mapItem(raw: any, fallbackType?: ShowType): ShowFields | null {
     overview: (str(raw.overview) ?? "").slice(0, 2000),
     rating: Math.round(num(raw.vote_average) * 10) / 10,
     voteCount: num(raw.vote_count),
+    // Lists give genre_ids, details give genres: [{ id, name }].
+    genres: (Array.isArray(raw.genre_ids) ? raw.genre_ids : Array.isArray(raw.genres) ? raw.genres.map((g: any) => g?.id) : [])
+      .filter((id: unknown) => Number.isInteger(id))
+      .slice(0, 10),
   };
 }
 
@@ -91,7 +96,11 @@ export function mapDetails(raw: any, type: ShowType) {
   return {
     ...mapItem(raw, type),
     seasons,
-    runtime: type === "movie" && num(raw?.runtime) > 0 ? num(raw.runtime) : undefined,
+    // Films: their length. Series: one episode's (TMDB's episode_run_time is often empty now, so fall back to the latest episode).
+    runtime:
+      type === "movie"
+        ? num(raw?.runtime) || undefined
+        : num(raw?.episode_run_time?.[0]) || num(raw?.last_episode_to_air?.runtime) || undefined,
     regions: mapRegions(raw?.["watch/providers"]?.results),
   };
 }
@@ -123,6 +132,11 @@ export const GENRES: Record<string, { label: string; movie?: number; tv?: number
   kids: { label: "Kids", tv: 10762 },
   reality: { label: "Reality", tv: 10764 },
 };
+
+/** Our category label for a TMDB genre id ("Action" for 28 or 10759); undefined for ones we don't list. */
+export function genreLabel(id: number, type: ShowType) {
+  return Object.values(GENRES).find((g) => g[type] === id)?.label;
+}
 
 /** TMDB genre id for a category slug and type; undefined when unknown or that type has no such genre. */
 export const genreId = (slug: string | undefined, type: ShowType) =>

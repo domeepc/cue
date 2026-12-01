@@ -140,11 +140,18 @@ export const update = mutation({
     rating: v.optional(v.union(v.number(), v.null())),
   },
   handler: async (ctx, { entryId, rating, ...patch }) => {
-    await requireOwnEntry(ctx, entryId);
+    const entry = await requireOwnEntry(ctx, entryId);
     if (patch.season !== undefined) int(patch.season, 1, 200, "Season");
     if (patch.episode !== undefined) int(patch.episode, 0, 5000, "Episode");
+    // Finishing a series means every episode is watched: move to the last episode of the last season.
+    let end = {};
+    if (patch.status === "finished") {
+      const seasons = (await ctx.db.get(entry.showId))?.seasons;
+      if (seasons?.length) end = { season: seasons.length, episode: seasons[seasons.length - 1] };
+    }
     await ctx.db.patch(entryId, {
       ...patch,
+      ...end,
       ...(rating !== undefined ? { rating: rating === null ? undefined : int(rating, 1, 10, "Rating") } : {}),
       updatedAt: Date.now(),
     });
