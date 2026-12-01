@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "rewrites": [{ "source": "/((?!assets/|favicon\\.svg).*)", "destination": "/index.html" }],
+  "rewrites": [{ "source": "/((?!assets/|icons/|favicon\\.svg|sw\\.js|manifest\\.webmanifest|asset-manifest\\.json).*)", "destination": "/index.html" }],
   "headers": [
     {
       "source": "/(.*)",

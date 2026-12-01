@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { discoverParams, genreId, interleave, mapDetails, mapItem, mapProviders, safeLink } from "../convex/tmdbMap.ts";
+import { discoverParams, genreId, interleave, mapDetails, mapItem, mapProviders, mapRegions, safeLink } from "../convex/tmdbMap.ts";
 
 test("mapItem maps tv and movie, drops people and junk", () => {
   assert.deepEqual(
@@ -72,4 +72,11 @@ test("genreId maps categories per type and rejects unknown slugs", () => {
 test("interleave alternates lists and keeps the tail", () => {
   assert.deepEqual(interleave<number | string>([[1, 2, 3], ["a"]]), [1, "a", 2, 3]);
   assert.deepEqual(interleave([]), []);
+});
+
+test("mapRegions keeps every country and drops bad keys", () => {
+  const r = mapRegions({ HR: { flatrate: [{ provider_id: 8, provider_name: "Netflix" }] }, US: {}, __proto__x: {}, hr: {} });
+  assert.deepEqual(Object.keys(r), ["HR", "US"]);
+  assert.equal(r.HR.items[0].name, "Netflix");
+  assert.deepEqual(mapRegions(null), {});
 });

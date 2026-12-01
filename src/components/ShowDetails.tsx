@@ -3,13 +3,14 @@ import { useEffect, useState } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { useRequireSignIn } from "../App";
-import { cn, compact, errorMessage, img, nextEpisode, posterSrcSet, showMeta, STATUS_LABEL, timeAgo, watched, type Status } from "../lib/format";
+import { cn, errorMessage, img, nextEpisode, posterSrcSet, showMeta, STATUS_LABEL, timeAgo, watched, type Status } from "../lib/format";
 import { useEntriesByShow } from "../lib/hooks";
+import { regionName, useRegion } from "../lib/region";
 import { goBack, Link } from "../lib/router";
 import { Icon } from "./icons";
-import { NumberTicker } from "./magicui/number-ticker";
+import { RatingDial, Reviews } from "./Ratings";
 
-/** The show page: rating, where to watch in Croatia, and the user's progress. `id` is the raw URL segment. */
+/** The show page: rating, where to watch in the viewer's country, and the user's progress. `id` is the raw URL segment. */
 export function ShowDetails({ id }: { id: string }) {
   const show = useQuery(api.tmdb.show, { id });
   const refresh = useAction(api.tmdb.refresh);
@@ -78,17 +79,7 @@ export function ShowDetails({ id }: { id: string }) {
               <h1 className="mt-2 font-display text-[clamp(2.25rem,5vw,4rem)] font-semibold leading-[1.02] tracking-[-0.035em] text-balance">
                 {show.title}
               </h1>
-              <div className="mt-5 flex items-center gap-4">
-                <p className="flex items-baseline gap-1">
-                  <NumberTicker key={show._id} value={show.rating} decimalPlaces={1} className="font-display text-3xl font-semibold tracking-[-0.02em]" />
-                  <span className="text-sm text-ink-3">/ 10</span>
-                </p>
-                <p className="text-xs leading-snug text-ink-3">
-                  TMDB rating
-                  <br />
-                  {compact(show.voteCount)} votes
-                </p>
-              </div>
+              <RatingDial show={show} />
               {show.overview && <p className="mt-5 max-w-2xl text-base leading-relaxed text-ink-2">{show.overview}</p>}
             </div>
           </div>
@@ -99,16 +90,21 @@ export function ShowDetails({ id }: { id: string }) {
         <Providers show={show} error={refreshError} />
         <Progress show={show} />
       </div>
+
+      <Reviews show={show} />
     </main>
   );
 }
 
 function Providers({ show, error }: { show: Doc<"shows">; error?: string }) {
-  const p = show.providers;
+  const region = useRegion();
+  const country = regionName(region);
+  // Once details are fetched, a country TMDB lists nothing for simply has no services.
+  const p = show.regions ? (show.regions[region] ?? { items: [] }) : undefined;
   return (
     <section aria-labelledby="where-title">
       <h3 id="where-title" className="eyebrow mb-2.5">
-        Where to watch in Croatia
+        Where to watch in {country}
       </h3>
       {!p && !error && (
         <div className="flex flex-col gap-2" aria-busy="true" aria-label="Loading services">
@@ -119,7 +115,7 @@ function Providers({ show, error }: { show: Doc<"shows">; error?: string }) {
       {!p && error && <p className="text-sm text-danger">{error}</p>}
       {p && p.items.length === 0 && (
         <p className="rounded-2xl border border-line bg-raised px-4 py-3 text-sm text-ink-2">
-          Not available to stream, rent or buy in Croatia right now.
+          Not available to stream, rent or buy in {country} right now. Change the country at the top of the page.
         </p>
       )}
       {p && p.items.length > 0 && (

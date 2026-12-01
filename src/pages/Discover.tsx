@@ -3,11 +3,13 @@ import { m, useMotionValue, useReducedMotion, useSpring, useTransform, type Moti
 import { useCallback, useEffect, useState, type PointerEvent } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc } from "../../convex/_generated/dataModel";
+import { Dropdown, type DropdownOption } from "../components/Dropdown";
 import { Icon } from "../components/icons";
 import { BlurFade } from "../components/magicui/blur-fade";
 import { PosterCard } from "../components/PosterCard";
 import { cn, errorMessage, img } from "../lib/format";
 import { useDebounced, useEntriesByShow, useMediaQuery } from "../lib/hooks";
+import { regionName, useRegion } from "../lib/region";
 import { navigate, setSearchParams, useSearchParam } from "../lib/router";
 import { genreId, GENRES } from "../../convex/tmdbMap";
 
@@ -18,10 +20,9 @@ const MODES: { id: Mode; label: string }[] = [
   { id: "series", label: "Series" },
   { id: "films", label: "Films" },
 ];
-type Option = readonly [value: string | number, label: string];
-const DECADES: Option[] = [2020, 2010, 2000, 1990, 1980, 1970, 1960].map((d) => [d, `${d}s`]);
-const RATINGS: Option[] = [[8, "8+ rating"], [7, "7+ rating"], [6, "6+ rating"]];
-const SORTS: Option[] = [["popular", "Most popular"], ["rating", "Top rated"], ["newest", "Newest"]];
+const DECADES: DropdownOption[] = [2020, 2010, 2000, 1990, 1980, 1970, 1960].map((d) => [d, `${d}s`]);
+const RATINGS: DropdownOption[] = [[8, "8+ rating"], [7, "7+ rating"], [6, "6+ rating"]];
+const SORTS: DropdownOption[] = [["popular", "Most popular"], ["rating", "Top rated"], ["newest", "Newest"]];
 const FILTER_KEYS = ["genre", "decade", "rating", "sort"] as const;
 
 // Last results per request, so coming back from a show page renders the grid at once and keeps the scroll spot.
@@ -126,9 +127,9 @@ export function Discover() {
         )}
         {filterable && (
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filters">
-            <Select label="Decade" value={decade} onChange={(v) => setSearchParams({ decade: v })} options={[["", "Any year"], ...DECADES]} />
-            <Select label="Minimum rating" value={rating} onChange={(v) => setSearchParams({ rating: v })} options={[["", "Any rating"], ...RATINGS]} />
-            <Select label="Sort by" value={sort ?? "popular"} onChange={(v) => setSearchParams({ sort: v === "popular" ? undefined : v })} options={SORTS} />
+            <Dropdown label="Decade" value={decade} onChange={(v) => setSearchParams({ decade: v })} options={[["", "Any year"], ...DECADES]} />
+            <Dropdown label="Minimum rating" value={rating} onChange={(v) => setSearchParams({ rating: v })} options={[["", "Any rating"], ...RATINGS]} />
+            <Dropdown label="Sort by" value={sort ?? "popular"} onChange={(v) => setSearchParams({ sort: v === "popular" ? undefined : v })} options={SORTS} />
             {filtered && (
               <button
                 type="button"
@@ -182,25 +183,6 @@ export function Discover() {
   );
 }
 
-function Select({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string | undefined) => void; options: Option[] }) {
-  return (
-    <label className="flex">
-      <span className="sr-only">{label}</span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value || undefined)}
-        className={cn("h-10 rounded-lg border bg-raised px-2 text-sm", value ? "border-ink-3 text-ink" : "border-line-2 text-ink-2")}
-      >
-        {options.map(([v, l]) => (
-          <option key={v} value={v}>
-            {l}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
 const Grid = ({ children }: { children: React.ReactNode }) => (
   <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-[repeat(auto-fill,minmax(168px,1fr))] sm:gap-x-5">{children}</div>
 );
@@ -237,11 +219,12 @@ function Hero({ shows }: { shows?: Doc<"shows">[] }) {
   }, [reset]);
 
   const fan = shows?.filter((s) => s.posterPath).slice(0, 3) ?? [];
+  const country = regionName(useRegion());
 
   return (
-    <section onPointerMove={onMove} onPointerLeave={reset} className="mb-12 grid items-end gap-10 lg:grid-cols-[minmax(0,1fr)_420px]">
+    <section onPointerMove={onMove} onPointerLeave={reset} className="mb-14 grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_460px] xl:grid-cols-[minmax(0,1fr)_580px]">
       <div className="max-w-3xl">
-        <p className="mb-4 text-[13px] font-semibold uppercase tracking-[0.08em] text-accent">Streaming in Croatia</p>
+        <p className="mb-4 text-[13px] font-semibold uppercase tracking-[0.08em] text-accent">Streaming in {country}</p>
         <h1 className="font-display text-[clamp(2.5rem,5.2vw,4.25rem)] font-semibold leading-[1.02] tracking-[-0.035em] text-balance">
           <span className="sr-only">{HEADLINE}</span>
           {/* Decorative split for the word-by-word reveal; pure CSS so it never waits on JS. */}
@@ -254,11 +237,21 @@ function Hero({ shows }: { shows?: Doc<"shows">[] }) {
           </span>
         </h1>
         <p className="hero-sub mt-6 max-w-md text-base leading-relaxed text-ink-2">
-          Find where a show streams in Croatia, track your progress episode by episode, and share your lists with friends.
+          Find where a show streams in {country}, track your progress episode by episode, and share your lists with friends.
         </p>
       </div>
 
-      <div className="relative hidden h-[300px] lg:block" role="group" aria-label="Trending this week">
+      <div className="relative isolate hidden aspect-[4/3] w-full lg:block" role="group" aria-label="Trending this week">
+        {/* Ambient light: a blurred copy of the middle poster tints the glow to match it. */}
+        {fan[1] && (
+          <img
+            src={img(fan[1].posterPath, "w185")}
+            alt=""
+            aria-hidden
+            className="hero-glow pointer-events-none absolute left-[18%] top-[8%] -z-10 h-[84%] w-[64%] rounded-full object-cover opacity-55 blur-[70px] saturate-150"
+          />
+        )}
+        <span aria-hidden className="absolute inset-x-[14%] bottom-[2%] -z-10 h-[10%] rounded-[50%] bg-black/80 blur-2xl" />
         {fan.map((s, i) => (
           <FanPoster key={s._id} show={s} index={i} x={x} y={y} onOpen={() => navigate(`/show/${s._id}`)} />
         ))}
@@ -267,29 +260,50 @@ function Hero({ shows }: { shows?: Doc<"shows">[] }) {
   );
 }
 
+// Percentages of the fan box, so it scales with the column. Middle card sits in front and highest.
 const FAN = [
-  { left: 30, rotate: -9, depth: 10, z: 1 },
-  { left: 140, rotate: 0, depth: 22, z: 3 },
-  { left: 250, rotate: 9, depth: 14, z: 2 },
+  { left: "3%", top: "15%", width: "33%", rotate: -11, depth: 10, z: "z-[1]" },
+  { left: "30%", top: "3%", width: "40%", rotate: 0, depth: 22, z: "z-[3]" },
+  { left: "64%", top: "15%", width: "33%", rotate: 11, depth: 14, z: "z-[2]" },
 ];
 
 function FanPoster({ show, index, x, y, onOpen }: { show: Doc<"shows">; index: number; x: MotionValue<number>; y: MotionValue<number>; onOpen: () => void }) {
   const f = FAN[index];
   const tx = useTransform(x, (v) => v * f.depth);
   const ty = useTransform(y, (v) => v * f.depth * 0.6);
+  // Three layers so the motions don't fight: pointer parallax, the deal-out on load, and hover lift.
   return (
-    <m.button
-      type="button"
-      onClick={onOpen}
-      aria-label={`Details for ${show.title}`}
-      initial={{ opacity: 0, scale: 0.94 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ type: "spring", bounce: 0, duration: 0.6, delay: 0.15 + index * 0.08 }}
-      style={{ left: f.left, zIndex: f.z, x: tx, y: ty, rotate: f.rotate }}
-      whileTap={{ scale: 0.97 }}
-      className="absolute top-4 w-[150px] overflow-hidden rounded-2xl shadow-[0_24px_60px_rgba(0,0,0,0.6)] ring-1 ring-white/10"
-    >
-      <img src={img(show.posterPath, "w342")} alt="" width={342} height={513} fetchPriority="high" className="aspect-[2/3] w-full object-cover" />
-    </m.button>
+    <m.div style={{ left: f.left, top: f.top, width: f.width, x: tx, y: ty }} className={cn("absolute hover:z-10", f.z)}>
+      <m.div
+        initial={{ opacity: 0, rotate: 0, x: index === 1 ? 0 : index === 0 ? "45%" : "-45%", y: 24 }}
+        animate={{ opacity: 1, rotate: f.rotate, x: 0, y: 0 }}
+        transition={{ type: "spring", bounce: 0.15, duration: 0.9, delay: 0.2 + Math.abs(index - 1) * 0.1 }}
+      >
+        <m.button
+          type="button"
+          onClick={onOpen}
+          aria-label={`Details for ${show.title}`}
+          whileHover={{ y: -14, scale: 1.04 }}
+          whileTap={{ scale: 0.98 }}
+          transition={{ type: "spring", bounce: 0.2, duration: 0.45 }}
+          className="group relative block w-full overflow-hidden rounded-[22px] shadow-[0_30px_70px_-10px_rgba(0,0,0,0.75)] ring-1 ring-white/15"
+        >
+          <img src={img(show.posterPath, "w500")} alt="" width={500} height={750} fetchPriority="high" className="aspect-[2/3] w-full object-cover" />
+          {/* Glossy edge light, like a printed card. */}
+          <span aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/20 via-transparent to-transparent mix-blend-overlay" />
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-start gap-1 bg-gradient-to-t from-black/90 via-black/50 to-transparent p-4 pt-12 text-left opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100"
+          >
+            <span className="font-display text-base font-semibold leading-tight tracking-[-0.01em] text-white">{show.title}</span>
+            <span className="flex items-center gap-1 text-xs text-white/75">
+              <Icon name="star" size={12} className="text-accent" />
+              {show.rating ? show.rating.toFixed(1) : "–"}
+              {show.year && ` · ${show.year}`}
+            </span>
+          </span>
+        </m.button>
+      </m.div>
+    </m.div>
   );
 }

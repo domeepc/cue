@@ -1,6 +1,6 @@
 # Cue
 
-Look up any show, see its rating and where it streams in Croatia, track what you've watched, and share lists with friends.
+Look up any show, see its rating and where it streams in your country, track what you've watched, and share lists with friends.
 Vite + React + TypeScript on Convex, with data from TMDB and availability from JustWatch via TMDB.
 
 ## Run it locally

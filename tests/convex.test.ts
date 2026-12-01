@@ -104,3 +104,23 @@ test("save a copy creates the viewer's own list", async () => {
   const ivoLists = await asIvo.query(api.lists.mine, {});
   expect(ivoLists?.map((l) => [l.name, l.count])).toEqual([["Watchlist (copy)", 1]]);
 });
+
+test("reviews are anonymous, one per user, and keep love/hate totals in step", async () => {
+  const { t, asAna, asIvo, show } = await setup();
+  await expect(t.mutation(api.reviews.save, { showId: show, verdict: "love", text: "Great" })).rejects.toThrow(/Sign in/);
+  await expect(asAna.mutation(api.reviews.save, { showId: show, verdict: "love", text: " a " })).rejects.toThrow(/3–500/);
+
+  await asAna.mutation(api.reviews.save, { showId: show, verdict: "love", text: "Best finale in years." });
+  await asIvo.mutation(api.reviews.save, { showId: show, verdict: "love", text: "Couldn't stop watching." });
+  await asAna.mutation(api.reviews.save, { showId: show, verdict: "hate", text: "Rewatched it. The ending is lazy." }); // edit, not a second review
+
+  const asSeenByIvo = (await asIvo.query(api.reviews.forShow, { showId: show }))!;
+  expect([asSeenByIvo.loves, asSeenByIvo.hates, asSeenByIvo.items.length]).toEqual([1, 1, 2]);
+  expect(asSeenByIvo.mine?.text).toBe("Couldn't stop watching.");
+  expect(JSON.stringify(asSeenByIvo)).not.toMatch(/userId|Ana|ana@/); // nothing identifies the author
+  expect((await t.query(api.reviews.forShow, { showId: show }))!.items.every((r) => !r.mine)).toBe(true);
+
+  await asAna.mutation(api.reviews.remove, { showId: show });
+  const after = (await t.query(api.reviews.forShow, { showId: show }))!;
+  expect([after.loves, after.hates, after.items.length]).toEqual([1, 0, 1]);
+});

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useRequireSignIn } from "../App";
 import { cn } from "../lib/format";
 import { Link, navigate, usePathname, useSearchParam } from "../lib/router";
+import { flag, REGIONS, regionName, setRegion, useRegion } from "../lib/region";
+import { Dropdown } from "./Dropdown";
 import { Icon } from "./icons";
 
 const NAV = [
@@ -42,12 +44,10 @@ export function Header() {
   };
 
   return (
-    <header className="glass sticky top-0 z-30 border-b border-white/[0.06]">
+    <header className="glass sticky top-0 z-30 border-b border-white/[0.06] pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex max-w-[1360px] flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-8">
         <Link to="/" className="flex items-center gap-2.5 rounded-lg" aria-label="Cue home">
-          <span className="flex size-7 items-center justify-center rounded-lg bg-accent text-bg">
-            <Icon name="play" size={14} />
-          </span>
+          <img src="/favicon.svg" alt="" width={28} height={28} className="size-7" />
           <span className="font-display text-xl font-bold tracking-[-0.02em]">Cue</span>
         </Link>
 
@@ -91,12 +91,32 @@ export function Header() {
           <kbd className="hidden rounded-md border border-line-2 px-1.5 py-0.5 font-sans text-xs text-ink-3 md:inline">/</kbd>
         </form>
 
-        <span className="ml-auto rounded-xl border border-line bg-surface px-3 py-2.5 text-[13px] font-semibold md:ml-0" title="Availability region: Croatia">
-          <span className="sr-only">Region: </span>HR
-        </span>
+        <div className="ml-auto md:ml-0">
+          <RegionPicker />
+        </div>
         <Account />
       </div>
     </header>
+  );
+}
+
+// Sorted by name once; labels carry the flag so the menu scans quickly.
+const REGION_OPTIONS = REGIONS.map((c) => [c, `${flag(c)}  ${regionName(c)}`] as const).sort((a, b) =>
+  regionName(a[0]).localeCompare(regionName(b[0])),
+);
+
+/** Country for "where to watch". Saved in this browser. */
+function RegionPicker() {
+  const region = useRegion();
+  return (
+    <Dropdown
+      label="Country for where to watch"
+      value={region}
+      onChange={(v) => v && setRegion(v)}
+      options={REGION_OPTIONS}
+      text={`${flag(region)} ${region}`}
+      highlight={false}
+    />
   );
 }
 

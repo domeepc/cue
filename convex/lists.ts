@@ -1,6 +1,6 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import { cleanName, makeToken, requireOwnList, requireUser } from "./lib";
 import { status } from "./schema";
@@ -57,13 +57,19 @@ export const myEntries = query({
   },
 });
 
-/** One owned list with its shows, for the My lists screen. */
+/** One owned list with its shows, for the My lists screen. Shows carry only `region`'s services, not all ~100 countries. */
 export const entries = query({
-  args: { listId: v.id("lists") },
-  handler: async (ctx, { listId }) => {
+  args: { listId: v.id("lists"), region: v.optional(v.string()) },
+  handler: async (ctx, { listId, region }) => {
     await requireOwnList(ctx, listId);
     const rows = await ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", listId)).collect();
-    const withShows = await Promise.all(rows.map(async (e) => ({ ...e, show: await ctx.db.get(e.showId) })));
+    const slim = (s: Doc<"shows"> | null): Doc<"shows"> | null => {
+      if (!s) return null;
+      const { regions, providers: _legacy, ...rest } = s;
+      const here = region && regions && Object.hasOwn(regions, region) ? regions[region] : undefined;
+      return here ? { ...rest, regions: { [region!]: here } } : rest;
+    };
+    const withShows = await Promise.all(rows.map(async (e) => ({ ...e, show: slim(await ctx.db.get(e.showId)) })));
     return withShows.filter((e) => e.show !== null).sort((a, b) => b.updatedAt - a.updatedAt);
   },
 });

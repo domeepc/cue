@@ -1,7 +1,5 @@
 // Pure mapping from TMDB JSON to our cache shape. No Convex imports, so tests can load it directly.
 
-export const REGION = "HR";
-
 export type ShowType = "tv" | "movie";
 export type ShowFields = {
   tmdbId: number;
@@ -73,6 +71,14 @@ export function mapProviders(region: any) {
   return { link: safeLink(region?.link), items: [...byId.values()] };
 }
 
+/** Every country in a watch/providers response, keyed by ISO code. Anything that isn't a two-letter code is dropped. */
+export function mapRegions(results: any) {
+  const out: Record<string, ReturnType<typeof mapProviders>> = {};
+  if (!results || typeof results !== "object") return out;
+  for (const [code, region] of Object.entries(results)) if (/^[A-Z]{2}$/.test(code)) out[code] = mapProviders(region);
+  return out;
+}
+
 /** Details response (with append_to_response=watch/providers) → fields to patch onto the cached show. */
 export function mapDetails(raw: any, type: ShowType) {
   const seasons =
@@ -86,7 +92,7 @@ export function mapDetails(raw: any, type: ShowType) {
     ...mapItem(raw, type),
     seasons,
     runtime: type === "movie" && num(raw?.runtime) > 0 ? num(raw.runtime) : undefined,
-    providers: mapProviders(raw?.["watch/providers"]?.results?.[REGION]),
+    regions: mapRegions(raw?.["watch/providers"]?.results),
   };
 }
 

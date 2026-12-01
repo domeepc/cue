@@ -1,6 +1,7 @@
 import { createContext, lazy, Suspense, useCallback, useContext, useRef, useState } from "react";
 import { Header } from "./components/Header";
 import { SignInDialog } from "./components/SignInDialog";
+import { useOnline } from "./lib/hooks";
 import { usePathname } from "./lib/router";
 import { Discover } from "./pages/Discover";
 
@@ -15,6 +16,7 @@ export const useRequireSignIn = () => useContext(SignInContext);
 
 export function App() {
   const path = usePathname();
+  const online = useOnline();
   const dialog = useRef<HTMLDialogElement>(null);
   const [reason, setReason] = useState<string>();
   const requireSignIn = useCallback((why?: string) => {
@@ -43,6 +45,13 @@ export function App() {
         Skip to content
       </a>
       <Header />
+      {!online && (
+        <p role="status" className="mx-auto max-w-[1360px] px-4 pt-4 sm:px-8">
+          <span className="block rounded-xl border border-line-2 bg-surface px-4 py-3 text-sm text-ink-2">
+            You’re offline. Shows and lists will load again as soon as you reconnect.
+          </span>
+        </p>
+      )}
       <Suspense fallback={<div className="mx-auto h-[60vh] max-w-[1360px]" aria-busy="true" />}>{page}</Suspense>
       <Footer />
       <SignInDialog ref={dialog} reason={reason} />

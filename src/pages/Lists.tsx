@@ -6,6 +6,7 @@ import { useRequireSignIn } from "../App";
 import { Icon } from "../components/icons";
 import { SharePanel } from "../components/SharePanel";
 import { cn, errorMessage, img, nextEpisode, showMeta, STATUS_LABEL, watched, type Status } from "../lib/format";
+import { useRegion } from "../lib/region";
 import { Link, navigate } from "../lib/router";
 
 const TABS: Status[] = ["watching", "want", "finished", "dropped"];
@@ -160,7 +161,7 @@ function Sidebar({
 }
 
 function ListView({ list, onDeleted }: { list: List; onDeleted: () => void }) {
-  const entries = useQuery(api.lists.entries, { listId: list._id });
+  const entries = useQuery(api.lists.entries, { listId: list._id, region: useRegion() });
   const rename = useMutation(api.lists.rename);
   const remove = useMutation(api.lists.remove);
   const [tab, setTab] = useState<Status>();
@@ -309,7 +310,9 @@ function Row({ entry, onOpen }: { entry: Doc<"entries"> & { show: Doc<"shows"> |
           ? "Not started"
           : `S${entry.season} · E${entry.episode} of ${seasons[entry.season - 1] ?? "?"}`
         : "Not started";
-  const service = show.providers?.items.find((p) => p.kinds.includes("Stream"))?.name ?? show.providers?.items[0]?.name;
+  const region = useRegion(); // outside the ?. below: optional chaining would skip the hook call
+  const here = show.regions?.[region];
+  const service = here?.items.find((p) => p.kinds.includes("Stream"))?.name ?? here?.items[0]?.name;
 
   return (
     <div className="flex flex-wrap items-center gap-4 rounded-xl border-b border-hover px-2 py-4 transition-colors hover:bg-surface sm:gap-5 sm:px-3">

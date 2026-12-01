@@ -1,5 +1,5 @@
 import { useQuery } from "convex/react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 
@@ -32,3 +32,14 @@ export function useDebounced<T>(value: T, ms: number) {
   }, [value, ms]);
   return v;
 }
+
+const onConnectivity = (cb: () => void) => {
+  window.addEventListener("online", cb);
+  window.addEventListener("offline", cb);
+  return () => {
+    window.removeEventListener("online", cb);
+    window.removeEventListener("offline", cb);
+  };
+};
+/** False while the device has no connection. */
+export const useOnline = () => useSyncExternalStore(onConnectivity, () => navigator.onLine);

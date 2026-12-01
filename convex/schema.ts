@@ -2,6 +2,12 @@ import { authTables } from "@convex-dev/auth/server";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
+// One country's services for a show, merged from TMDB's stream/rent/buy groups.
+export const providerSet = v.object({
+  link: v.optional(v.string()),
+  items: v.array(v.object({ id: v.number(), name: v.string(), logoPath: v.optional(v.string()), kinds: v.array(v.string()) })),
+});
+
 export const showType = v.union(v.literal("tv"), v.literal("movie"));
 export const status = v.union(
   v.literal("want"),
@@ -27,16 +33,25 @@ export default defineSchema({
     seasons: v.optional(v.array(v.number())), // episode count per season, season 1 first
     runtime: v.optional(v.number()),
     detailsFetchedAt: v.optional(v.number()),
-    providers: v.optional(
-      v.object({
-        link: v.optional(v.string()),
-        items: v.array(
-          v.object({ id: v.number(), name: v.string(), logoPath: v.optional(v.string()), kinds: v.array(v.string()) }),
-        ),
-      }),
-    ),
+    // shortcut: legacy Croatia-only field, cleared on the next refresh; drop it once no document has it.
+    providers: v.optional(providerSet),
+    regions: v.optional(v.record(v.string(), providerSet)), // country code (e.g. "HR") → services there
     providersFetchedAt: v.optional(v.number()),
+    // Review totals, kept in step by convex/reviews.ts (Convex has no count operator).
+    loves: v.optional(v.number()),
+    hates: v.optional(v.number()),
   }).index("by_tmdbId", ["type", "tmdbId"]), // TMDB ids repeat across tv and movie
+
+  // Anonymous love/hate reviews: one per user per show. userId is stored only to allow editing; it is never returned.
+  reviews: defineTable({
+    showId: v.id("shows"),
+    userId: v.id("users"),
+    verdict: v.union(v.literal("love"), v.literal("hate")),
+    text: v.string(),
+    updatedAt: v.number(),
+  })
+    .index("by_show", ["showId", "updatedAt"])
+    .index("by_show_user", ["showId", "userId"]),
 
   // Search and browse results, so repeated queries don't hit TMDB.
   browseCache: defineTable({

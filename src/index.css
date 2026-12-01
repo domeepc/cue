@@ -48,6 +48,19 @@
   input {
     touch-action: manipulation; /* no 300 ms tap delay */
   }
+  /* Tailwind's reset gives buttons the arrow cursor; show the hand on anything clickable. */
+  button:not(:disabled),
+  [role="button"],
+  [role="option"],
+  [role="radio"],
+  select,
+  summary,
+  label:has(> input[type="checkbox"]) {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
 }
 
 @layer components {
@@ -103,6 +116,14 @@
   animation: word-in 700ms var(--ease-out-soft) both;
   animation-delay: calc(80ms + var(--i) * 45ms);
 }
+.hero-glow {
+  animation: hero-glow 1.2s ease-out both;
+}
+@keyframes hero-glow {
+  from {
+    opacity: 0;
+  }
+}
 .hero-sub {
   animation: word-in 700ms var(--ease-out-soft) 450ms both;
 }
@@ -136,7 +157,8 @@
   }
   .skeleton,
   .hero-words > span,
-  .hero-sub {
+  .hero-sub,
+  .hero-glow {
     animation: none;
   }
   dialog.sheet-dialog[open] {

@@ -12,6 +12,7 @@ import type * as auth from "../auth.js";
 import type * as http from "../http.js";
 import type * as lib from "../lib.js";
 import type * as lists from "../lists.js";
+import type * as reviews from "../reviews.js";
 import type * as shared from "../shared.js";
 import type * as tmdb from "../tmdb.js";
 import type * as tmdbMap from "../tmdbMap.js";
@@ -27,6 +28,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   lib: typeof lib;
   lists: typeof lists;
+  reviews: typeof reviews;
   shared: typeof shared;
   tmdb: typeof tmdb;
   tmdbMap: typeof tmdbMap;
