@@ -426,7 +426,7 @@ function SearchDrawer({ dialogRef, onClose }: { dialogRef: RefObject<HTMLDialogE
 }
 
 /** Title with the typed text in bold, e.g. "the **off**ice". */
-function Highlight({ text, query }: { text: string; query: string }) {
+export function Highlight({ text, query }: { text: string; query: string }) {
   const at = text.toLowerCase().indexOf(query.toLowerCase());
   if (!query || at < 0) return <span className="block truncate text-sm text-ink-2">{text}</span>;
   return (

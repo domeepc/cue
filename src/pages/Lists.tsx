@@ -1,8 +1,9 @@
 import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useState, type FormEvent, type KeyboardEvent } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { useEnsureUser, useRequireSignIn } from "../App";
+import { Highlight } from "../components/Header";
 import { Icon } from "../components/icons";
 import { MorphCheck } from "../components/MorphCheck";
 import { SlidingPill } from "../components/SlidingPill";
@@ -229,6 +230,7 @@ function ListView({ list, onDeleted }: { list: List; onDeleted: () => void }) {
   const remove = useMutation(api.lists.remove);
   const setSharing = useMutation(api.lists.setSharing);
   const [tab, setTab] = useState<Status>();
+  const [query, setQuery] = useState("");
   const [panel, setPanel] = useState<"share">();
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string>();
@@ -240,7 +242,9 @@ function ListView({ list, onDeleted }: { list: List; onDeleted: () => void }) {
     if (entries && !tab) setTab(TABS.find((s) => counts[s] > 0) ?? "want");
   }, [entries, tab, counts]);
   const active = tab ?? "watching";
-  const rows = entries?.filter((e) => e.status === active) ?? [];
+  // Searching looks across every status, so a show is found whichever tab it sits in.
+  const q = query.trim().toLowerCase();
+  const rows = entries?.filter((e) => (q ? e.show?.title.toLowerCase().includes(q) : e.status === active)) ?? [];
   const episodes = entries?.reduce((n, e) => n + watched(e, e.show?.seasons), 0) ?? 0;
 
   const onRename = async (e: FormEvent<HTMLFormElement>) => {
@@ -325,27 +329,39 @@ function ListView({ list, onDeleted }: { list: List; onDeleted: () => void }) {
           </div>
         </div>
 
-        <div role="tablist" aria-label="Status" className="relative mb-5 inline-flex max-w-full gap-1 overflow-x-auto rounded-2xl border border-line bg-sunk p-1">
-          <SlidingPill active={active} className="rounded-[calc(16px-4px-1px)] bg-line ring-1 ring-inset ring-accent/25 shadow-[0_0_14px_rgba(242,184,75,0.12)]" />
-          {TABS.map((s) => (
-            <button
-              key={s}
-              type="button"
-              role="tab"
-              aria-selected={active === s}
-              data-active={active === s}
-              aria-controls="list-rows"
-              onClick={() => setTab(s)}
-              className={cn("press relative h-10 shrink-0 rounded-[calc(16px-4px-1px)] px-3.5 text-[13px] font-semibold transition-colors duration-300", active === s ? "text-ink" : "text-ink-3 hover:text-ink")}
-            >
-              {STATUS_LABEL[s]} <span className="font-medium opacity-60">{counts[s]}</span>
-            </button>
-          ))}
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          {!q && (
+          <div role="tablist" aria-label="Status" className="relative inline-flex max-w-full gap-1 overflow-x-auto rounded-2xl border border-line bg-sunk p-1">
+            <SlidingPill active={active} className="rounded-[calc(16px-4px-1px)] bg-line ring-1 ring-inset ring-accent/25 shadow-[0_0_14px_rgba(242,184,75,0.12)]" />
+            {TABS.map((s) => (
+              <button
+                key={s}
+                type="button"
+                role="tab"
+                aria-selected={active === s}
+                data-active={active === s}
+                aria-controls="list-rows"
+                onClick={() => setTab(s)}
+                className={cn("press relative h-10 shrink-0 rounded-[calc(16px-4px-1px)] px-3.5 text-[13px] font-semibold transition-colors duration-300", active === s ? "text-ink" : "text-ink-3 hover:text-ink")}
+              >
+                {STATUS_LABEL[s]} <span className="font-medium opacity-60">{counts[s]}</span>
+              </button>
+            ))}
+          </div>
+          )}
+          {q && (
+            <p className="text-sm text-ink-2" role="status">
+              {rows.length} match{rows.length === 1 ? "" : "es"} for “{query.trim()}”
+            </p>
+          )}
+          <ListSearch value={query} onChange={setQuery} entries={entries ?? []} />
         </div>
 
-        <div id="list-rows" role="tabpanel" aria-busy={!entries} className="flex flex-col gap-2.5">
+        <div id="list-rows" role={q ? undefined : "tabpanel"} aria-busy={!entries} className="flex flex-col gap-2.5">
           {!entries ? (
             Array.from({ length: 3 }, (_, i) => <div key={i} className="skeleton h-[122px] rounded-[22px]" aria-hidden />)
+          ) : q && rows.length === 0 ? (
+            <p className="py-10 text-center text-ink-2">No show in this list matches “{query.trim()}”.</p>
           ) : rows.length === 0 ? (
             <p className="py-10 text-center text-ink-2">
               Nothing marked “{STATUS_LABEL[active]}” yet.{" "}
@@ -360,6 +376,97 @@ function ListView({ list, onDeleted }: { list: List; onDeleted: () => void }) {
       </section>
 
       {panel === "share" && <SharePanel list={list} onClose={closePanel} />}
+    </div>
+  );
+}
+
+/** Filters the open list by title, with this list's matching titles as arrow-key suggestions (same pattern as the header search). */
+function ListSearch({ value, onChange, entries }: { value: string; onChange: (v: string) => void; entries: { _id: string; show: Doc<"shows"> | null }[] }) {
+  const id = useId();
+  const [focused, setFocused] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const [active, setActive] = useState(-1);
+  const q = value.trim().toLowerCase();
+  const titles = q
+    ? [...new Set(entries.flatMap((e) => (e.show ? [e.show.title] : [])))].filter((t) => t.toLowerCase().includes(q) && t.toLowerCase() !== q).slice(0, 6)
+    : [];
+  const open = focused && !dismissed && titles.length > 0;
+  const pick = (title: string) => {
+    onChange(title);
+    setDismissed(true);
+    setActive(-1);
+  };
+
+  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (!titles.length) return;
+      e.preventDefault();
+      setDismissed(false);
+      const last = titles.length - 1;
+      setActive((a) => (e.key === "ArrowDown" ? (a >= last ? 0 : a + 1) : a <= 0 ? last : a - 1));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (open && active >= 0) pick(titles[active]);
+      else setDismissed(true);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      if (open) setDismissed(true);
+      else onChange("");
+    }
+  };
+
+  return (
+    <div className="relative flex h-11 w-full items-center gap-2.5 rounded-xl border border-line-2 bg-sunk px-3.5 focus-within:border-accent sm:w-64">
+      <Icon name="search" size={16} className="shrink-0 text-ink-3" />
+      <label htmlFor={`${id}-q`} className="sr-only">
+        Search this list
+      </label>
+      <input
+        id={`${id}-q`}
+        type="search"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={open}
+        aria-controls={`${id}-list`}
+        aria-activedescendant={open && active >= 0 ? `${id}-${active}` : undefined}
+        value={value}
+        maxLength={100}
+        autoComplete="off"
+        onChange={(e) => {
+          onChange(e.target.value);
+          setDismissed(false);
+          setActive(-1);
+        }}
+        onKeyDown={onKey}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        placeholder="Search this list"
+        className="h-full min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-3"
+        style={{ outline: "none" }}
+      />
+      {open && (
+        <ul
+          id={`${id}-list`}
+          role="listbox"
+          aria-label="Titles in this list"
+          className="panel absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border border-line p-1.5 shadow-[0_24px_60px_rgba(0,0,0,0.55)]"
+        >
+          {titles.map((t, i) => (
+            <li
+              key={t}
+              id={`${id}-${i}`}
+              role="option"
+              aria-selected={i === active}
+              onPointerDown={(e) => e.preventDefault()} // keep focus in the field until the click lands
+              onPointerEnter={() => setActive(i)}
+              onClick={() => pick(t)}
+              className={cn("flex min-h-10 cursor-pointer items-center rounded-[calc(16px-6px-1px)] px-3", i === active && "bg-hover")}
+            >
+              <Highlight text={t} query={value.trim()} />
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
