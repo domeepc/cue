@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { nextEpisode, releaseBadge, watched } from "../src/lib/format.ts";
+import { formatDate, nextEpisode, releaseBadge, releaseNote, watched } from "../src/lib/format.ts";
 
 const seasons = [10, 8];
 
@@ -33,4 +33,21 @@ test("releaseBadge: new, upcoming, and a later season's S-number", () => {
   assert.equal(label({ type: "tv", releaseDate: "2019-01-01", latestSeason: { n: 2, airDate: "2025-11-25" } }), null);
   assert.equal(releaseBadge({ type: "movie", releaseDate: "2026-11-20" }, today)?.kind, "new");
   assert.equal(releaseBadge({ type: "movie", releaseDate: "2027-01-15" }, today)?.kind, "soon");
+});
+
+test("releaseNote writes the badge out with its date", () => {
+  const today = "2026-12-02";
+  const note = (s: Parameters<typeof releaseNote>[0]) => {
+    const r = releaseNote(s, today);
+    const date = s.latestSeason?.n! > 1 ? s.latestSeason?.airDate : (s.releaseDate ?? s.latestSeason?.airDate);
+    return r && date ? r.replace(formatDate(date), "<date>") : r;
+  };
+  assert.equal(note({ type: "movie", releaseDate: "2026-11-20" }), "Released <date>");
+  assert.equal(note({ type: "movie", releaseDate: "2027-01-15" }), "Releases <date>");
+  assert.equal(note({ type: "movie", releaseDate: "2020-01-15" }), null);
+  assert.equal(note({ type: "tv", releaseDate: "2026-11-20", latestSeason: { n: 1, airDate: "2026-11-20" } }), "Series premiered <date>");
+  assert.equal(note({ type: "tv", latestSeason: { n: 1 } }), "Series coming soon");
+  assert.equal(note({ type: "tv", releaseDate: "2019-01-01", latestSeason: { n: 3, airDate: "2027-02-01" } }), "Season 3 premieres <date>");
+  assert.equal(note({ type: "tv", releaseDate: "2019-01-01", latestSeason: { n: 3 } }), "Season 3 coming soon");
+  assert.equal(note({ type: "tv", releaseDate: "2019-01-01", latestSeason: { n: 2, airDate: "2026-11-25" } }), "Season 2 premiered <date>");
 });

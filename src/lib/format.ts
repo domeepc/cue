@@ -70,24 +70,44 @@ export const localToday = () => new Date().toLocaleDateString("en-CA");
 const NEW_DAYS = 30;
 const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000;
 
-export type ReleaseBadge = { kind: "new" | "soon"; label: string };
+type Releasable = { type: "tv" | "movie"; releaseDate?: string; latestSeason?: { n: number; airDate?: string } };
 
 /**
- * The card badge for a fresh or coming release, or null. "New": out in the last 30 days. "Upcoming": a film or a
- * series' first season not out yet. A later season of a series: "S2 soon" before it starts, "New S2" for 30 days after.
+ * Where a title stands on release, or null when it's neither fresh nor coming. "new": out in the last 30 days.
+ * "soon": not out yet, or announced with no date. `season` is set for a series' later season (2 and up).
  */
-export function releaseBadge(
-  s: { type: "tv" | "movie"; releaseDate?: string; latestSeason?: { n: number; airDate?: string } },
-  today: string,
-): ReleaseBadge | null {
+export function releaseState(s: Releasable, today: string): { kind: "new" | "soon"; season?: number; date?: string } | null {
   const latest = s.type === "tv" ? s.latestSeason : undefined;
-  if (latest && latest.n > 1) {
-    if (!latest.airDate || latest.airDate > today) return { kind: "soon", label: `S${latest.n} soon` };
-    return daysBetween(latest.airDate, today) <= NEW_DAYS ? { kind: "new", label: `New S${latest.n}` } : null;
-  }
-  const date = s.releaseDate ?? latest?.airDate;
-  // An announced first season with no date yet.
-  if (!date) return latest ? { kind: "soon", label: "Upcoming" } : null;
-  if (date > today) return { kind: "soon", label: "Upcoming" };
-  return daysBetween(date, today) <= NEW_DAYS ? { kind: "new", label: "New" } : null;
+  const later = latest && latest.n > 1 ? latest.n : undefined;
+  // A later season speaks for the series; otherwise its first episode, or an announced first season's date.
+  const date = later ? latest!.airDate : (s.releaseDate ?? latest?.airDate);
+  if (!date) return later || latest ? { kind: "soon", season: later } : null;
+  if (date > today) return { kind: "soon", season: later, date };
+  return daysBetween(date, today) <= NEW_DAYS ? { kind: "new", season: later, date } : null;
+}
+
+export type ReleaseBadge = { kind: "new" | "soon"; label: string };
+
+/** The card badge: "New", "Upcoming", or for a series' later season "New S2" / "S2 soon". */
+export function releaseBadge(s: Releasable, today: string): ReleaseBadge | null {
+  const r = releaseState(s, today);
+  if (!r) return null;
+  if (r.kind === "new") return { kind: "new", label: r.season ? `New S${r.season}` : "New" };
+  return { kind: "soon", label: r.season ? `S${r.season} soon` : "Upcoming" };
+}
+
+/** A day as "20 Nov 2026" in the viewer's locale. Noon, so no time zone moves it a day. */
+export const formatDate = (iso: string) =>
+  new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+
+/** The same as the badge, written out with its date for the show page, e.g. "Season 3 premieres 1 Feb 2027". */
+export function releaseNote(s: Releasable, today: string): string | null {
+  const r = releaseState(s, today);
+  if (!r) return null;
+  const film = s.type === "movie";
+  const what = r.season ? `Season ${r.season}` : "Series";
+  if (!r.date) return film ? "Coming soon" : `${what} coming soon`;
+  const day = formatDate(r.date);
+  if (r.kind === "new") return film ? `Released ${day}` : `${what} premiered ${day}`;
+  return film ? `Releases ${day}` : `${what} premieres ${day}`;
 }
