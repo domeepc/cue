@@ -1,12 +1,18 @@
 import { useEffect, type ReactNode } from "react";
 import { Link } from "../lib/router";
 
-// TODO before launch: who runs Cue. The EU requires a real name, address and contact on this page.
+// Cue is run by one person, not a company.
+// TODO before launch: a postal address may be required here for EU consumer and GDPR rules.
 const OPERATOR = {
-  name: "[Your name or company]",
-  address: "[Postal address, Croatia]",
-  email: "[contact email]",
+  name: "Domagoj Milardović",
+  email: "domemdev+cuesupport@gmail.com",
 };
+// A plain link: mailto in a new tab leaves an empty tab behind in some browsers.
+const Mail = () => (
+  <a href={`mailto:${OPERATOR.email}`} className="text-accent underline-offset-4 hover:underline">
+    {OPERATOR.email}
+  </a>
+);
 const UPDATED = "2 December 2026";
 
 const SECTIONS = [
@@ -40,7 +46,7 @@ export function Legal() {
     <main id="main" className="mx-auto max-w-[1360px] gutter pb-24 pt-10 sm:pt-14">
       <p className="text-[13px] font-semibold uppercase tracking-[0.08em] text-accent">Legal</p>
       <h1 className="mt-3 font-display text-[clamp(2.25rem,5vw,3.75rem)] font-semibold leading-[1.02] tracking-[-0.035em]">The fine print, in plain words</h1>
-      <p className="mt-4 max-w-2xl text-ink-2">Last updated {UPDATED}. If anything here is unclear, write to {OPERATOR.email}.</p>
+      <p className="mt-4 max-w-2xl text-ink-2">Last updated {UPDATED}. If anything here is unclear, write to <Mail />.</p>
 
       <div className="mt-12 grid gap-12 lg:grid-cols-[220px_minmax(0,1fr)]">
         <nav aria-label="On this page" className="lg:sticky lg:top-28 lg:self-start">
@@ -60,7 +66,7 @@ export function Legal() {
           <section aria-labelledby="terms">
             <H2 id="terms">Terms of Service</H2>
             <P>
-              These terms are an agreement between you and {OPERATOR.name} ({OPERATOR.address}), who runs Cue. By using Cue you accept them. If you
+              These terms are an agreement between you and {OPERATOR.name}, the solo developer who runs Cue (Cue is not a company). By using Cue you accept them. If you
               don't, please don't use the service.
             </P>
 
@@ -74,15 +80,26 @@ export function Legal() {
               wrong, so check with the streaming service before you pay for anything.
             </P>
 
-            <H3>2. Your account</H3>
+            <H3>2. Non-profit, and no piracy</H3>
+            <P>
+              Cue is a non-profit hobby project: it has no ads, sells nothing and doesn&rsquo;t make money from your data. It is not a registered charity
+              or non-profit organisation, just one developer covering the running costs. If Cue grows and those costs rise, it may ask for voluntary
+              donations. Donating will never be required to use Cue.
+            </P>
+            <P>
+              Cue does not host, stream or link to pirated or unauthorised copies of anything. It only shows where a title is officially available and
+              links to those streaming services and JustWatch. Don&rsquo;t post links to pirated content in reviews or anywhere else on Cue; it will be removed.
+            </P>
+
+            <H3>3. Your account</H3>
             <UL>
               <li>You need an account to save lists, track progress and write reviews. Browsing works without one.</li>
               <li>You must be at least 16 years old to create an account.</li>
               <li>Use a real email address you control, and keep your password to yourself. You're responsible for what happens under your account.</li>
-              <li>You can stop using Cue at any time. To delete your account and everything linked to it, email {OPERATOR.email}.</li>
+              <li>You can stop using Cue at any time. To delete your account and everything linked to it, choose Delete account in the account menu, or email <Mail />.</li>
             </UL>
 
-            <H3>3. Reviews and lists you create</H3>
+            <H3>4. Reviews and lists you create</H3>
             <P>
               You keep ownership of what you write. By posting a review you allow Cue to store it and show it to other people on Cue, without your name,
               for as long as it stays posted. You can edit or delete your own reviews at any time.
@@ -96,27 +113,27 @@ export function Legal() {
               <li>major spoilers without a warning at the start.</li>
             </UL>
             <P>
-              We may remove reviews that break these rules, and suspend accounts that keep breaking them. To report a review, email {OPERATOR.email}{" "}
+              We may remove reviews that break these rules, and suspend accounts that keep breaking them. To report a review, email <Mail />{" "}
               with the show and the text of the review.
             </P>
             <P>
               A list you share by link can be seen by anyone who has the link. You can turn sharing off, or reset the link, from the list's Share panel.
             </P>
 
-            <H3>4. Fair use of the service</H3>
+            <H3>5. Fair use of the service</H3>
             <UL>
               <li>Don't try to break, overload or get around the security of Cue.</li>
               <li>Don't scrape or copy Cue's data in bulk, or use automated tools to post content.</li>
               <li>Don't use Cue to break the law or other people's rights.</li>
             </UL>
 
-            <H3>5. Other people's content and services</H3>
+            <H3>6. Other people's content and services</H3>
             <P>
               Posters, images and show information belong to their owners and are provided by TMDB. Streaming service names and logos are trademarks of
               their owners. Links to streaming services and JustWatch take you to sites we don't control; their own terms apply there.
             </P>
 
-            <H3>6. No guarantees</H3>
+            <H3>7. No guarantees</H3>
             <P>
               Cue is provided as it is. We work to keep it running and accurate, but we can't promise it will always be available, error-free, or that
               availability information is correct. We may change or stop features at any time.
@@ -126,13 +143,13 @@ export function Legal() {
               JustWatch. Nothing in these terms limits liability that can't be limited by law, or your rights as a consumer.
             </P>
 
-            <H3>7. Changes to these terms</H3>
+            <H3>8. Changes to these terms</H3>
             <P>
               If we change these terms, we'll update the date at the top of this page, and for significant changes we'll tell signed-in users in the app.
               Continuing to use Cue after a change means you accept the new terms.
             </P>
 
-            <H3>8. Law</H3>
+            <H3>9. Law</H3>
             <P>
               These terms are governed by the law of the Republic of Croatia. If you live in the EU, you also keep the protection of the consumer laws of
               your country, and you can bring a claim in your local courts.
@@ -143,7 +160,7 @@ export function Legal() {
             <H2 id="privacy">Privacy Policy</H2>
             <P>
               The short version: Cue stores only what it needs to work. No ads, no analytics, no tracking cookies, and we never sell your data. The data
-              controller is {OPERATOR.name}, {OPERATOR.address}, {OPERATOR.email}.
+              controller is {OPERATOR.name}, the solo developer who runs Cue, reachable at <Mail />.
             </P>
 
             <H3>What we store when you have an account</H3>
@@ -214,7 +231,7 @@ export function Legal() {
             <H3>Your rights</H3>
             <P>
               Under the GDPR you can ask to see the data we hold about you, correct it, delete it, receive a copy in a portable format, or object to how we
-              use it. Email {OPERATOR.email} and we'll answer within one month. If you think we've mishandled your data, you can complain to the Croatian
+              use it. Email <Mail /> and we'll answer within one month. If you think we've mishandled your data, you can complain to the Croatian
               data protection authority,{" "}
               <A href="https://azop.hr/">AZOP (Agencija za zaštitu osobnih podataka)</A>, or the authority in your own EU country.
             </P>
