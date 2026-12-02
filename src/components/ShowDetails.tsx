@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { useEnsureUser } from "../App";
+import { LiquidGlass } from "./LiquidGlass";
 import { toast } from "./Toast";
 import {
   cn,
@@ -81,6 +82,8 @@ export function ShowDetails({ id }: { id: string }) {
               width={1280}
               height={720}
               fetchPriority="high"
+              crossOrigin="anonymous" // lets LiquidGlass read it
+              data-glass-scene="cover"
               // A fixed height, not the header's: adding a show changes the controls below, and the image must not rescale.
               className="absolute inset-x-0 top-0 -z-10 h-[calc(52vw+18rem)] w-full object-cover object-top sm:hidden"
             />
@@ -92,7 +95,7 @@ export function ShowDetails({ id }: { id: string }) {
         )}
         {/* Wider screens: the artwork dimmed behind the poster and text. */}
         {backdrop && (
-          <img src={backdrop} alt="" width={1280} height={720} decoding="async" className="absolute inset-0 -z-10 hidden size-full object-cover opacity-45 sm:block" />
+          <img src={backdrop} alt="" width={1280} height={720} decoding="async" crossOrigin="anonymous" data-glass-scene="dim" className="absolute inset-0 -z-10 hidden size-full object-cover opacity-45 sm:block" />
         )}
         <div className="absolute inset-0 -z-10 hidden bg-gradient-to-t from-bg via-bg/80 to-bg/30 sm:block" aria-hidden />
         <div className={cn("relative mx-auto max-w-[1360px] gutter pb-10 pt-6 sm:pb-14", (backdrop || poster) && "max-sm:pt-[52vw]")}>
@@ -102,10 +105,11 @@ export function ShowDetails({ id }: { id: string }) {
             // Frosted pill over the backdrop. Concentric: the 28px circle (14px radius) + 6px padding = the 40px pill's 20px radius.
             // Phones: on the artwork's top-left corner, above the clear part of the image.
             className={cn(
-              "press group flex h-10 items-center gap-2 frosted-dark rounded-full py-1.5 pl-1.5 pr-4 text-sm font-medium text-ink transition-colors hover:bg-black/75",
+              "press group relative isolate flex h-10 items-center gap-2 frosted-dark rounded-full py-1.5 pl-1.5 pr-4 text-sm font-medium text-ink transition-colors hover:bg-black/75",
               (backdrop || poster) && "max-sm:absolute max-sm:left-4 max-sm:top-3 max-sm:z-10",
             )}
           >
+            <LiquidGlass />
             <span className="flex size-7 items-center justify-center rounded-full bg-white/10 transition-colors duration-200 group-hover:bg-white group-hover:text-bg">
               <Icon name="chevronDown" size={16} className="rotate-90 transition-transform duration-200 group-hover:-translate-x-0.5" />
             </span>
@@ -310,10 +314,11 @@ function ListActions({ show, listId, onPick }: { show: Doc<"shows">; listId?: Id
             );
           }}
           className={cn(
-            "press inline-flex h-10 items-center gap-2 rounded-full pl-3 pr-4 text-sm font-semibold",
+            "press relative isolate inline-flex h-10 items-center gap-2 rounded-full pl-3 pr-4 text-sm font-semibold",
             entry ? "frosted-danger text-danger hover:bg-[rgb(110_20_20/0.7)]" : "frosted-accent text-accent hover:bg-[rgb(130_88_12/0.7)]",
           )}
         >
+          <LiquidGlass />
           <Icon name={entry ? "minus" : "add"} size={18} />
           {entry ? "Remove from" : "Add to"} {listName}
         </button>

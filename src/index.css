@@ -166,6 +166,11 @@
       0 0 12px rgb(255 138 128 / 0.15),
       0 4px 14px rgb(0 0 0 / 0.35);
   }
+  /* LiquidGlass draws the refracted artwork under the label; the blur it replaces would only cost GPU. */
+  [data-liquid] {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
   /* Magic card (after Magic UI's MagicCard): the element's 1px padding is its border. A spotlight that follows
      the cursor (--x/--y, set in PosterCard) lights that border, and a blurred copy glows around the card. */
   .magic-card {
