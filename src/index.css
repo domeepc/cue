@@ -196,19 +196,17 @@
   dialog.sheet-dialog[open] {
     animation: dialog-in 220ms var(--ease-out-soft);
   }
-  /* Phone search drawer: half the screen. When the keyboard opens it glides up by the keyboard's height
-     (--kb, set in SearchDrawer) with a transform, so its size never changes and nothing jumps.
-     It only shrinks if the space left above the keyboard (--vvh) is smaller than half the screen. */
+  /* Phone search drawer, pinned: a fixed top and height that the keyboard never changes. It starts high enough
+     that the search field sits above the iOS keyboard, so iOS doesn't push the page (and the drawer) up to show it,
+     as it does in the installed web app. dvh doesn't change when the keyboard opens. */
   dialog.search-sheet {
     position: fixed;
-    inset: auto 0 0 0;
+    inset: 32dvh 0 auto 0;
     margin: 0;
     width: 100%;
     max-width: 100%;
-    height: min(50dvh, calc(var(--vvh, 100dvh) - env(safe-area-inset-top) - 12px));
+    height: 68dvh;
     max-height: none;
-    transform: translateY(calc(-1 * var(--kb, 0px)));
-    transition: transform 250ms var(--ease-out-soft);
     padding: 0;
     border: 0;
     border-top: 1px solid var(--color-line);
