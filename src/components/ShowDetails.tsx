@@ -116,6 +116,17 @@ export function ShowDetails({ id }: { id: string }) {
               </div>
               <RatingDial show={show} />
               {show.overview && <p className="mt-5 max-w-2xl text-base leading-relaxed text-ink-2">{show.overview}</p>}
+              {show.credits && (show.credits.makers.length > 0 || show.credits.studio) && (
+                <p className="mt-3 max-w-2xl text-sm text-ink-3">
+                  {show.credits.makers.length > 0 && (
+                    <>
+                      {show.type === "movie" ? "Directed by" : "Created by"} <span className="font-medium text-ink-2">{show.credits.makers.join(", ")}</span>
+                    </>
+                  )}
+                  {show.credits.makers.length > 0 && show.credits.studio && " · "}
+                  {show.credits.studio && <span className="font-medium text-ink-2">{show.credits.studio}</span>}
+                </p>
+              )}
             </div>
           </div>
         </div>
@@ -125,6 +136,8 @@ export function ShowDetails({ id }: { id: string }) {
         <Providers show={show} error={refreshError} />
         <Progress show={show} listId={listId} />
       </div>
+
+      {show.type === "tv" && !!show.seasons?.length && <Episodes show={show} listId={listId} />}
 
       <Reviews show={show} />
     </main>
@@ -329,7 +342,6 @@ function SharedListPicker({ show, onError }: { show: Doc<"shows">; onError: (mes
 function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }) {
   const { isLoading } = useConvexAuth();
   const update = useMutation(api.lists.update);
-  const removeEntry = useMutation(api.lists.removeEntry);
   const { entry } = useListEntry(show, listId);
   const [error, setError] = useState<string>();
   const run = (p: Promise<unknown>) => {
@@ -476,7 +488,7 @@ function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
             ))}
           </div>
 
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center">
             <Dropdown
               label="Your rating"
               value={String(entry.rating ?? "")}
@@ -484,14 +496,6 @@ function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
               options={RATING_OPTIONS}
               icon={(v) => <Icon name="star" size={14} className={v ? "text-accent" : "text-ink-3"} />}
             />
-            <button
-              type="button"
-              onClick={() => run(removeEntry({ entryId: entry._id }))}
-              className="press flex h-10 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-ink-3 hover:bg-hover hover:text-danger"
-            >
-              <Icon name="trash" size={16} />
-              Remove from list
-            </button>
           </div>
         </>
       )}
@@ -503,6 +507,129 @@ function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
     </section>
   );
 }
+
+/**
+ * A season's episodes, after the HBO Max / Disney+ / Paramount+ pattern (Mobbin): a season picker, then rows with a
+ * 16:9 still, "N. Title", length and air date, a two-line synopsis, and the watched state on the right. Tapping the
+ * check marks everything up to that episode watched, as Disney+ does.
+ */
+function Episodes({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }) {
+  const seasons = show.seasons ?? [];
+  const { entry } = useListEntry(show, listId);
+  const update = useMutation(api.lists.update);
+  const loadSeason = useAction(api.tmdb.loadSeason);
+  const [picked, setPicked] = useState<number>();
+  // Open on the season you're in (or the one after it once it's done), else the first.
+  const current = entry ? Math.min(nextEpisode(entry, seasons)?.season ?? entry.season, seasons.length) : 1;
+  const season = Math.min(picked ?? current, seasons.length);
+  const data = useQuery(api.tmdb.season, { id: show._id, season });
+  const [error, setError] = useState<string>();
+
+  useEffect(() => {
+    setError(undefined);
+    loadSeason({ id: show._id, season }).catch((e) => setError(errorMessage(e)));
+  }, [show._id, season, loadSeason]);
+
+  const today = new Date().toISOString().slice(0, 10);
+  const isWatched = (n: number) =>
+    !!entry && (entry.status === "finished" || season < entry.season || (season === entry.season && n <= entry.episode));
+  const mark = (n: number) => {
+    if (!entry) return;
+    // Un-ticking the episode you're on steps back one; anything else moves your place to that episode.
+    const back = season === entry.season && n === entry.episode && entry.status !== "finished";
+    const place = back ? { season, episode: n - 1 } : { season, episode: n };
+    const last = season === seasons.length && place.episode >= seasons[seasons.length - 1];
+    setError(undefined);
+    update({ entryId: entry._id, ...place, status: last ? "finished" : "watching" }).catch((e) => setError(errorMessage(e)));
+  };
+
+  return (
+    <section aria-labelledby="episodes-title" className="mx-auto max-w-[1360px] px-4 pb-16 sm:px-8">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h3 id="episodes-title" className="eyebrow">
+          Episodes
+        </h3>
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-ink-3">{seasons[season - 1]} episodes</span>
+          <Dropdown
+            label="Season"
+            value={String(season)}
+            onChange={(v) => v && setPicked(Number(v))}
+            options={seasons.map((_, i) => [i + 1, `Season ${i + 1}`] as const)}
+            highlight={false}
+          />
+        </div>
+      </div>
+      {error && <p className="mb-3 text-sm text-danger">{error}</p>}
+      {!data ? (
+        !error && (
+          <div className="flex flex-col gap-2.5" aria-busy="true" aria-label="Loading episodes">
+            {Array.from({ length: 3 }, (_, i) => (
+              <div key={i} className="skeleton h-[104px] rounded-[22px]" />
+            ))}
+          </div>
+        )
+      ) : (
+        <ol className="grid gap-2.5 lg:grid-cols-2">
+          {data.episodes.map((ep) => {
+            const done = isWatched(ep.n);
+            const upcoming = !!ep.airDate && ep.airDate > today;
+            const meta = [ep.runtime && `${ep.runtime} min`, ep.airDate && (upcoming ? `Airs ${formatDate(ep.airDate)}` : formatDate(ep.airDate))]
+              .filter(Boolean)
+              .join(" · ");
+            return (
+              // Concentric corners, inner radius + padding = outer radius: still 11px + 10px padding + 1px border = 22px.
+              <li key={ep.n} className="flex flex-col gap-2.5 rounded-[22px] border border-line bg-surface p-2.5">
+                <div className="flex items-center gap-3">
+                  {ep.stillPath ? (
+                    <img
+                      src={img(ep.stillPath, "w342")}
+                      alt=""
+                      width={342}
+                      height={192}
+                      loading="lazy"
+                      decoding="async"
+                      className={cn("aspect-video w-32 shrink-0 rounded-[11px] object-cover sm:w-40", upcoming && "opacity-50")}
+                    />
+                  ) : (
+                    <span className="flex aspect-video w-32 shrink-0 items-center justify-center rounded-[11px] bg-raised text-xs text-ink-3 sm:w-40" aria-hidden>
+                      E{ep.n}
+                    </span>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="line-clamp-2 text-[15px] font-semibold leading-snug">
+                      {ep.n}. {ep.name}
+                    </p>
+                    {meta && <p className={cn("mt-1 text-xs", upcoming ? "text-accent" : "text-ink-3")}>{meta}</p>}
+                  </div>
+                  {entry && !upcoming && (
+                    <button
+                      type="button"
+                      onClick={() => mark(ep.n)}
+                      aria-pressed={done}
+                      aria-label={`${done ? "Watched" : "Mark watched"}: season ${season}, episode ${ep.n}, ${ep.name}`}
+                      title={done ? "Watched" : "Mark watched up to here"}
+                      className={cn(
+                        "press flex size-11 shrink-0 items-center justify-center rounded-full transition-colors",
+                        done ? "bg-done/15 text-done" : "text-ink-3 ring-1 ring-inset ring-line-2 hover:bg-accent hover:text-bg hover:ring-accent",
+                      )}
+                    >
+                      <Icon name="check" size={20} />
+                    </button>
+                  )}
+                </div>
+                {ep.overview && <p className="line-clamp-2 px-0.5 text-[13px] leading-relaxed text-ink-2">{ep.overview}</p>}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {data && data.episodes.length === 0 && <p className="text-sm text-ink-3">TMDB has no episode details for this season yet.</p>}
+    </section>
+  );
+}
+
+const formatDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
 function DetailsSkeleton() {
   return (

@@ -8,6 +8,15 @@ export const providerSet = v.object({
   items: v.array(v.object({ id: v.number(), name: v.string(), logoPath: v.optional(v.string()), kinds: v.array(v.string()) })),
 });
 
+export const episode = v.object({
+  n: v.number(),
+  name: v.string(),
+  overview: v.string(),
+  airDate: v.optional(v.string()),
+  stillPath: v.optional(v.string()),
+  runtime: v.optional(v.number()),
+});
+
 export const showType = v.union(v.literal("tv"), v.literal("movie"));
 export const status = v.union(
   v.literal("want"),
@@ -33,6 +42,10 @@ export default defineSchema({
     seasons: v.optional(v.array(v.number())), // episode count per season, season 1 first
     runtime: v.optional(v.number()), // minutes: the film, or one episode of a series
     genres: v.optional(v.array(v.number())), // TMDB genre ids
+    // Directors (films) or creators (series), and the network or studio. Set on every details refresh, even if empty.
+    credits: v.optional(v.object({ makers: v.array(v.string()), studio: v.optional(v.string()) })),
+    // TMDB episode group whose seasons we use instead of TMDB's own (see pickEpisodeGroup).
+    episodeGroup: v.optional(v.string()),
     detailsFetchedAt: v.optional(v.number()),
     // shortcut: legacy Croatia-only field, cleared on the next refresh; drop it once no document has it.
     providers: v.optional(providerSet),
@@ -54,6 +67,14 @@ export default defineSchema({
     .index("by_show", ["showId", "updatedAt"])
     .index("by_show_user", ["showId", "userId"])
     .index("by_user", ["userId"]),
+
+  // A season's episodes from TMDB, refreshed daily. Numbering follows the show's `seasons`.
+  seasonCache: defineTable({
+    showId: v.id("shows"),
+    season: v.number(),
+    episodes: v.array(episode),
+    fetchedAt: v.number(),
+  }).index("by_show_season", ["showId", "season"]),
 
   // Search and browse results, so repeated queries don't hit TMDB.
   browseCache: defineTable({
@@ -86,7 +107,8 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_list", ["listId"])
-    .index("by_list_show", ["listId", "showId"]),
+    .index("by_list_show", ["listId", "showId"])
+    .index("by_show", ["showId"]), // moves everyone's place when a show's seasons are renumbered
 
   // A user's public Wrapped link (/w/<token>). Deleting the row turns the link off.
   wrappedLinks: defineTable({

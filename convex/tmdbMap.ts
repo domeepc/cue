@@ -172,3 +172,72 @@ export function discoverParams(type: ShowType, f: Filters, today: string): Recor
   if (minRating) p["vote_average.gte"] = String(minRating);
   return p;
 }
+
+/** "Directed by" (films) or "Created by" (series) names, and the studio: a series' first network, else the first production company. */
+export function mapCredits(raw: any, type: ShowType) {
+  const names = (xs: unknown) => (Array.isArray(xs) ? xs.map((x: any) => str(x?.name)).filter((n): n is string => !!n) : []);
+  const makers =
+    type === "movie"
+      ? names((Array.isArray(raw?.credits?.crew) ? raw.credits.crew : []).filter((c: any) => c?.job === "Director"))
+      : names(raw?.created_by);
+  const studio = (type === "tv" ? names(raw?.networks)[0] : undefined) ?? names(raw?.production_companies)[0];
+  return { makers: [...new Set(makers)].slice(0, 3).map((n) => n.slice(0, 80)), ...(studio ? { studio: studio.slice(0, 80) } : {}) };
+}
+
+// Episode group types that order a show by seasons: 1 original air date, 4 digital (e.g. Netflix "Parts"), 6 production, 7 TV.
+const SEASON_GROUP_TYPES = new Set([1, 4, 6, 7]);
+
+/**
+ * TMDB sometimes folds a show into fewer seasons than people know it by (Money Heist: 3 seasons, 5 Netflix "Parts").
+ * Picks the episode group that holds exactly the same episodes in more seasons, or undefined to keep TMDB's seasons.
+ */
+export function pickEpisodeGroup(raw: any): string | undefined {
+  const episodes = num(raw?.number_of_episodes);
+  const seasons = num(raw?.number_of_seasons);
+  const groups: any[] = Array.isArray(raw?.episode_groups?.results) ? raw.episode_groups.results : [];
+  const fits = groups.filter(
+    (g) => SEASON_GROUP_TYPES.has(g?.type) && typeof g?.id === "string" && /^\w+$/.test(g.id) && episodes > 0 && g.episode_count === episodes && g.group_count > seasons,
+  );
+  // The fewest seasons of those that split more finely: the closest to TMDB's own numbering.
+  return fits.sort((a, b) => a.group_count - b.group_count)[0]?.id;
+}
+
+export type Episode = { n: number; name: string; overview: string; airDate?: string; stillPath?: string; runtime?: number };
+
+const mapEpisode = (e: any, n: number): Episode => ({
+  n,
+  name: (str(e?.name) ?? `Episode ${n}`).slice(0, 200),
+  overview: (str(e?.overview) ?? "").slice(0, 1000),
+  airDate: str(e?.air_date)?.match(/^\d{4}-\d{2}-\d{2}$/)?.[0],
+  stillPath: imgPath(e?.still_path),
+  runtime: num(e?.runtime) || undefined,
+});
+
+/** A /tv/{id}/season/{n} response → its episodes, numbered as TMDB does. */
+export const mapSeason = (raw: any): Episode[] =>
+  (Array.isArray(raw?.episodes) ? raw.episodes : []).map((e: any) => mapEpisode(e, num(e?.episode_number))).filter((e: Episode) => e.n > 0);
+
+/** An episode group's details → one episode list per season, in the group's order, numbered from 1. Specials are left out. */
+export function mapGroupSeasons(raw: any): Episode[][] {
+  return (Array.isArray(raw?.groups) ? raw.groups : [])
+    .slice()
+    .sort((a: any, b: any) => num(a?.order) - num(b?.order))
+    .map((g: any) =>
+      (Array.isArray(g?.episodes) ? g.episodes : [])
+        .filter((e: any) => num(e?.season_number) > 0)
+        .sort((a: any, b: any) => num(a?.order) - num(b?.order))
+        .map((e: any, i: number) => mapEpisode(e, i + 1)),
+    )
+    .filter((s: Episode[]) => s.length > 0);
+}
+
+/** Moves a place in a show (season, episode) to the same episode under different season lengths. */
+export function remapPlace(place: { season: number; episode: number }, from: number[], to: number[]) {
+  let abs = from.slice(0, Math.max(0, place.season - 1)).reduce((a, b) => a + b, 0) + place.episode;
+  if (abs <= 0 || !to.length) return { season: 1, episode: 0 };
+  for (let i = 0; i < to.length; i++) {
+    if (abs <= to[i]) return { season: i + 1, episode: abs };
+    abs -= to[i];
+  }
+  return { season: to.length, episode: to[to.length - 1] };
+}
