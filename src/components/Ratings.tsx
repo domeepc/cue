@@ -27,6 +27,7 @@ export function tier(rating: number, votes: number): readonly [emoji: string, la
 /** The show page's score: a ring that fills to the rating, its verdict, and the Cue love meter. */
 export function RatingDial({ show }: { show: Doc<"shows"> }) {
   const [emoji, label] = tier(show.rating, show.voteCount);
+  const cue = useQuery(api.lists.cueRating, { showId: show._id });
   // Draw the arc whenever there's a number to match; few votes only changes the label ("Too new to call").
   const rated = show.rating > 0;
   const color = scoreColor(show.rating);
@@ -64,6 +65,15 @@ export function RatingDial({ show }: { show: Doc<"shows"> }) {
           <span aria-hidden>{emoji}</span> {label}
         </p>
         <p className="mt-1 text-xs text-ink-3">TMDB · {compact(show.voteCount)} votes</p>
+        {cue && (
+          <p className="mt-1 text-xs text-ink-3">
+            Cue ·{" "}
+            <span className="font-semibold tabular-nums" style={{ color: scoreColor(cue.rating) }}>
+              {cue.rating.toFixed(1)}
+            </span>{" "}
+            from {cue.count} ratings
+          </p>
+        )}
         <LoveMeter loves={show.loves ?? 0} hates={show.hates ?? 0} className="mt-3" />
       </div>
     </div>

@@ -219,6 +219,28 @@ export const update = mutation({
   },
 });
 
+/** Fewer raters than this and the average could give away one person's private rating. */
+export const MIN_CUE_RATINGS = 3;
+
+/** Cue's own score for a show: the average of its users' 1–10 ratings, one per person. Null until enough people rated. */
+export const cueRating = query({
+  args: { showId: v.id("shows") },
+  handler: async (ctx, { showId }) => {
+    // shortcut: averages the first 1000 entries; move to @convex-dev/aggregate if a show gets more.
+    const rows = await ctx.db.query("entries").withIndex("by_show", (q) => q.eq("showId", showId)).take(1000);
+    // A person's rating is the same on all their lists, so count each owner once.
+    const byOwner = new Map<Id<"users">, number>();
+    for (const e of rows) {
+      if (e.rating === undefined) continue;
+      const list = await ctx.db.get(e.listId);
+      if (list) byOwner.set(list.ownerId, Math.max(byOwner.get(list.ownerId) ?? 0, e.rating));
+    }
+    if (byOwner.size < MIN_CUE_RATINGS) return null;
+    const sum = [...byOwner.values()].reduce((a, b) => a + b, 0);
+    return { rating: Math.round((sum / byOwner.size) * 10) / 10, count: byOwner.size };
+  },
+});
+
 /** Takes a show off all of the user's lists, e.g. un-ticking it on Discover. */
 export const removeShow = mutation({
   args: { showId: v.id("shows") },

@@ -357,3 +357,22 @@ test("un-ticking a show takes it off all of your lists, and only yours", async (
   expect(await asAna.query(api.lists.myEntries, {})).toEqual([]);
   expect(await asIvo.query(api.lists.myEntries, {})).toHaveLength(1);
 });
+
+test("the Cue rating averages one rating per person, and stays hidden until three people rated", async () => {
+  const { t, show, asAna, asIvo } = await setup();
+  const mia = await t.run((ctx) => ctx.db.insert("users", { name: "Mia", email: "mia@example.com" }));
+  const asMia = t.withIdentity({ subject: `${mia}|s3` });
+
+  const a = await asAna.mutation(api.lists.add, { showId: show });
+  await asAna.mutation(api.lists.update, { entryId: a, rating: 9 });
+  // Ana's second list holds the same rating; it must not count twice.
+  const faves = await asAna.mutation(api.lists.create, { name: "Faves" });
+  await asAna.mutation(api.lists.add, { showId: show, listId: faves });
+  const i = await asIvo.mutation(api.lists.add, { showId: show });
+  await asIvo.mutation(api.lists.update, { entryId: i, rating: 6 });
+  expect(await asAna.query(api.lists.cueRating, { showId: show })).toBeNull();
+
+  const m = await asMia.mutation(api.lists.add, { showId: show });
+  await asMia.mutation(api.lists.update, { entryId: m, rating: 7 });
+  expect(await asAna.query(api.lists.cueRating, { showId: show })).toEqual({ rating: 7.3, count: 3 });
+});
