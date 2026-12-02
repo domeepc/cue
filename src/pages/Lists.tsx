@@ -1,4 +1,4 @@
-import { useConvexAuth, useMutation, useQuery } from "convex/react";
+import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
@@ -371,8 +371,15 @@ function ListView({ list, onDeleted }: { list: List; onDeleted: () => void }) {
  */
 function Row({ entry, onOpen }: { entry: Doc<"entries"> & { show: Doc<"shows"> | null }; onOpen: () => void }) {
   const update = useMutation(api.lists.update);
+  const refresh = useAction(api.tmdb.refresh);
   const show = entry.show!;
   const seasons = show.seasons;
+  // Shows added from Discover or search have no seasons until their details load; without them the row has no
+  // episode or finish buttons. Fetch them here instead of waiting for the show page to be opened.
+  const needsSeasons = show.type === "tv" && !seasons?.length;
+  useEffect(() => {
+    if (needsSeasons) refresh({ id: show._id }).catch(() => {}); // the row still works, just without episode buttons
+  }, [needsSeasons, show._id, refresh]);
   const total = seasons?.reduce((a, b) => a + b, 0) ?? 0;
   const seen = watched(entry, seasons);
   const finished = entry.status === "finished";
