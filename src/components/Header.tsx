@@ -8,6 +8,8 @@ import { cn, errorMessage, img } from "../lib/format";
 import { useDebounced } from "../lib/hooks";
 import { Link, navigate, usePathname, useSearchParam } from "../lib/router";
 import { REGIONS, regionName, setRegion, useRegion } from "../lib/region";
+import { AvatarCircles } from "./magicui/avatar-circles";
+import { DeleteAccountDialog } from "./DeleteAccount";
 import { Dropdown } from "./Dropdown";
 import { Icon } from "./icons";
 
@@ -462,20 +464,11 @@ function RegionPicker() {
 function Account() {
   const { isAuthenticated, isLoading } = useConvexAuth();
   const viewer = useQuery(api.users.viewer);
-  const { signOut } = useAuthActions();
   const requireSignIn = useRequireSignIn();
   if (isLoading) return <span className="size-10 rounded-full bg-surface" aria-hidden />;
   // An anonymous session isn't an account: signing out of it would lose the lists, so offer sign-in instead.
   return isAuthenticated && viewer && !viewer.anonymous ? (
-    <button
-      type="button"
-      onClick={() => void signOut()}
-      aria-label="Sign out"
-      className="press frosted-danger flex size-10 items-center justify-center gap-2 rounded-full text-sm font-medium text-danger sm:w-auto sm:px-3.5 hover:bg-[rgb(110_20_20/0.7)]"
-    >
-      <Icon name="logout" size={18} />
-      <span className="hidden sm:inline">Sign out</span>
-    </button>
+    <AccountMenu name={viewer.name ?? "You"} />
   ) : (
     <button
       type="button"
@@ -486,5 +479,61 @@ function Account() {
       <Icon name="user" size={18} />
       Sign in
     </button>
+  );
+}
+
+/** Avatar button with a small menu: sign out, delete account. A disclosure, not role="menu", so Tab works normally. */
+function AccountMenu({ name }: { name: string }) {
+  const { signOut } = useAuthActions();
+  const root = useRef<HTMLDivElement>(null);
+  const confirmDelete = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const item = "press flex h-10 w-full items-center gap-2.5 rounded-[calc(16px-6px-1px)] px-3 text-sm hover:bg-hover";
+  return (
+    <div ref={root} className="relative">
+      <button
+        type="button"
+        aria-label={`Account: ${name}`}
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="press flex size-10 items-center justify-center rounded-full"
+      >
+        <AvatarCircles people={[{ name }]} size={36} ringClassName="ring-transparent" />
+      </button>
+      {open && (
+        <div className="panel absolute right-0 top-full z-30 mt-2 w-56 rounded-2xl border border-line p-1.5 shadow-[0_24px_60px_rgba(0,0,0,0.5)]">
+          <p className="truncate px-3 pb-1.5 pt-1 text-xs text-ink-3">{name}</p>
+          <button type="button" onClick={() => void signOut()} className={cn(item, "text-ink")}>
+            <Icon name="logout" size={18} />
+            Sign out
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              confirmDelete.current?.showModal();
+            }}
+            className={cn(item, "text-danger")}
+          >
+            <Icon name="trash" size={18} />
+            Delete account
+          </button>
+        </div>
+      )}
+      <DeleteAccountDialog dialog={confirmDelete} />
+    </div>
   );
 }

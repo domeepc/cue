@@ -32,7 +32,7 @@ export const forShow = query({
   },
 });
 
-async function bump(ctx: MutationCtx, showId: Id<"shows">, which: "love" | "hate", by: 1 | -1) {
+export async function bump(ctx: MutationCtx, showId: Id<"shows">, which: "love" | "hate", by: 1 | -1) {
   const show = (await ctx.db.get(showId))!;
   const key = which === "love" ? "loves" : "hates";
   await ctx.db.patch(showId, { [key]: Math.max(0, (show[key] ?? 0) + by) });

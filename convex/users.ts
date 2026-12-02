@@ -4,6 +4,7 @@ import type { Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import { makeToken, requireUser } from "./lib";
 import { MAX_LISTS } from "./lists";
+import { bump } from "./reviews";
 
 const TRANSFER_TTL = 60 * 60 * 1000; // 1 h: enough to finish signing up
 const BATCH = 1000; // shortcut: an anonymous account with more entries per list than this keeps the rest behind; fine for a hand-made list
@@ -82,12 +83,38 @@ export const claimTransfer = mutation({
   },
 });
 
+/** Deletes the signed-in account and everything it owns: lists (with their entries and members), follows, reviews, Wrapped link. */
+export const deleteAccount = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const me = await requireUser(ctx);
+    for (const list of await ctx.db.query("lists").withIndex("by_owner", (q) => q.eq("ownerId", me)).take(MAX_LISTS * 2)) {
+      for (const table of ["entries", "follows"] as const) {
+        for (const r of await ctx.db.query(table).withIndex("by_list", (q) => q.eq("listId", list._id)).take(BATCH)) await ctx.db.delete(r._id);
+      }
+      await ctx.db.delete(list._id);
+    }
+    for (const f of await ctx.db.query("follows").withIndex("by_user", (q) => q.eq("userId", me)).take(BATCH)) await ctx.db.delete(f._id);
+    for (const r of await ctx.db.query("reviews").withIndex("by_user", (q) => q.eq("userId", me)).take(BATCH)) {
+      await ctx.db.delete(r._id);
+      await bump(ctx, r.showId, r.verdict, -1);
+    }
+    const link = await ctx.db.query("wrappedLinks").withIndex("by_user", (q) => q.eq("userId", me)).unique();
+    if (link) await ctx.db.delete(link._id);
+    await deleteAuthUser(ctx, me);
+    return null;
+  },
+});
+
 /** Removes a user with its sign-in sessions, refresh tokens and accounts. */
 async function deleteAuthUser(ctx: MutationCtx, userId: Id<"users">) {
   for (const s of await ctx.db.query("authSessions").withIndex("userId", (q) => q.eq("userId", userId)).take(BATCH)) {
     for (const t of await ctx.db.query("authRefreshTokens").withIndex("sessionId", (q) => q.eq("sessionId", s._id)).take(BATCH)) await ctx.db.delete(t._id);
     await ctx.db.delete(s._id);
   }
-  for (const a of await ctx.db.query("authAccounts").withIndex("userIdAndProvider", (q) => q.eq("userId", userId)).take(BATCH)) await ctx.db.delete(a._id);
+  for (const a of await ctx.db.query("authAccounts").withIndex("userIdAndProvider", (q) => q.eq("userId", userId)).take(BATCH)) {
+    for (const c of await ctx.db.query("authVerificationCodes").withIndex("accountId", (q) => q.eq("accountId", a._id)).take(BATCH)) await ctx.db.delete(c._id);
+    await ctx.db.delete(a._id);
+  }
   await ctx.db.delete(userId);
 }
