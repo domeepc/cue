@@ -31,6 +31,9 @@ export function SignInDialog({ ref, reason }: { ref: Ref<HTMLDialogElement>; rea
         if (token) saveTransfer(token);
       }
       await signIn("password", new FormData(form));
+      // Convex Auth keeps sending the anonymous token while the app stays signed in (a known @convex-dev/auth gap),
+      // so reload to pick up the account's token. The new token and the list hand-over are already in localStorage.
+      if (viewer?.anonymous) return location.reload();
       form.reset();
       dialog?.close();
     } catch {
