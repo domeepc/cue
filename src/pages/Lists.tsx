@@ -115,7 +115,7 @@ function Sidebar({
   lists: List[];
   activeId?: Id<"lists">;
   onPick: (id: Id<"lists">) => void;
-  followed: { token: string; name: string; owner: string }[];
+  followed: { token: string; name: string; owner: string; access: "view" | "edit" }[];
 }) {
   const create = useMutation(api.lists.create);
   const [adding, setAdding] = useState(false);
@@ -202,7 +202,15 @@ function Sidebar({
                     <Icon name="group" size={18} className="shrink-0 text-ink-3" />
                     <span className="truncate">{f.name}</span>
                   </span>
-                  <span className="truncate text-xs text-ink-3">{f.owner}</span>
+                  <span className="flex min-w-0 items-center gap-1.5 text-xs text-ink-3">
+                    {f.access === "edit" && (
+                      <>
+                        <Icon name="pen" size={12} className="shrink-0 text-accent" />
+                        <span className="sr-only">You can add shows ·</span>
+                      </>
+                    )}
+                    <span className="truncate">{f.owner}</span>
+                  </span>
                 </Link>
               </li>
             ))}

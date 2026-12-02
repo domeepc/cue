@@ -7,7 +7,7 @@ const OPERATOR = {
   address: "[Postal address, Croatia]",
   email: "[contact email]",
 };
-const UPDATED = "1 December 2026";
+const UPDATED = "2 December 2026";
 
 const SECTIONS = [
   { id: "terms", label: "Terms of Service" },
@@ -154,6 +154,10 @@ export function Legal() {
               <li>
                 <strong className="text-ink">Your activity:</strong> your lists and their sharing settings, the shows on them, your watch progress and
                 ratings, and lists you follow.
+              </li>
+              <li>
+                <strong className="text-ink">Shared lists:</strong> when you join a list someone shared, or mark one of its shows watched, anyone with
+                its link sees your name and which of its shows you&rsquo;ve watched or are watching. Leave the list to stop that.
               </li>
               <li>
                 <strong className="text-ink">Reviews:</strong> the text and your love/hate verdict. Each review is stored with your account so that you can

@@ -66,6 +66,8 @@ export default defineSchema({
     ownerId: v.id("users"),
     name: v.string(),
     visibility: v.union(v.literal("private"), v.literal("link")),
+    // What people with the link can do: "view" (the default) or "edit" (add and remove shows).
+    access: v.optional(v.union(v.literal("view"), v.literal("edit"))),
     shareToken: v.string(),
     showProgress: v.boolean(),
     showRatings: v.boolean(),
@@ -101,7 +103,7 @@ export default defineSchema({
     expiresAt: v.number(),
   }).index("by_token", ["token"]),
 
-  // A follow holds the token it was made with, so resetting the link revokes it.
+  // A follow (a member of a shared list) holds the token it was made with, so resetting the link revokes it.
   follows: defineTable({
     listId: v.id("lists"),
     userId: v.id("users"),

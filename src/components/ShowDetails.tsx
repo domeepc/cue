@@ -7,7 +7,7 @@ import { cn, errorMessage, img, nextEpisode, posterSrcSet, showMeta, STATUS_LABE
 import { useEntriesByShow } from "../lib/hooks";
 import { providerLink } from "../lib/providers";
 import { regionName, useRegion } from "../lib/region";
-import { goBack, Link } from "../lib/router";
+import { goBack, Link, navigate } from "../lib/router";
 import { Dropdown } from "./Dropdown";
 import { SlidingPill } from "./SlidingPill";
 import { Icon } from "./icons";
@@ -287,6 +287,7 @@ function ListActions({ show, listId, onPick }: { show: Doc<"shows">; listId?: Id
             glass
           />
         )}
+        <SharedListPicker show={show} onError={setError} />
       </div>
       {error && (
         <p role="alert" className="text-sm text-danger">
@@ -294,6 +295,31 @@ function ListActions({ show, listId, onPick }: { show: Doc<"shows">; listId?: Id
         </p>
       )}
     </div>
+  );
+}
+
+/** Lists friends shared for editing: pick one to add the show to it, or to open it when the show is already there (✓). */
+function SharedListPicker({ show, onError }: { show: Doc<"shows">; onError: (message?: string) => void }) {
+  const lists = useQuery(api.shared.editable, { showId: show._id });
+  const addShow = useMutation(api.shared.addShow);
+  if (!lists?.length) return null;
+  return (
+    <Dropdown
+      label="Add to shared list"
+      value=""
+      text="Shared list"
+      onChange={(token) => {
+        const list = lists.find((l) => l.token === token);
+        if (!list) return;
+        onError(undefined);
+        if (list.has) navigate(`/l/${list.token}`);
+        else addShow({ token: list.token, showId: show._id }).catch((e) => onError(errorMessage(e)));
+      }}
+      options={[["", "Add to shared list"], ...lists.map((l) => [l.token, `${l.name} · ${l.owner}${l.has ? " ✓" : ""}`] as const)]}
+      icon={(v) => (v ? <Icon name="group" size={14} className="text-ink-3" /> : null)}
+      highlight={false}
+      glass
+    />
   );
 }
 

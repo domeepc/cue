@@ -190,3 +190,92 @@ test("a Wrapped link shows the owner's first name and stats to anyone, until it'
   expect(await t.query(api.stats.shared, { token })).toBeNull();
   expect(await t.query(api.stats.shared, { token: "../../nope" })).toBeNull();
 });
+
+test("progress belongs to the person: one change updates the show on all their lists", async () => {
+  const { asAna, show } = await setup();
+  const entryId = await asAna.mutation(api.lists.add, { showId: show });
+  await asAna.mutation(api.lists.update, { entryId, status: "watching", season: 2, episode: 3, rating: 8 });
+
+  // A new list starts where Ana already is with the show.
+  const faves = await asAna.mutation(api.lists.create, { name: "Faves" });
+  const second = await asAna.mutation(api.lists.add, { showId: show, listId: faves });
+  const byId = async () => new Map((await asAna.query(api.lists.myEntries, {})).map((e) => [e._id, e]));
+  expect((await byId()).get(second)).toMatchObject({ status: "watching", season: 2, episode: 3, rating: 8 });
+
+  await asAna.mutation(api.lists.update, { entryId: second, status: "finished", rating: null });
+  const after = await byId();
+  for (const id of [entryId, second]) {
+    expect(after.get(id)).toMatchObject({ status: "finished", season: 2, episode: 8 });
+    expect(after.get(id)?.rating).toBeUndefined();
+  }
+});
+
+test("a view-only link can't be edited; an edit link lets friends add and remove shows", async () => {
+  const { t, asAna, asIvo, show } = await setup();
+  const other = await t.run((ctx) => ctx.db.insert("shows", { tmdbId: 2, type: "movie", title: "Second", overview: "", rating: 7, voteCount: 50 }));
+  const own = await asAna.mutation(api.lists.add, { showId: other });
+  await asAna.mutation(api.lists.update, { entryId: own, status: "finished" }); // Ana saw "Second" already
+  const movieNight = await asAna.mutation(api.lists.create, { name: "Movie night" });
+  await asAna.mutation(api.lists.add, { showId: show, listId: movieNight });
+  await asAna.mutation(api.lists.setSharing, { listId: movieNight, visibility: "link" });
+  const token = (await asAna.query(api.lists.mine, {}))!.find((l) => l._id === movieNight)!.shareToken;
+
+  expect((await asIvo.query(api.shared.view, { token }))?.canEdit).toBe(false);
+  await expect(asIvo.mutation(api.shared.addShow, { token, showId: other })).rejects.toThrow(/Only the owner/);
+  await expect(asIvo.mutation(api.shared.removeShow, { token, showId: show })).rejects.toThrow(/Only the owner/);
+  await expect(t.mutation(api.shared.addShow, { token, showId: other })).rejects.toThrow(/Sign in/);
+
+  await asAna.mutation(api.lists.setSharing, { listId: movieNight, access: "edit" });
+  expect((await asIvo.query(api.shared.view, { token }))?.canEdit).toBe(true);
+  await asIvo.mutation(api.shared.addShow, { token, showId: other });
+  await asIvo.mutation(api.shared.removeShow, { token, showId: show });
+
+  // Editing joins the list, and a show Ana has seen arrives already watched by her.
+  expect((await asIvo.query(api.shared.followed, {})).map((f) => [f.name, f.access])).toEqual([["Movie night", "edit"]]);
+  expect((await asIvo.query(api.shared.editable, { showId: other })).map((l) => [l.name, l.has])).toEqual([["Movie night", true]]);
+  const view = (await asIvo.query(api.shared.view, { token }))!;
+  expect(view.entries.map((e) => [e.show.title, e.status])).toEqual([["Second", "finished"]]);
+  expect(await asIvo.query(api.lists.myEntries, {})).toEqual([]); // nothing was added to Ivo's own lists
+
+  await asAna.mutation(api.lists.setSharing, { listId: movieNight, access: "view" });
+  await expect(asIvo.mutation(api.shared.addShow, { token, showId: show })).rejects.toThrow(/Only the owner/);
+  expect(await asIvo.query(api.shared.editable, { showId: other })).toEqual([]);
+});
+
+test("everyone in a shared list sees who has watched each show, from their own global progress", async () => {
+  const { t, asAna, asIvo, show } = await setup();
+  const anaEntry = await asAna.mutation(api.lists.add, { showId: show });
+  const [list] = (await asAna.query(api.lists.mine, {}))!;
+  await asAna.mutation(api.lists.setSharing, { listId: list._id, visibility: "link" });
+  const token = list.shareToken;
+
+  // Ivo already finished it on a list of his own: he doesn't mark it again.
+  const ivoEntry = await asIvo.mutation(api.lists.add, { showId: show });
+  await asIvo.mutation(api.lists.update, { entryId: ivoEntry, status: "finished" });
+  await asIvo.mutation(api.shared.follow, { token });
+  let view = (await t.query(api.shared.view, { token }))!;
+  expect(view.members.map((m) => [m.name, m.owner])).toEqual([["Ana", true], ["Ivo", false]]);
+  expect(view.entries[0].watchers).toEqual([{ name: "Ivo", owner: false, you: false, state: "finished" }]);
+
+  // A third person marks it from the shared list without tracking it anywhere: it goes on their Watchlist.
+  const mia = await t.run((ctx) => ctx.db.insert("users", { name: "Mia" }));
+  const asMia = t.withIdentity({ subject: `${mia}|s4` });
+  await asMia.mutation(api.shared.setWatched, { token, showId: show, watched: true });
+  expect((await asMia.query(api.lists.mine, {}))!.map((l) => [l.name, l.count])).toEqual([["Watchlist", 1]]);
+  expect((await asMia.query(api.lists.myEntries, {}))[0]).toMatchObject({ status: "finished", season: 2, episode: 8 });
+
+  await asAna.mutation(api.lists.update, { entryId: anaEntry, status: "watching", season: 1, episode: 4 });
+  view = (await asMia.query(api.shared.view, { token }))!;
+  expect(view.entries[0].watchers.map((w) => [w.name, w.state, w.you])).toEqual([
+    ["Ana", "watching", false],
+    ["Ivo", "finished", false],
+    ["Mia", "finished", true],
+  ]);
+  expect(view.entries[0].yours).toBe("finished");
+  const json = JSON.stringify(view);
+  for (const secret of [list._id, list.ownerId, anaEntry, ivoEntry, mia, "ana@example.com", "ivo@example.com"]) expect(json).not.toContain(secret);
+
+  await asMia.mutation(api.shared.setWatched, { token, showId: show, watched: false });
+  expect((await asMia.query(api.shared.view, { token }))!.entries[0].yours).toBe("want");
+  await expect(asMia.mutation(api.shared.setWatched, { token: "x".repeat(22), showId: show, watched: true })).rejects.toThrow(/no longer works/);
+});
