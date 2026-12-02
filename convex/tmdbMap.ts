@@ -202,7 +202,7 @@ export function pickEpisodeGroup(raw: any): string | undefined {
   return fits.sort((a, b) => a.group_count - b.group_count)[0]?.id;
 }
 
-export type Episode = { n: number; name: string; overview: string; airDate?: string; stillPath?: string; runtime?: number };
+export type Episode = { n: number; name: string; overview: string; airDate?: string; stillPath?: string; runtime?: number; rating?: number };
 
 const mapEpisode = (e: any, n: number): Episode => ({
   n,
@@ -211,6 +211,8 @@ const mapEpisode = (e: any, n: number): Episode => ({
   airDate: str(e?.air_date)?.match(/^\d{4}-\d{2}-\d{2}$/)?.[0],
   stillPath: imgPath(e?.still_path),
   runtime: num(e?.runtime) || undefined,
+  // TMDB average; left out under 5 votes, where it says little.
+  rating: num(e?.vote_count) >= 5 && num(e?.vote_average) > 0 ? Math.round(num(e.vote_average) * 10) / 10 : undefined,
 });
 
 /** A /tv/{id}/season/{n} response → its episodes, numbered as TMDB does. */

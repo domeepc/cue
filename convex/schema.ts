@@ -15,6 +15,7 @@ export const episode = v.object({
   airDate: v.optional(v.string()),
   stillPath: v.optional(v.string()),
   runtime: v.optional(v.number()),
+  rating: v.optional(v.number()),
 });
 
 export const showType = v.union(v.literal("tv"), v.literal("movie"));

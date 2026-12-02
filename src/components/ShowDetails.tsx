@@ -3,13 +3,14 @@ import { useEffect, useState } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { useEnsureUser } from "../App";
-import { cn, errorMessage, img, nextEpisode, posterSrcSet, showMeta, STATUS_LABEL, timeAgo, watched, type Status } from "../lib/format";
+import { cn, errorMessage, img, nextEpisode, posterSrcSet, scoreColor, showMeta, STATUS_LABEL, timeAgo, watched, type Status } from "../lib/format";
 import { useEntriesByShow } from "../lib/hooks";
 import { providerLink } from "../lib/providers";
 import { regionName, useRegion } from "../lib/region";
 import { goBack, Link, navigate } from "../lib/router";
 import { Dropdown } from "./Dropdown";
 import { MorphCheck } from "./MorphCheck";
+import { ScoreRing } from "./PosterCard";
 import { SlidingPill } from "./SlidingPill";
 import { Icon } from "./icons";
 import { RatingDial, Reviews } from "./Ratings";
@@ -591,7 +592,19 @@ function Episodes({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
                     <p className="line-clamp-2 text-[15px] font-semibold leading-snug">
                       {ep.n}. {ep.name}
                     </p>
-                    {meta && <p className={cn("mt-1 text-xs", upcoming ? "text-accent" : "text-ink-3")}>{meta}</p>}
+                    {(meta || ep.rating) && (
+                      <p className={cn("mt-1 flex flex-wrap items-center gap-x-1.5 text-xs", upcoming ? "text-accent" : "text-ink-3")}>
+                        {ep.rating && (
+                          <span className="flex items-center gap-1 font-semibold tabular-nums" style={{ color: scoreColor(ep.rating) }}>
+                            <ScoreRing rating={ep.rating} />
+                            <span className="sr-only">Rated </span>
+                            {ep.rating.toFixed(1)}
+                          </span>
+                        )}
+                        {ep.rating && meta && <span aria-hidden>·</span>}
+                        {meta}
+                      </p>
+                    )}
                   </div>
                   {entry && !upcoming && (
                     <EpisodeCheck done={done} onClick={() => mark(ep.n, done)} label={`season ${season}, episode ${ep.n}, ${ep.name}`} />

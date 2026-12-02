@@ -12,7 +12,6 @@ const PLUS = "M12 5L12 19M5 12L19 12";
 const CHECK = "M5 12.5L9.5 17M9.5 17L19 7";
 const X = "M6.5 6.5L17.5 17.5M17.5 6.5L6.5 17.5";
 
-/** An 18px version of the show page's score ring: filled to the rating, coloured red to green. */
 /** Frosted 32px pill with the score ring and coloured number. 16px radius: place it 6px from a 22px corner. */
 export function RatingPill({ rating, className }: { rating: number; className?: string }) {
   return (
@@ -26,7 +25,8 @@ export function RatingPill({ rating, className }: { rating: number; className?: 
   );
 }
 
-function ScoreRing({ rating }: { rating: number }) {
+/** A 15px version of the show page's score ring: filled to the rating, coloured red to green. */
+export function ScoreRing({ rating }: { rating: number }) {
   const color = scoreColor(rating);
   return (
     <svg viewBox="0 0 16 16" width={15} height={15} className="-rotate-90 shrink-0" aria-hidden>

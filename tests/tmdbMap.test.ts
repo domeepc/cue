@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { discoverParams, genreId, genreLabel, interleave, mapDetails, mapItem, mapProviders, mapRegions, safeLink } from "../convex/tmdbMap.ts";
+import { discoverParams, genreId, genreLabel, interleave, mapDetails, mapItem, mapProviders, mapRegions, mapSeason, safeLink } from "../convex/tmdbMap.ts";
 
 test("mapItem maps tv and movie, drops people and junk", () => {
   assert.deepEqual(
@@ -131,4 +131,12 @@ test("remapPlace keeps the same episode across different season splits", async (
   assert.deepEqual(remapPlace({ season: 1, episode: 0 }, [15, 16, 10], [9, 6]), { season: 1, episode: 0 });
   assert.deepEqual(remapPlace({ season: 3, episode: 10 }, [15, 16, 10], [9, 6, 8, 8, 10]), { season: 5, episode: 10 });
   assert.deepEqual(remapPlace({ season: 9, episode: 9 }, [1], [2, 2]), { season: 2, episode: 2 }); // past the end: clamp
+});
+
+test("mapSeason keeps an episode's rating only once it has 5 votes", () => {
+  const eps = mapSeason({ episodes: [
+    { episode_number: 1, name: "A", vote_average: 8.46, vote_count: 12 },
+    { episode_number: 2, name: "B", vote_average: 9, vote_count: 2 },
+  ] });
+  assert.deepEqual(eps.map((e) => e.rating), [8.5, undefined]);
 });
