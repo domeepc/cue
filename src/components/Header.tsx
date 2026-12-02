@@ -14,6 +14,7 @@ import { Icon } from "./icons";
 const NAV = [
   { to: "/", label: "Discover" },
   { to: "/lists", label: "My lists" },
+  { to: "/shared", label: "Shared" },
   { to: "/wrapped", label: "Wrapped", account: true }, // real accounts only
 ];
 
@@ -111,6 +112,7 @@ const TABS = [
   { to: "/", label: "Discover", icon: "tv" },
   { to: "search", label: "Search", icon: "search" },
   { to: "/lists", label: "My lists", icon: "list" },
+  { to: "/shared", label: "Shared", icon: "group" },
 ] as const;
 
 /**
@@ -118,18 +120,18 @@ const TABS = [
  * it opens the search drawer. Pages reserve room for it (see App's spacer).
  */
 function TabBar({ path, searchOpen, onSearch }: { path: string; searchOpen: boolean; onSearch: () => void }) {
-  const current = searchOpen ? 1 : path === "/" ? 0 : path.startsWith("/lists") ? 2 : -1;
+  const current = searchOpen ? 1 : path === "/" ? 0 : path.startsWith("/lists") ? 2 : path.startsWith("/shared") ? 3 : -1;
   const tab = "press relative z-10 flex h-14 flex-col items-center justify-center gap-1 rounded-full text-[11px] font-medium";
   return (
     <nav
       aria-label="Main"
-      className="glass fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-40 mx-auto grid max-w-sm grid-cols-3 rounded-full border border-white/10 p-1.5 shadow-[0_18px_50px_rgba(0,0,0,0.6)] md:hidden"
+      className="glass fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-40 mx-auto grid max-w-sm grid-cols-4 rounded-full border border-white/10 p-1.5 shadow-[0_18px_50px_rgba(0,0,0,0.6)] md:hidden"
     >
       {/* Same height as the tabs inside the 6px padding, so the pill's ends stay concentric with the bar's. */}
       <span
         aria-hidden
         className={cn(
-          "absolute inset-y-1.5 left-1.5 w-[calc((100%-12px)/3)] rounded-full bg-white/[0.09] ring-1 ring-inset ring-accent/25 shadow-[0_0_14px_rgba(242,184,75,0.12)] transition-[transform,opacity] duration-300 ease-[var(--ease-out-soft)]",
+          "absolute inset-y-1.5 left-1.5 w-[calc((100%-12px)/4)] rounded-full bg-white/[0.09] ring-1 ring-inset ring-accent/25 shadow-[0_0_14px_rgba(242,184,75,0.12)] transition-[transform,opacity] duration-300 ease-[var(--ease-out-soft)]",
           current < 0 && "opacity-0",
         )}
         style={{ transform: `translateX(${Math.max(current, 0) * 100}%)` }}

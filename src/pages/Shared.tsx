@@ -152,8 +152,8 @@ export function Shared({ token }: { token: string }) {
             <p className="text-xs leading-relaxed text-ink-3 sm:text-right">
               {data.canEdit ? "To add a show, open it and pick this list under “Add to shared list”. " : ""}
               {data.following
-                ? "Anyone with this link can see your name and which of its shows you’ve watched."
-                : "Joining, or marking a show watched, adds you to this list. Then anyone with this link, signed in or not, can see your name and which of its shows you’ve watched."}
+                ? "Anyone with this link can see your name and which of its shows you’ve watched. The list’s people also see the episode you’re on."
+                : "Joining, or marking a show watched, adds you to this list. Then anyone with this link, signed in or not, can see your name and which of its shows you’ve watched. The list’s people also see the episode you’re on."}
             </p>
           </div>
         )}

@@ -157,7 +157,8 @@ export function Legal() {
               </li>
               <li>
                 <strong className="text-ink">Shared lists:</strong> when you join a list someone shared, or mark one of its shows watched, anyone with
-                its link sees your name and which of its shows you&rsquo;ve watched or are watching. Leave the list to stop that.
+                its link sees your name and which of its shows you&rsquo;ve watched or are watching. The list&rsquo;s other people also see when you
+                last watched those shows and, if the list shows progress, which episode. Leave the list to stop that.
               </li>
               <li>
                 <strong className="text-ink">Reviews:</strong> the text and your love/hate verdict. Each review is stored with your account so that you can
