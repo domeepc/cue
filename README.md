@@ -27,6 +27,8 @@ Get the TMDB token at themoviedb.org → Settings → API ("API Read Access Toke
 - The TMDB token lives only in Convex env vars and is read only by server actions.
 - Every list, entry and sharing mutation checks ownership on the server; a missing list and someone else's list return the same error.
 - Shared lists are read by a 128-bit random token. The public query returns only display fields the owner's switches allow (no list, entry or user ids, no email). Resetting the link revokes all follows.
+- A shared link is view-only unless the owner sets it to "Can edit"; only then can other signed-in people (anonymous sessions included) add and remove shows, up to 500 per list. Joining is what makes someone's name and watched state for the list's shows visible to others with the link.
+- Watch progress is per person and show: changing it on one list updates the show on all of that person's lists.
 - Data from TMDB is validated before caching: image paths must look like `/file.jpg`, and outbound links must be `https://`.
 - Supply chain: `pnpm-workspace.yaml` refuses package versions younger than 7 days and blocks dependency install scripts except esbuild. Run `pnpm audit` before releases.
 

@@ -9,7 +9,12 @@ type List = NonNullable<ReturnType<typeof useQuery<typeof api.lists.mine>>>[numb
 
 const VISIBILITY = [
   { id: "private", label: "Only me", hint: "Nobody else can open it" },
-  { id: "link", label: "Anyone with the link", hint: "Read-only. Friends can follow it or save a copy" },
+  { id: "link", label: "Anyone with the link", hint: "Friends can join it, mark what they've watched, or save a copy" },
+] as const;
+
+const ACCESS = [
+  { id: "view", label: "Can view", hint: "Only you add and remove shows" },
+  { id: "edit", label: "Can edit", hint: "Anyone with the link adds and removes shows" },
 ] as const;
 
 const SWITCHES = [
@@ -40,7 +45,7 @@ export function SharePanel({ list, onClose }: { list: List; onClose: () => void 
     }
   };
   const onReset = () => {
-    if (confirm("Reset the link? The current link stops working and people following it lose access.")) {
+    if (confirm("Reset the link? The current link stops working and people who joined lose access.")) {
       void resetLink({ listId: list._id });
     }
   };
@@ -109,6 +114,37 @@ export function SharePanel({ list, onClose }: { list: List; onClose: () => void 
           </div>
         </div>
 
+        <div>
+          <p id="access-label" className="eyebrow mb-2">
+            People with the link
+          </p>
+          <div role="radiogroup" aria-labelledby="access-label" className="grid grid-cols-2 gap-1 rounded-2xl border border-line bg-sunk p-1">
+            {ACCESS.map((a) => {
+              const on = (list.access ?? "view") === a.id;
+              return (
+                <button
+                  key={a.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  disabled={!shared}
+                  onClick={() => setSharing({ listId: list._id, access: a.id })}
+                  className={cn(
+                    "press flex flex-col items-start rounded-xl px-3 py-2.5 text-left",
+                    on ? "bg-raised ring-1 ring-inset ring-accent/40" : "hover:bg-hover",
+                  )}
+                >
+                  <span className={cn("flex items-center gap-1.5 text-sm font-semibold", on ? "text-ink" : "text-ink-2")}>
+                    <Icon name={a.id === "edit" ? "pen" : "list"} size={15} className={on ? "text-accent" : "text-ink-3"} />
+                    {a.label}
+                  </span>
+                  <span className="mt-0.5 text-xs leading-snug text-ink-3">{a.hint}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <div className="flex flex-col border-t border-line pt-3">
           {SWITCHES.map((s) => {
             const on = list[s.key];
@@ -134,7 +170,7 @@ export function SharePanel({ list, onClose }: { list: List; onClose: () => void 
         <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
           <span className="flex items-center gap-2 text-[13px] text-ink-2">
             <Icon name="group" size={18} className="text-ink-3" />
-            {list.followers === 0 ? "No followers yet" : `${list.followers} ${list.followers === 1 ? "person follows" : "people follow"} this list`}
+            {list.followers === 0 ? "Nobody has joined yet" : `${list.followers} ${list.followers === 1 ? "person has" : "people have"} joined`}
           </span>
           <button
             type="button"

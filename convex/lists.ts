@@ -1,7 +1,7 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { mutation, query, type MutationCtx } from "./_generated/server";
+import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { cleanName, makeToken, requireOwnList, requireUser } from "./lib";
 import { status } from "./schema";
 
@@ -10,6 +10,50 @@ export const MAX_LISTS = 50;
 async function liveFollowers(ctx: MutationCtx | Parameters<typeof requireUser>[0], listId: Id<"lists">, token: string) {
   const follows = await ctx.db.query("follows").withIndex("by_list", (q) => q.eq("listId", listId)).collect();
   return follows.filter((f) => f.token === token).length;
+}
+
+const PROGRESS_KEYS = ["status", "season", "episode", "rating"] as const;
+type Progress = Pick<Doc<"entries">, (typeof PROGRESS_KEYS)[number]>;
+const NOT_STARTED: Progress = { status: "want", season: 1, episode: 0 };
+
+/**
+ * Watch progress belongs to a person and a show, not to a list: every list that has the show shows the same
+ * status, place and rating. These are the user's own entries for one show, across all their lists.
+ */
+export async function ownEntriesForShow(ctx: QueryCtx, userId: Id<"users">, showId: Id<"shows">) {
+  const lists = await ctx.db.query("lists").withIndex("by_owner", (q) => q.eq("ownerId", userId)).take(MAX_LISTS);
+  const out: Doc<"entries">[] = [];
+  for (const l of lists) {
+    const e = await ctx.db.query("entries").withIndex("by_list_show", (q) => q.eq("listId", l._id).eq("showId", showId)).unique();
+    if (e) out.push(e);
+  }
+  return out;
+}
+
+/** The user's progress on a show: the most recently changed of their entries (older data can disagree). */
+export const latest = (entries: Doc<"entries">[]) =>
+  entries.reduce<Doc<"entries"> | undefined>((a, e) => (!a || e.updatedAt > a.updatedAt ? e : a), undefined);
+
+/** Where a new entry starts: wherever the user already is with this show, else not started. */
+export async function progressOf(ctx: QueryCtx, userId: Id<"users">, showId: Id<"shows">): Promise<Progress> {
+  const e = latest(await ownEntriesForShow(ctx, userId, showId));
+  return e ? { status: e.status, season: e.season, episode: e.episode, rating: e.rating } : NOT_STARTED;
+}
+
+/** Writes progress to every one of the user's entries for the show, so marking it once is enough. */
+export async function setProgress(ctx: MutationCtx, userId: Id<"users">, showId: Id<"shows">, patch: Partial<Progress>) {
+  // Finishing a series means every episode is watched: move to the last episode of the last season.
+  // Back to "want" means not started: clear the progress.
+  let end = {};
+  if (patch.status === "want") end = { season: 1, episode: 0 };
+  else if (patch.status === "finished") {
+    const seasons = (await ctx.db.get(showId))?.seasons;
+    if (seasons?.length) end = { season: seasons.length, episode: seasons[seasons.length - 1] };
+  }
+  const now = Date.now();
+  const entries = await ownEntriesForShow(ctx, userId, showId);
+  for (const e of entries) await ctx.db.patch(e._id, { ...patch, ...end, updatedAt: now });
+  return entries.length;
 }
 
 export async function createList(ctx: MutationCtx, ownerId: Id<"users">, name: string) {
@@ -115,7 +159,7 @@ export const add = mutation({
       .withIndex("by_list_show", (q) => q.eq("listId", listId).eq("showId", showId))
       .unique();
     if (existing) return existing._id;
-    return ctx.db.insert("entries", { listId, showId, status: "want", season: 1, episode: 0, updatedAt: Date.now() });
+    return ctx.db.insert("entries", { listId, showId, ...(await progressOf(ctx, userId, showId)), updatedAt: Date.now() });
   },
 });
 
@@ -143,19 +187,11 @@ export const update = mutation({
     const entry = await requireOwnEntry(ctx, entryId);
     if (patch.season !== undefined) int(patch.season, 1, 200, "Season");
     if (patch.episode !== undefined) int(patch.episode, 0, 5000, "Episode");
-    // Finishing a series means every episode is watched: move to the last episode of the last season.
-    // Back to "want" means not started: clear the progress.
-    let end = {};
-    if (patch.status === "want") end = { season: 1, episode: 0 };
-    else if (patch.status === "finished") {
-      const seasons = (await ctx.db.get(entry.showId))?.seasons;
-      if (seasons?.length) end = { season: seasons.length, episode: seasons[seasons.length - 1] };
-    }
-    await ctx.db.patch(entryId, {
+    // The change applies to the show on all of the user's lists, not just this one.
+    const list = (await ctx.db.get(entry.listId))!;
+    await setProgress(ctx, list.ownerId, entry.showId, {
       ...patch,
-      ...end,
       ...(rating !== undefined ? { rating: rating === null ? undefined : int(rating, 1, 10, "Rating") } : {}),
-      updatedAt: Date.now(),
     });
   },
 });
@@ -172,6 +208,7 @@ export const setSharing = mutation({
   args: {
     listId: v.id("lists"),
     visibility: v.optional(v.union(v.literal("private"), v.literal("link"))),
+    access: v.optional(v.union(v.literal("view"), v.literal("edit"))),
     showProgress: v.optional(v.boolean()),
     showRatings: v.optional(v.boolean()),
     includeDropped: v.optional(v.boolean()),
@@ -182,7 +219,7 @@ export const setSharing = mutation({
   },
 });
 
-/** New token: the old link stops working and everyone following it loses access. */
+/** New token: the old link stops working and everyone who joined through it loses access. */
 export const resetLink = mutation({
   args: { listId: v.id("lists") },
   handler: async (ctx, { listId }) => {
