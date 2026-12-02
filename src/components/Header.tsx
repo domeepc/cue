@@ -465,7 +465,7 @@ function Account() {
       type="button"
       onClick={() => void signOut()}
       aria-label="Sign out"
-      className="press frosted-danger flex h-10 items-center gap-2 rounded-full px-3.5 text-sm font-medium text-danger hover:bg-[rgb(110_20_20/0.7)]"
+      className="press frosted-danger flex size-10 items-center justify-center gap-2 rounded-full text-sm font-medium text-danger sm:w-auto sm:px-3.5 hover:bg-[rgb(110_20_20/0.7)]"
     >
       <Icon name="logout" size={18} />
       <span className="hidden sm:inline">Sign out</span>
