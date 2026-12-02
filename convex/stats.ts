@@ -100,6 +100,7 @@ async function computeWrapped(ctx: QueryCtx, userId: Id<"users">, region: string
     }
 
     let episodes = 0, minutes = 0, series = 0, films = 0, finishedSeries = 0, finishedFilms = 0, dropped = 0;
+    const watching: { title: string; posterPath?: string; at: number }[] = [];
     let mostBinged: { title: string; posterPath?: string; backdropPath?: string; episodes: number } | null = null;
     let favorite: { title: string; posterPath?: string; rating: number } | null = null;
     const ratings: number[] = [];
@@ -111,6 +112,7 @@ async function computeWrapped(ctx: QueryCtx, userId: Id<"users">, region: string
       const show = await ctx.db.get(showId);
       if (!show) continue;
       if (e.status === "dropped") dropped++;
+      if (e.status === "watching") watching.push({ title: show.title, posterPath: show.posterPath, at: e.updatedAt });
       if (show.type === "tv") {
         series++;
         if (e.status === "finished") finishedSeries++;
@@ -161,6 +163,10 @@ async function computeWrapped(ctx: QueryCtx, userId: Id<"users">, region: string
       avgRating: ratings.length ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10 : null,
       rated: ratings.length,
       topGenres: top(genres, 3),
+      genreCount: genres.size,
+      watching: watching.length,
+      // The three most recently touched, for the "on the go" slide.
+      watchingNow: watching.sort((a, b) => b.at - a.at).slice(0, 3).map(({ title, posterPath }) => ({ title, posterPath })),
       decade: top(decades, 1)[0]?.label ?? null,
       services: top(services, 3),
       loves: reviews.filter((r) => r.verdict === "love").length,
