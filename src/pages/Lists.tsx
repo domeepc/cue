@@ -4,6 +4,7 @@ import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { useEnsureUser, useRequireSignIn } from "../App";
 import { Icon } from "../components/icons";
+import { MorphCheck } from "../components/MorphCheck";
 import { SlidingPill } from "../components/SlidingPill";
 import { SharePanel } from "../components/SharePanel";
 import { cn, errorMessage, img, nextEpisode, showMeta, STATUS_LABEL, watched, type Status } from "../lib/format";
@@ -419,8 +420,33 @@ function Row({ entry, onOpen }: { entry: Doc<"entries"> & { show: Doc<"shows"> |
           <span className="hidden h-9 items-center rounded-full border border-line-2 px-3 text-[13px] text-ink-2 sm:flex">{service}</span>
         ))}
 
+      {show.type === "tv" && !finished && total > 0 && (
+        <button
+          type="button"
+          onClick={() => update({ entryId: entry._id, status: "finished" })}
+          aria-label={`Mark ${show.title} as watched`}
+          title="Mark series as watched"
+          // Same 48px round shape as the progress ring next to it.
+          className="press flex size-12 shrink-0 items-center justify-center rounded-full text-ink-2 ring-1 ring-inset ring-line-2 hover:bg-hover hover:text-ink"
+        >
+          <Icon name="tv" size={18} />
+        </button>
+      )}
+
       {finished ? (
-        <ProgressRing pct={1} done label={`${show.title}: finished`}>
+        <ProgressRing
+          pct={1}
+          done
+          label={`${show.title}: finished. Unmark`}
+          // Un-finishing a series steps back one episode; a film goes back to "Want".
+          onClick={() =>
+            update(
+              show.type === "tv" && seasons?.length
+                ? { entryId: entry._id, status: "watching", season: seasons.length, episode: Math.max(0, seasons[seasons.length - 1] - 1) }
+                : { entryId: entry._id, status: "want" },
+            )
+          }
+        >
           <Icon name="check" size={18} />
         </ProgressRing>
       ) : next ? (
@@ -440,8 +466,12 @@ function Row({ entry, onOpen }: { entry: Doc<"entries"> & { show: Doc<"shows"> |
   );
 }
 
-/** A 48px round action wrapped in a ring that fills with progress (amber, green when done). Static when there's no onClick. */
+/**
+ * A 48px round action wrapped in a ring that fills with progress (amber, green when done). Static when there's no onClick.
+ * A done one with onClick un-marks: on hover its check morphs into a red X.
+ */
 function ProgressRing({ pct, done = false, label, onClick, children }: { pct: number; done?: boolean; label: string; onClick?: () => void; children: React.ReactNode }) {
+  const [hover, setHover] = useState(false); // mouse only: a tap shouldn't leave the X showing
   const ring = (
     <svg viewBox="0 0 48 48" className="absolute inset-0 size-12 -rotate-90" aria-hidden>
       <circle cx="24" cy="24" r="22" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-white/[0.08]" />
@@ -456,7 +486,11 @@ function ProgressRing({ pct, done = false, label, onClick, children }: { pct: nu
           strokeLinecap="round"
           pathLength={1}
           strokeDasharray={`${pct} 1`}
-          className={cn("transition-[stroke-dasharray] duration-500 ease-out", done ? "text-done" : "text-accent")}
+          className={cn(
+            "transition-[stroke-dasharray,opacity] duration-500 ease-out",
+            done ? "text-done" : "text-accent",
+            done && hover && onClick && "opacity-0", // un-marking: the full ring goes with the check
+          )}
         />
       )}
     </svg>
@@ -472,11 +506,25 @@ function ProgressRing({ pct, done = false, label, onClick, children }: { pct: nu
     );
   }
   return (
-    <button type="button" onClick={onClick} aria-label={label} title={label} className="press group/ring relative flex size-12 shrink-0 items-center justify-center rounded-full">
+    <button
+      type="button"
+      onClick={onClick}
+      onPointerEnter={(e) => e.pointerType === "mouse" && setHover(true)}
+      onPointerLeave={() => setHover(false)}
+      aria-label={label}
+      title={label}
+      className="press group/ring relative flex size-12 shrink-0 items-center justify-center rounded-full"
+    >
       {ring}
-      <span className={cn(face, "bg-raised text-ink-2 ring-1 ring-line-2 group-hover/ring:scale-105 group-hover/ring:bg-accent group-hover/ring:text-bg group-hover/ring:ring-accent")}>
-        {children}
-      </span>
+      {done ? (
+        <span className={cn(face, hover ? "bg-danger/15 text-danger" : "bg-done/15 text-done")}>
+          <MorphCheck undo={hover} />
+        </span>
+      ) : (
+        <span className={cn(face, "bg-raised text-ink-2 ring-1 ring-line-2 group-hover/ring:scale-105 group-hover/ring:bg-accent group-hover/ring:text-bg group-hover/ring:ring-accent")}>
+          {children}
+        </span>
+      )}
     </button>
   );
 }

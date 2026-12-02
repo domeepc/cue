@@ -9,6 +9,7 @@ import { providerLink } from "../lib/providers";
 import { regionName, useRegion } from "../lib/region";
 import { goBack, Link, navigate } from "../lib/router";
 import { Dropdown } from "./Dropdown";
+import { MorphCheck } from "./MorphCheck";
 import { SlidingPill } from "./SlidingPill";
 import { Icon } from "./icons";
 import { RatingDial, Reviews } from "./Ratings";
@@ -384,14 +385,25 @@ function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
                   </p>
                 </div>
                 {next && (
-                  <button
-                    type="button"
-                    onClick={() => run(update({ entryId: entry._id, ...next, ...(entry.status === "want" ? { status: "watching" as const } : {}) }))}
-                    className="press flex h-12 items-center justify-center gap-2 rounded-[11px] bg-accent text-[15px] font-semibold text-bg hover:brightness-110"
-                  >
-                    <Icon name="check" size={18} />
-                    Mark S{next.season} E{next.episode} watched
-                  </button>
+                  // Two ways to log it: the next episode, or the whole series at once.
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => run(update({ entryId: entry._id, ...next, ...(entry.status === "want" ? { status: "watching" as const } : {}) }))}
+                      className="press flex h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-[11px] bg-accent px-4 text-[15px] font-semibold text-bg hover:brightness-110"
+                    >
+                      <Icon name="check" size={18} />
+                      Mark S{next.season} E{next.episode} watched
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => run(update({ entryId: entry._id, status: "finished" }))}
+                      className="press flex h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-[11px] px-4 text-sm font-semibold text-ink-2 ring-1 ring-inset ring-line-2 hover:bg-hover hover:text-ink"
+                    >
+                      <Icon name="tv" size={18} />
+                      Mark series as watched
+                    </button>
+                  </div>
                 )}
                 <div className="px-1">
                   <div
@@ -425,32 +437,6 @@ function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
                       options={seasons.map((_, i) => [i + 1, `Season ${i + 1}`] as const)}
                       highlight={false}
                     />
-                    <div className="flex h-10 items-center rounded-full border border-line-2 p-0.5" role="group" aria-label="Episode">
-                      <button
-                        type="button"
-                        aria-label="Previous episode"
-                        disabled={entry.episode <= 0}
-                        onClick={() => run(update({ entryId: entry._id, episode: entry.episode - 1 }))}
-                        className="press flex size-9 items-center justify-center rounded-full text-ink-2 hover:bg-hover hover:text-ink disabled:opacity-40"
-                      >
-                        <Icon name="minus" size={18} />
-                      </button>
-                      <output className="min-w-16 text-center text-sm font-semibold tabular-nums" aria-live="polite">
-                        Ep {entry.episode}
-                        <span className="font-normal text-ink-3">/{seasons[entry.season - 1] ?? "?"}</span>
-                      </output>
-                      <button
-                        type="button"
-                        aria-label="Next episode"
-                        disabled={!next}
-                        onClick={() =>
-                          next && run(update({ entryId: entry._id, ...next, ...(entry.status === "want" ? { status: "watching" as const } : {}) }))
-                        }
-                        className="press flex size-9 items-center justify-center rounded-full text-ink-2 hover:bg-hover hover:text-ink disabled:opacity-40"
-                      >
-                        <Icon name="add" size={18} />
-                      </button>
-                    </div>
                   </div>
                 </div>
               </>
@@ -533,12 +519,11 @@ function Episodes({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
   const today = new Date().toISOString().slice(0, 10);
   const isWatched = (n: number) =>
     !!entry && (entry.status === "finished" || season < entry.season || (season === entry.season && n <= entry.episode));
-  const mark = (n: number) => {
+  const mark = (n: number, done: boolean) => {
     if (!entry) return;
-    // Un-ticking the episode you're on steps back one; anything else moves your place to that episode.
-    const back = season === entry.season && n === entry.episode && entry.status !== "finished";
-    const place = back ? { season, episode: n - 1 } : { season, episode: n };
-    const last = season === seasons.length && place.episode >= seasons[seasons.length - 1];
+    // Ticking watches up to this episode; un-ticking a watched one un-watches it and everything after it.
+    const place = { season, episode: done ? n - 1 : n };
+    const last = !done && season === seasons.length && place.episode >= seasons[seasons.length - 1];
     setError(undefined);
     update({ entryId: entry._id, ...place, status: last ? "finished" : "watching" }).catch((e) => setError(errorMessage(e)));
   };
@@ -603,19 +588,7 @@ function Episodes({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
                     {meta && <p className={cn("mt-1 text-xs", upcoming ? "text-accent" : "text-ink-3")}>{meta}</p>}
                   </div>
                   {entry && !upcoming && (
-                    <button
-                      type="button"
-                      onClick={() => mark(ep.n)}
-                      aria-pressed={done}
-                      aria-label={`${done ? "Watched" : "Mark watched"}: season ${season}, episode ${ep.n}, ${ep.name}`}
-                      title={done ? "Watched" : "Mark watched up to here"}
-                      className={cn(
-                        "press flex size-11 shrink-0 items-center justify-center rounded-full transition-colors",
-                        done ? "bg-done/15 text-done" : "text-ink-3 ring-1 ring-inset ring-line-2 hover:bg-accent hover:text-bg hover:ring-accent",
-                      )}
-                    >
-                      <Icon name="check" size={20} />
-                    </button>
+                    <EpisodeCheck done={done} onClick={() => mark(ep.n, done)} label={`season ${season}, episode ${ep.n}, ${ep.name}`} />
                   )}
                 </div>
                 {ep.overview && <p className="line-clamp-2 px-0.5 text-[13px] leading-relaxed text-ink-2">{ep.overview}</p>}
@@ -626,6 +599,29 @@ function Episodes({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
       )}
       {data && data.episodes.length === 0 && <p className="text-sm text-ink-3">TMDB has no episode details for this season yet.</p>}
     </section>
+  );
+}
+
+/** An episode's tick. Once watched, hovering turns the check into a red X: clicking un-watches from here on. */
+function EpisodeCheck({ done, onClick, label }: { done: boolean; onClick: () => void; label: string }) {
+  const [hover, setHover] = useState(false);
+  const undo = done && hover;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      onPointerEnter={(e) => e.pointerType === "mouse" && setHover(true)}
+      onPointerLeave={() => setHover(false)}
+      aria-pressed={done}
+      aria-label={`${done ? "Watched, click to unmark" : "Mark watched"}: ${label}`}
+      title={done ? "Unmark from here on" : "Mark watched up to here"}
+      className={cn(
+        "press flex size-11 shrink-0 items-center justify-center rounded-full transition-colors",
+        undo ? "bg-danger/15 text-danger" : done ? "bg-done/15 text-done" : "text-ink-3 ring-1 ring-inset ring-line-2 hover:bg-accent hover:text-bg hover:ring-accent",
+      )}
+    >
+      <MorphCheck undo={undo} size={20} />
+    </button>
   );
 }
 

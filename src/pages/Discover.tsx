@@ -123,7 +123,7 @@ export function Discover() {
           )}
         </div>
         {filterable && (
-          <ChipRow label="Genre" active={genre}>
+          <ChipRow label="Genre">
             {[["", "All genres"] as const, ...Object.entries(GENRES).filter(([slug]) => !type || genreId(slug, type)).map(([slug, g]) => [slug, g.label] as const)].map(([slug, label]) => (
               <button
                 key={slug}
@@ -132,9 +132,11 @@ export function Discover() {
                 data-active={genre === slug}
                 onClick={() => setSearchParams({ genre: slug || undefined })}
                 className={cn(
-                  "press relative h-8 shrink-0 rounded-full px-3 text-[13px] font-medium transition-colors duration-300",
-                  // Outline only (no fill), so the sliding highlight stays visible as it passes behind them.
-                  genre === slug ? "text-bg" : "text-ink-2 ring-1 ring-inset ring-line hover:bg-white/[0.06] hover:text-ink hover:ring-accent/40",
+                  // The picked chip fades to amber in place (no highlight sliding across the row).
+                  "press relative h-8 shrink-0 rounded-full px-3 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-300",
+                  genre === slug
+                    ? "bg-accent text-bg shadow-[0_0_14px_rgba(242,184,75,0.3)]"
+                    : "text-ink-2 ring-1 ring-inset ring-line hover:bg-white/[0.06] hover:text-ink hover:ring-accent/40",
                 )}
               >
                 {label}
@@ -188,7 +190,7 @@ export function Discover() {
 }
 
 /** One line of chips that scrolls sideways: faded edges show there's more, arrows help mouse users. */
-function ChipRow({ label, active, children }: { label: string; active: unknown; children: React.ReactNode }) {
+function ChipRow({ label, children }: { label: string; children: React.ReactNode }) {
   const row = useRef<HTMLDivElement>(null);
   const [left, setLeft] = useState(false);
   const [right, setRight] = useState(false);
@@ -220,12 +222,12 @@ function ChipRow({ label, active, children }: { label: string; active: unknown; 
         onScroll={update}
         role="group"
         aria-label={label}
-        className="relative flex gap-1.5 overflow-x-auto px-4 pb-3 pt-1 [scrollbar-width:none] sm:px-0 [&::-webkit-scrollbar]:hidden"
+        // Room on every side for the picked chip's glow (a scroller clips it), taken back with negative margins.
+        className="relative -mt-2 flex gap-1.5 overflow-x-auto px-4 pb-3 pt-3 [scrollbar-width:none] sm:-mx-3 sm:px-3 [&::-webkit-scrollbar]:hidden"
         style={{
           maskImage: `linear-gradient(to right, ${left ? "transparent" : "black"}, black 56px, black calc(100% - 56px), ${right ? "transparent" : "black"})`,
         }}
       >
-        <SlidingPill active={active} className="rounded-full bg-accent shadow-[0_0_14px_rgba(242,184,75,0.3)]" />
         {children}
       </div>
       {/* Keyboard users tab through the chips (focus scrolls them into view), so the arrows are mouse-only. */}
