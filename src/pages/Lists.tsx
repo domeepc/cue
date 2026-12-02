@@ -457,6 +457,10 @@ function Row({ entry, onOpen }: { entry: Doc<"entries"> & { show: Doc<"shows"> |
         >
           <Icon name="check" size={18} />
         </ProgressRing>
+      ) : show.type === "movie" ? (
+        <ProgressRing pct={0} label={`Mark ${show.title} as watched`} onClick={() => update({ entryId: entry._id, status: "finished" })}>
+          <Icon name="check" size={18} />
+        </ProgressRing>
       ) : (
         <ProgressRing pct={0} label={`Where to watch ${show.title}`} onClick={onOpen}>
           <Icon name="open" size={16} />
