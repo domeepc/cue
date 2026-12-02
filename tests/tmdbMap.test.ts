@@ -88,3 +88,47 @@ test("genres and episode length come through, labelled with our categories", () 
   assert.equal(genreLabel(10759, "tv"), "Action");
   assert.equal(genreLabel(99999, "movie"), undefined);
 });
+
+test("credits: film directors, series creators and network", async () => {
+  const { mapCredits } = await import("../convex/tmdbMap.ts");
+  assert.deepEqual(
+    mapCredits({ credits: { crew: [{ job: "Director", name: "Christopher Nolan" }, { job: "Writer", name: "X" }] }, production_companies: [{ name: "Warner Bros." }] }, "movie"),
+    { makers: ["Christopher Nolan"], studio: "Warner Bros." },
+  );
+  assert.deepEqual(mapCredits({ created_by: [{ name: "Álex Pina" }], networks: [{ name: "Netflix" }], production_companies: [{ name: "Vancouver" }] }, "tv"), {
+    makers: ["Álex Pina"],
+    studio: "Netflix",
+  });
+  assert.deepEqual(mapCredits({}, "tv"), { makers: [] });
+});
+
+test("an episode group is used only when it splits the same episodes into more seasons", async () => {
+  const { pickEpisodeGroup } = await import("../convex/tmdbMap.ts");
+  const show = (groups: object[]) => ({ number_of_episodes: 41, number_of_seasons: 3, episode_groups: { results: groups } });
+  assert.equal(pickEpisodeGroup(show([{ id: "parts", type: 4, episode_count: 41, group_count: 5 }])), "parts");
+  assert.equal(pickEpisodeGroup(show([{ id: "edited", type: 4, episode_count: 48, group_count: 5 }])), undefined); // other episodes
+  assert.equal(pickEpisodeGroup(show([{ id: "arcs", type: 5, episode_count: 41, group_count: 9 }])), undefined); // story arcs aren't seasons
+  assert.equal(pickEpisodeGroup(show([{ id: "same", type: 1, episode_count: 41, group_count: 3 }])), undefined);
+  assert.equal(pickEpisodeGroup(show([{ id: "a", type: 4, episode_count: 41, group_count: 7 }, { id: "b", type: 1, episode_count: 41, group_count: 5 }])), "b");
+});
+
+test("group seasons are ordered, renumbered from 1, and skip specials", async () => {
+  const { mapGroupSeasons } = await import("../convex/tmdbMap.ts");
+  const ep = (season_number: number, order: number, name: string) => ({ season_number, order, name, episode_number: 9 });
+  const seasons = mapGroupSeasons({
+    groups: [
+      { order: 2, episodes: [ep(2, 1, "d"), ep(2, 0, "c")] },
+      { order: 1, episodes: [ep(1, 0, "a"), ep(0, 1, "special"), ep(1, 2, "b")] },
+      { order: 3, episodes: [ep(0, 0, "only special")] },
+    ],
+  });
+  assert.deepEqual(seasons.map((s) => s.map((e) => `${e.n}${e.name}`)), [["1a", "2b"], ["1c", "2d"]]);
+});
+
+test("remapPlace keeps the same episode across different season splits", async () => {
+  const { remapPlace } = await import("../convex/tmdbMap.ts");
+  assert.deepEqual(remapPlace({ season: 2, episode: 3 }, [15, 16, 10], [9, 6, 8, 8, 10]), { season: 3, episode: 3 }); // episode 18
+  assert.deepEqual(remapPlace({ season: 1, episode: 0 }, [15, 16, 10], [9, 6]), { season: 1, episode: 0 });
+  assert.deepEqual(remapPlace({ season: 3, episode: 10 }, [15, 16, 10], [9, 6, 8, 8, 10]), { season: 5, episode: 10 });
+  assert.deepEqual(remapPlace({ season: 9, episode: 9 }, [1], [2, 2]), { season: 2, episode: 2 }); // past the end: clamp
+});

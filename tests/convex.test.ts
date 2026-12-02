@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { convexTest } from "convex-test";
 import { expect, test } from "vitest";
-import { api } from "../convex/_generated/api";
+import { api, internal } from "../convex/_generated/api";
 import schema from "../convex/schema";
 
 const modules = import.meta.glob("../convex/**/*.*s");
@@ -317,4 +317,17 @@ test("the Shared page splits lists by who shared them and shows what the others 
   await asAna.mutation(api.lists.setSharing, { listId: list._id, showProgress: false });
   expect((await asAna.query(api.shared.hub, {}))!.feed[0]).not.toHaveProperty("episode");
   expect(await t.query(api.shared.hub, {})).toBeNull();
+});
+
+test("switching a show to an episode group keeps everyone on the same episode", async () => {
+  const { t, asAna, show } = await setup();
+  await t.run((ctx) => ctx.db.patch(show, { seasons: [15, 16, 10] }));
+  const entry = await asAna.mutation(api.lists.add, { showId: show });
+  await asAna.mutation(api.lists.update, { entryId: entry, status: "watching", season: 2, episode: 3 }); // episode 18
+  const details = { id: show, overview: "", credits: { makers: [] }, regions: {} };
+  await t.mutation(internal.tmdb.storeDetails, { ...details, seasons: [9, 6, 8, 8, 10], episodeGroup: "parts" });
+  expect(await t.run((ctx) => ctx.db.get(entry))).toMatchObject({ season: 3, episode: 3 });
+  // A later refresh with the same group (new episodes aired) leaves the place alone.
+  await t.mutation(internal.tmdb.storeDetails, { ...details, seasons: [9, 6, 8, 8, 12], episodeGroup: "parts" });
+  expect(await t.run((ctx) => ctx.db.get(entry))).toMatchObject({ season: 3, episode: 3 });
 });

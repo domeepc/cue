@@ -1,9 +1,23 @@
 import { ConvexError, v } from "convex/values";
-import { internal } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery, query } from "./_generated/server";
-import { providerSet, showType } from "./schema";
-import { discoverParams, genreId, interleave, mapDetails, mapItem, type ShowFields, type ShowType } from "./tmdbMap";
+import { episode, providerSet, showType } from "./schema";
+import {
+  discoverParams,
+  genreId,
+  interleave,
+  mapCredits,
+  mapDetails,
+  mapGroupSeasons,
+  mapItem,
+  mapSeason,
+  pickEpisodeGroup,
+  remapPlace,
+  type Episode,
+  type ShowFields,
+  type ShowType,
+} from "./tmdbMap";
 
 // The Discover grid needs card fields only; every country's services would add ~40 KB per show.
 const lean = ({ regions: _r, providers: _p, ...show }: Doc<"shows">): Doc<"shows"> => show;
@@ -135,23 +149,73 @@ export const show = query({
   },
 });
 
-/** Fetches seasons and every country's providers when missing or older than 24 h. */
+/** Fetches seasons, credits and every country's providers when missing or older than 24 h. */
 export const refresh = action({
   args: { id: v.id("shows") },
   handler: async (ctx, { id }) => {
     const show = await ctx.runQuery(internal.tmdb.getShow, { id });
     if (!show) return;
-    if (show.regions && show.providersFetchedAt && show.providersFetchedAt > Date.now() - DETAILS_TTL) return;
-    const raw = await tmdb(`/${show.type}/${show.tmdbId}`, { append_to_response: "watch/providers" });
+    if (show.credits && show.regions && show.providersFetchedAt && show.providersFetchedAt > Date.now() - DETAILS_TTL) return;
+    const extra = show.type === "movie" ? "credits" : "episode_groups";
+    const raw = await tmdb(`/${show.type}/${show.tmdbId}`, { append_to_response: `watch/providers,${extra}` });
     const d = mapDetails(raw, show.type);
+    let seasons = d.seasons;
+    const episodeGroup = show.type === "tv" ? pickEpisodeGroup(raw) : undefined;
+    if (episodeGroup) {
+      // One call has every season's episodes: keep them, so the episode list needs no more requests today.
+      const bySeason = mapGroupSeasons(await tmdb(`/tv/episode_group/${episodeGroup}`));
+      seasons = bySeason.map((s) => s.length);
+      await ctx.runMutation(internal.tmdb.storeSeasons, { id, seasons: bySeason.map((episodes, i) => ({ season: i + 1, episodes })) });
+    }
     await ctx.runMutation(internal.tmdb.storeDetails, {
       id,
       overview: d.overview ?? show.overview,
-      seasons: d.seasons,
+      seasons,
+      episodeGroup,
       runtime: d.runtime,
       genres: d.genres,
+      credits: mapCredits(raw, show.type),
       regions: d.regions,
     });
+  },
+});
+
+/** A season's episodes for the show page, once loadSeason has cached them. */
+export const season = query({
+  args: { id: v.id("shows"), season: v.number() },
+  handler: async (ctx, { id, season }) => {
+    const hit = await ctx.db.query("seasonCache").withIndex("by_show_season", (q) => q.eq("showId", id).eq("season", season)).unique();
+    return hit ? { episodes: hit.episodes, fetchedAt: hit.fetchedAt } : null;
+  },
+});
+
+/** Fetches a season's episodes from TMDB unless they were fetched in the last 24 h. */
+export const loadSeason = action({
+  args: { id: v.id("shows"), season: v.number() },
+  handler: async (ctx, { id, season }) => {
+    const show = await ctx.runQuery(internal.tmdb.getShow, { id });
+    if (!show || show.type !== "tv" || !Number.isInteger(season) || season < 1 || season > (show.seasons?.length ?? 0)) return;
+    const hit = await ctx.runQuery(api.tmdb.season, { id, season });
+    if (hit && hit.fetchedAt > Date.now() - DETAILS_TTL) return;
+    if (show.episodeGroup) {
+      const bySeason = mapGroupSeasons(await tmdb(`/tv/episode_group/${show.episodeGroup}`));
+      await ctx.runMutation(internal.tmdb.storeSeasons, { id, seasons: bySeason.map((episodes, i) => ({ season: i + 1, episodes })) });
+    } else {
+      const episodes: Episode[] = mapSeason(await tmdb(`/tv/${show.tmdbId}/season/${season}`));
+      await ctx.runMutation(internal.tmdb.storeSeasons, { id, seasons: [{ season, episodes }] });
+    }
+  },
+});
+
+export const storeSeasons = internalMutation({
+  args: { id: v.id("shows"), seasons: v.array(v.object({ season: v.number(), episodes: v.array(episode) })) },
+  handler: async (ctx, { id, seasons }) => {
+    const fetchedAt = Date.now();
+    for (const { season, episodes } of seasons) {
+      const hit = await ctx.db.query("seasonCache").withIndex("by_show_season", (q) => q.eq("showId", id).eq("season", season)).unique();
+      if (hit) await ctx.db.patch(hit._id, { episodes, fetchedAt });
+      else await ctx.db.insert("seasonCache", { showId: id, season, episodes, fetchedAt });
+    }
   },
 });
 
@@ -165,11 +229,26 @@ export const storeDetails = internalMutation({
     id: v.id("shows"),
     overview: v.string(),
     seasons: v.optional(v.array(v.number())),
+    episodeGroup: v.optional(v.string()),
     runtime: v.optional(v.number()),
     genres: v.optional(v.array(v.number())),
+    credits: v.object({ makers: v.array(v.string()), studio: v.optional(v.string()) }),
     regions: v.record(v.string(), providerSet),
   },
   handler: async (ctx, { id, ...fields }) => {
+    const show = await ctx.db.get(id);
+    if (!show) return;
+    // Seasons renumbered (an episode group switched on or off): keep everyone on the same episode.
+    const from = show.seasons;
+    const to = fields.seasons;
+    if (from?.length && to?.length && show.episodeGroup !== fields.episodeGroup) {
+      for (const e of await ctx.db.query("entries").withIndex("by_show", (q) => q.eq("showId", id)).collect()) {
+        await ctx.db.patch(e._id, remapPlace(e, from, to));
+      }
+      for (const c of await ctx.db.query("seasonCache").withIndex("by_show_season", (q) => q.eq("showId", id)).collect()) {
+        if (!fields.episodeGroup) await ctx.db.delete(c._id); // group episodes cached by refresh stay; stale numbering goes
+      }
+    }
     const now = Date.now();
     await ctx.db.patch(id, { ...fields, providers: undefined, detailsFetchedAt: now, providersFetchedAt: now });
   },

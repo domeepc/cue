@@ -71,7 +71,7 @@ export function Header() {
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "press rounded-full px-3.5 py-2 text-sm font-medium",
-                  active ? "bg-hover text-ink ring-1 ring-inset ring-accent/25" : "text-ink-2 hover:bg-hover hover:text-ink",
+                  active ? "frosted-dark text-ink" : "text-ink-2 hover:bg-hover hover:text-ink",
                 )}
               >
                 {n.label}
@@ -447,6 +447,7 @@ function RegionPicker() {
       text={region}
       icon={Flag}
       highlight={false}
+      glass
     />
   );
 }
@@ -457,14 +458,14 @@ function Account() {
   const viewer = useQuery(api.users.viewer);
   const { signOut } = useAuthActions();
   const requireSignIn = useRequireSignIn();
-  if (isLoading) return <span className="size-11 rounded-full bg-surface" aria-hidden />;
+  if (isLoading) return <span className="size-10 rounded-full bg-surface" aria-hidden />;
   // An anonymous session isn't an account: signing out of it would lose the lists, so offer sign-in instead.
   return isAuthenticated && viewer && !viewer.anonymous ? (
     <button
       type="button"
       onClick={() => void signOut()}
       aria-label="Sign out"
-      className="press flex h-11 items-center gap-2 rounded-xl border border-line px-3 text-sm font-medium text-ink-2 hover:bg-hover hover:text-ink hover:border-accent/40"
+      className="press frosted-danger flex h-10 items-center gap-2 rounded-full px-3.5 text-sm font-medium text-danger hover:bg-[rgb(110_20_20/0.7)]"
     >
       <Icon name="logout" size={18} />
       <span className="hidden sm:inline">Sign out</span>
@@ -473,7 +474,8 @@ function Account() {
     <button
       type="button"
       onClick={() => requireSignIn()}
-      className="press flex h-11 items-center gap-2 rounded-xl bg-ink px-4 text-sm font-semibold text-bg hover:bg-white"
+      // The one amber glass button in the bar, so it stands out from the dark glass around it.
+      className="press frosted-accent flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold text-accent hover:bg-[rgb(130_88_12/0.7)]"
     >
       <Icon name="user" size={18} />
       Sign in
