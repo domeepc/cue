@@ -119,7 +119,8 @@ export function PosterCard({
               <span
                 className={cn(
                   "absolute left-2 top-2 flex h-6 items-center rounded-full px-2.5 text-[11px] font-bold uppercase tracking-[0.06em]",
-                  badge.kind === "new" ? "bg-accent text-bg shadow-[0_0_14px_rgba(242,184,75,0.45)]" : "frosted text-white",
+                  // Dark glass, as on Shared: no gradient up here, so white text on the light .frosted vanishes on bright posters.
+                  badge.kind === "new" ? "bg-accent text-bg shadow-[0_0_14px_rgba(242,184,75,0.45)]" : "frosted-dark bg-[rgb(12_12_16/0.8)] text-white",
                 )}
               >
                 {badge.label}
