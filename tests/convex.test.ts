@@ -376,3 +376,13 @@ test("the Cue rating averages one rating per person, and stays hidden until thre
   await asMia.mutation(api.lists.update, { entryId: m, rating: 7 });
   expect(await asAna.query(api.lists.cueRating, { showId: show })).toEqual({ rating: 7.3, count: 3 });
 });
+
+test("jumping to a later season of a show you only wanted to watch switches it to watching", async () => {
+  const { asAna, show } = await setup();
+  const entryId = await asAna.mutation(api.lists.add, { showId: show });
+  await asAna.mutation(api.lists.update, { entryId, season: 1, episode: 0 });
+  const status = async () => (await asAna.query(api.lists.myEntries, {})).find((e) => e._id === entryId)?.status;
+  expect(await status()).toBe("want"); // still at the very start
+  await asAna.mutation(api.lists.update, { entryId, season: 2, episode: 0 });
+  expect(await status()).toBe("watching");
+});

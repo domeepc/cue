@@ -210,6 +210,9 @@ export const update = mutation({
     const entry = await requireOwnEntry(ctx, entryId);
     if (patch.season !== undefined) int(patch.season, 1, 200, "Season");
     if (patch.episode !== undefined) int(patch.episode, 0, 5000, "Episode");
+    // Moving past the very start of a show you only wanted to watch means you've started it.
+    const moved = (patch.season ?? entry.season) > 1 || (patch.episode ?? entry.episode) > 0;
+    if (!patch.status && (patch.season !== undefined || patch.episode !== undefined) && entry.status === "want" && moved) patch.status = "watching";
     // The change applies to the show on all of the user's lists, not just this one.
     const list = (await ctx.db.get(entry.listId))!;
     await setProgress(ctx, list.ownerId, entry.showId, {
