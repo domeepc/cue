@@ -294,3 +294,27 @@ test("wrapped counts shows in progress, the newest first, and how many genres", 
   expect([w.watching, w.genreCount]).toEqual([2, 2]);
   expect(w.watchingNow.map((s) => s.title)).toEqual(["Later", "Overclock"]);
 });
+
+test("the Shared page splits lists by who shared them and shows what the others watched", async () => {
+  const { t, asAna, asIvo, show } = await setup();
+  await asAna.mutation(api.lists.add, { showId: show });
+  const [list] = (await asAna.query(api.lists.mine, {}))!;
+  await asAna.mutation(api.lists.setSharing, { listId: list._id, visibility: "link" });
+  await asIvo.mutation(api.shared.follow, { token: list.shareToken });
+  const ivoEntry = await asIvo.mutation(api.lists.add, { showId: show });
+  await asIvo.mutation(api.lists.update, { entryId: ivoEntry, status: "watching", season: 1, episode: 3 });
+
+  const ana = (await asAna.query(api.shared.hub, {}))!;
+  expect(ana.byYou.map((c) => [c.name, c.members.length])).toEqual([["Watchlist", 2]]);
+  expect(ana.withYou).toEqual([]);
+  expect(ana.feed.map((f) => [f.who, f.title, f.season, f.episode])).toEqual([["Ivo", "Overclock", 1, 3]]);
+  expect(ana.feed[0]).not.toHaveProperty("uid");
+
+  const ivo = (await asIvo.query(api.shared.hub, {}))!;
+  expect(ivo.withYou.map((c) => [c.name, c.owner])).toEqual([["Watchlist", "Ana"]]);
+  expect(ivo.feed).toEqual([]); // Ana hasn't started it; your own progress isn't news
+
+  await asAna.mutation(api.lists.setSharing, { listId: list._id, showProgress: false });
+  expect((await asAna.query(api.shared.hub, {}))!.feed[0]).not.toHaveProperty("episode");
+  expect(await t.query(api.shared.hub, {})).toBeNull();
+});

@@ -247,3 +247,79 @@ export const saveCopy = mutation({
     return listId;
   },
 });
+
+const FEED_DAYS = 30;
+const FEED_SIZE = 40;
+
+/**
+ * The Shared page: lists you shared, lists shared with you, and what the other people in them watched lately
+ * on those lists' shows. Episode numbers appear only when the list shows progress.
+ */
+// shortcut: reads every member's entries per list; fine for small groups, move to an activity table if it gets slow.
+export const hub = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) return null;
+    const own = (await ctx.db.query("lists").withIndex("by_owner", (q) => q.eq("ownerId", userId)).take(MAX_LISTS)).filter(
+      (l) => l.visibility === "link",
+    );
+    const follows = await ctx.db.query("follows").withIndex("by_user", (q) => q.eq("userId", userId)).collect();
+    const joined = [];
+    for (const f of follows) {
+      const l = await ctx.db.get(f.listId);
+      if (l && l.visibility === "link" && l.shareToken === f.token && l.ownerId !== userId) joined.push(l);
+    }
+
+    const users = new Map<Id<"users">, { name: string; progress: Map<Id<"shows">, Doc<"entries">> }>();
+    const person = async (id: Id<"users">, fallback: string) => {
+      if (!users.has(id)) users.set(id, { name: nameOf(await ctx.db.get(id), fallback), progress: await progressByShow(ctx, id) });
+      return users.get(id)!;
+    };
+    const since = Date.now() - FEED_DAYS * 86_400_000;
+    type Activity = { uid: Id<"users">; who: string; showId: Id<"shows">; list: string; token: string; at: number; status: "watching" | "finished"; season?: number; episode?: number };
+    const activity: Activity[] = [];
+    const card = async (list: Doc<"lists">) => {
+      const others = (await memberFollows(ctx, list)).map((f) => f.userId).filter((id) => id !== list.ownerId);
+      const people = [list.ownerId, ...others];
+      const members = await Promise.all(people.map((id) => person(id, id === list.ownerId ? "A Cue user" : "Guest")));
+      const rows = await ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", list._id)).take(PER_LIST);
+      for (const e of rows) {
+        if (e.status === "dropped" && !list.includeDropped) continue;
+        people.forEach((id, i) => {
+          if (id === userId) return;
+          const p = members[i].progress.get(e.showId);
+          if (!p || p.updatedAt < since || (p.status !== "watching" && p.status !== "finished")) return;
+          activity.push({ uid: id, who: members[i].name, showId: e.showId, list: list.name, token: list.shareToken, at: p.updatedAt, status: p.status,
+            ...(list.showProgress && p.status === "watching" ? { season: p.season, episode: p.episode } : {}) });
+        });
+      }
+      return {
+        token: list.shareToken,
+        name: list.name,
+        owner: members[0].name,
+        access: list.access ?? "view",
+        count: rows.length,
+        members: people.map((id, i) => ({ name: members[i].name, you: id === userId })),
+      };
+    };
+    const byYou = [];
+    for (const l of own) byYou.push(await card(l));
+    const withYou = [];
+    for (const l of joined) withYou.push(await card(l));
+
+    // One line per person and show: a show on two shared lists shows up once.
+    const seen = new Set<string>();
+    const feed = [];
+    for (const a of activity.sort((x, y) => y.at - x.at)) {
+      const k = `${a.uid}|${a.showId}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      const s = await ctx.db.get(a.showId);
+      const { uid: _, ...rest } = a; // user ids stay on the server
+      if (s) feed.push({ ...rest, title: s.title, posterPath: s.posterPath, seasons: s.seasons });
+      if (feed.length >= FEED_SIZE) break;
+    }
+    return { byYou, withYou, feed };
+  },
+});
