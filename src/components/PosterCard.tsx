@@ -4,7 +4,7 @@ import { useState, type PointerEvent } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc } from "../../convex/_generated/dataModel";
 import { useEnsureUser } from "../App";
-import { cn, posterSrcSet, scoreColor } from "../lib/format";
+import { cn, localToday, posterSrcSet, releaseBadge, scoreColor } from "../lib/format";
 import { Link } from "../lib/router";
 
 // Plus, check and X share one shape (two strokes, same number of points), so the path morphs between them.
@@ -78,6 +78,7 @@ export function PosterCard({
   };
 
   const srcSet = posterSrcSet(show.posterPath);
+  const badge = releaseBadge(show, localToday());
   return (
     <article className="card-lift group flex flex-col gap-2.5">
       {/* The poster is the card. Magic glow (see .magic-card in index.css): the 1px padding is an edge that only
@@ -89,7 +90,7 @@ export function PosterCard({
         <div className="relative">
           <Link
             to={href}
-            aria-label={`Details for ${show.title}`}
+            aria-label={`Details for ${show.title}${badge ? ` (${badge.label})` : ""}`}
             className="relative block aspect-[2/3] w-full overflow-hidden rounded-[22px] bg-raised text-left"
           >
             {srcSet && !failed ? (
@@ -113,6 +114,17 @@ export function PosterCard({
             )}
             {/* Bottom gradient: the rating (left) and the + (right) sit on it, readable on any poster. */}
             <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black via-black/60 to-transparent" />
+            {/* Top-left, 8px in: a 24px pill (12px radius) + 8px = 20px, just inside the 22px corner. */}
+            {badge && (
+              <span
+                className={cn(
+                  "absolute left-2 top-2 flex h-6 items-center rounded-full px-2.5 text-[11px] font-bold uppercase tracking-[0.06em]",
+                  badge.kind === "new" ? "bg-accent text-bg shadow-[0_0_14px_rgba(242,184,75,0.45)]" : "frosted text-white",
+                )}
+              >
+                {badge.label}
+              </span>
+            )}
             {show.rating > 0 && <RatingPill rating={show.rating} className="absolute bottom-1.5 left-1.5" />}
           </Link>
           <button

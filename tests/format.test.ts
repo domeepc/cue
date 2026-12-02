@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { nextEpisode, watched } from "../src/lib/format.ts";
+import { nextEpisode, releaseBadge, watched } from "../src/lib/format.ts";
 
 const seasons = [10, 8];
 
@@ -16,4 +16,21 @@ test("nextEpisode rolls into the next season and stops at the end", () => {
   assert.deepEqual(nextEpisode({ season: 1, episode: 9 }, seasons), { season: 1, episode: 10 });
   assert.deepEqual(nextEpisode({ season: 1, episode: 10 }, seasons), { season: 2, episode: 1 });
   assert.equal(nextEpisode({ season: 2, episode: 8 }, seasons), null);
+});
+
+test("releaseBadge: new, upcoming, and a later season's S-number", () => {
+  const today = "2026-12-02";
+  const label = (s: Parameters<typeof releaseBadge>[0]) => releaseBadge(s, today)?.label ?? null;
+  assert.equal(label({ type: "movie", releaseDate: "2026-11-20" }), "New");
+  assert.equal(label({ type: "movie", releaseDate: "2026-10-01" }), null);
+  assert.equal(label({ type: "movie", releaseDate: "2027-01-15" }), "Upcoming");
+  assert.equal(label({ type: "movie" }), null);
+  assert.equal(label({ type: "tv", releaseDate: "2027-03-01", latestSeason: { n: 1, airDate: "2027-03-01" } }), "Upcoming");
+  assert.equal(label({ type: "tv", latestSeason: { n: 1 } }), "Upcoming");
+  assert.equal(label({ type: "tv", releaseDate: "2019-01-01", latestSeason: { n: 3, airDate: "2027-02-01" } }), "S3 soon");
+  assert.equal(label({ type: "tv", releaseDate: "2019-01-01", latestSeason: { n: 3 } }), "S3 soon");
+  assert.equal(label({ type: "tv", releaseDate: "2019-01-01", latestSeason: { n: 2, airDate: "2026-11-25" } }), "New S2");
+  assert.equal(label({ type: "tv", releaseDate: "2019-01-01", latestSeason: { n: 2, airDate: "2025-11-25" } }), null);
+  assert.equal(releaseBadge({ type: "movie", releaseDate: "2026-11-20" }, today)?.kind, "new");
+  assert.equal(releaseBadge({ type: "movie", releaseDate: "2027-01-15" }, today)?.kind, "soon");
 });

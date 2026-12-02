@@ -63,3 +63,31 @@ export function errorMessage(e: unknown) {
 
 /** 4/10 and below is red, 9/10 and above is green, amber in between. */
 export const scoreColor = (rating: number) => `hsl(${Math.round(Math.min(1, Math.max(0, (rating - 4) / 5)) * 120)} 78% 60%)`;
+
+/** Today in the viewer's time zone, as YYYY-MM-DD. */
+export const localToday = () => new Date().toLocaleDateString("en-CA");
+
+const NEW_DAYS = 30;
+const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000;
+
+export type ReleaseBadge = { kind: "new" | "soon"; label: string };
+
+/**
+ * The card badge for a fresh or coming release, or null. "New": out in the last 30 days. "Upcoming": a film or a
+ * series' first season not out yet. A later season of a series: "S2 soon" before it starts, "New S2" for 30 days after.
+ */
+export function releaseBadge(
+  s: { type: "tv" | "movie"; releaseDate?: string; latestSeason?: { n: number; airDate?: string } },
+  today: string,
+): ReleaseBadge | null {
+  const latest = s.type === "tv" ? s.latestSeason : undefined;
+  if (latest && latest.n > 1) {
+    if (!latest.airDate || latest.airDate > today) return { kind: "soon", label: `S${latest.n} soon` };
+    return daysBetween(latest.airDate, today) <= NEW_DAYS ? { kind: "new", label: `New S${latest.n}` } : null;
+  }
+  const date = s.releaseDate ?? latest?.airDate;
+  // An announced first season with no date yet.
+  if (!date) return latest ? { kind: "soon", label: "Upcoming" } : null;
+  if (date > today) return { kind: "soon", label: "Upcoming" };
+  return daysBetween(date, today) <= NEW_DAYS ? { kind: "new", label: "New" } : null;
+}
