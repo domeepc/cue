@@ -507,6 +507,12 @@ function Episodes({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
   const [picked, setPicked] = useState<number>();
   // Open on the season you're in (or the one after it once it's done), else the first.
   const current = entry ? Math.min(nextEpisode(entry, seasons)?.season ?? entry.season, seasons.length) : 1;
+  // When your place moves to another season (e.g. "Jump to"), follow it, dropping any season picked here before.
+  const [followed, setFollowed] = useState(current);
+  if (followed !== current) {
+    setFollowed(current);
+    setPicked(undefined);
+  }
   const season = Math.min(picked ?? current, seasons.length);
   const data = useQuery(api.tmdb.season, { id: show._id, season });
   const [error, setError] = useState<string>();
