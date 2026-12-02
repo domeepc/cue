@@ -324,24 +324,6 @@ function SearchDrawer({ dialogRef, onClose }: { dialogRef: RefObject<HTMLDialogE
     d.classList.add("closing");
   };
 
-  // Keep the sheet above the on-screen keyboard: the visual viewport shrinks when it opens, the layout one doesn't.
-  useEffect(() => {
-    const vv = window.visualViewport;
-    const d = dialogRef.current;
-    if (!vv || !d) return;
-    const update = () => {
-      d.style.setProperty("--kb", `${Math.max(0, window.innerHeight - vv.height - vv.offsetTop)}px`);
-      d.style.setProperty("--vvh", `${vv.height}px`);
-    };
-    update();
-    vv.addEventListener("resize", update);
-    vv.addEventListener("scroll", update);
-    return () => {
-      vv.removeEventListener("resize", update);
-      vv.removeEventListener("scroll", update);
-    };
-  }, [dialogRef]);
-
   const seeAll = () => {
     navigate(`/?q=${encodeURIComponent(typed)}`);
     close();

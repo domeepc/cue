@@ -62,11 +62,12 @@ export function ShowDetails({ id }: { id: string }) {
               width={1280}
               height={720}
               fetchPriority="high"
-              className="absolute inset-0 -z-10 size-full object-cover object-top sm:hidden"
+              // A fixed height, not the header's: adding a show changes the controls below, and the image must not rescale.
+              className="absolute inset-x-0 top-0 -z-10 h-[calc(52vw+18rem)] w-full object-cover object-top sm:hidden"
             />
             <div
               aria-hidden
-              className="absolute inset-0 -z-10 bg-[linear-gradient(to_bottom,transparent_0%,transparent_28%,rgb(12_12_16/0.7)_55%,var(--color-bg)_100%)] sm:hidden"
+              className="absolute inset-x-0 top-0 -z-10 h-[calc(52vw+18rem)] bg-[linear-gradient(to_bottom,transparent_0%,transparent_28%,rgb(12_12_16/0.7)_55%,var(--color-bg)_100%)] sm:hidden"
             />
           </>
         )}
@@ -254,6 +255,7 @@ function ListActions({ show, listId, onPick }: { show: Doc<"shows">; listId?: Id
   const { isLoading } = useConvexAuth();
   const ensureUser = useEnsureUser();
   const add = useMutation(api.lists.add);
+  const removeEntry = useMutation(api.lists.removeEntry);
   const { lists, mine, activeList, entry } = useListEntry(show, listId);
   const [error, setError] = useState<string>();
   if (isLoading) return null;
@@ -261,22 +263,23 @@ function ListActions({ show, listId, onPick }: { show: Doc<"shows">; listId?: Id
   return (
     <div className="flex shrink-0 flex-col items-end gap-1.5">
       <div className="flex items-center gap-2">
-        {!entry && (
-          <button
-            type="button"
-            // No account needed: an anonymous one is made on first use.
-            onClick={() => {
-              setError(undefined);
-              ensureUser()
-                .then(() => add({ showId: show._id, listId: activeList }))
-                .catch((e) => setError(errorMessage(e)));
-            }}
-            className="press inline-flex h-10 items-center gap-2 rounded-full bg-accent pl-3 pr-4 text-sm font-semibold text-bg hover:brightness-110"
-          >
-            <Icon name="add" size={18} />
-            Add to {lists?.find((l) => l._id === activeList)?.name ?? "Watchlist"}
-          </button>
-        )}
+        <button
+          type="button"
+          // No account needed: an anonymous one is made on first use.
+          onClick={() => {
+            setError(undefined);
+            (entry ? removeEntry({ entryId: entry._id }) : ensureUser().then(() => add({ showId: show._id, listId: activeList }))).catch((e) =>
+              setError(errorMessage(e)),
+            );
+          }}
+          className={cn(
+            "press inline-flex h-10 items-center gap-2 rounded-full pl-3 pr-4 text-sm font-semibold",
+            entry ? "frosted-danger text-danger hover:bg-[rgb(110_20_20/0.7)]" : "frosted-accent text-accent hover:bg-[rgb(130_88_12/0.7)]",
+          )}
+        >
+          <Icon name={entry ? "minus" : "add"} size={18} />
+          {entry ? "Remove from" : "Add to"} {lists?.find((l) => l._id === activeList)?.name ?? "Watchlist"}
+        </button>
         {lists && lists.length > 1 && (
           <Dropdown
             label="List"

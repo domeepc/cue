@@ -102,7 +102,7 @@ export function Shared({ token }: { token: string }) {
           </div>
         </div>
         {data.isOwner ? (
-          <Link to="/lists" className="press flex h-12 items-center gap-2 rounded-xl border border-line-2 px-5 text-sm font-semibold hover:bg-hover hover:border-accent/40">
+          <Link to={`/lists?l=${token}`} className="press flex h-12 items-center gap-2 rounded-xl border border-line-2 px-5 text-sm font-semibold hover:bg-hover hover:border-accent/40">
             <Icon name="pen" size={18} /> This is your list. Manage it
           </Link>
         ) : (

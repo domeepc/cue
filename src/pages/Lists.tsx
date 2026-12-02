@@ -9,7 +9,7 @@ import { SharePanel } from "../components/SharePanel";
 import { cn, errorMessage, img, nextEpisode, showMeta, STATUS_LABEL, watched, type Status } from "../lib/format";
 import { providerLink } from "../lib/providers";
 import { useRegion } from "../lib/region";
-import { Link, navigate } from "../lib/router";
+import { Link, navigate, useSearchParam } from "../lib/router";
 
 const TABS: Status[] = ["watching", "want", "finished", "dropped"];
 type List = NonNullable<ReturnType<typeof useQuery<typeof api.lists.mine>>>[number];
@@ -23,7 +23,8 @@ export function Lists() {
   const lists = useQuery(api.lists.mine);
   const followed = useQuery(api.shared.followed);
   const [listId, setListId] = useState<Id<"lists">>();
-  const list = lists?.find((l) => l._id === listId) ?? lists?.[0];
+  const fromLink = useSearchParam("l"); // /lists?l=<share token> opens that list, e.g. from a shared link's "Manage it"
+  const list = lists?.find((l) => l._id === listId) ?? lists?.find((l) => l.shareToken === fromLink) ?? lists?.[0];
 
   if (isLoading || (isAuthenticated && lists === undefined)) {
     return <main id="main" className="mx-auto h-[60vh] max-w-[1360px]" aria-busy="true" />;
@@ -225,6 +226,7 @@ function ListView({ list, onDeleted }: { list: List; onDeleted: () => void }) {
   const entries = useQuery(api.lists.entries, { listId: list._id, region: useRegion() });
   const rename = useMutation(api.lists.rename);
   const remove = useMutation(api.lists.remove);
+  const setSharing = useMutation(api.lists.setSharing);
   const [tab, setTab] = useState<Status>();
   const [panel, setPanel] = useState<"share">();
   const [editing, setEditing] = useState(false);
@@ -309,7 +311,11 @@ function ListView({ list, onDeleted }: { list: List; onDeleted: () => void }) {
             </button>
             <button
               type="button"
-              onClick={() => setPanel(panel === "share" ? undefined : "share")}
+              onClick={() => {
+                // "Share list" shares it: the link works straight away. The panel can set it back to "Only me".
+                if (panel !== "share" && list.visibility === "private") void setSharing({ listId: list._id, visibility: "link" });
+                setPanel(panel === "share" ? undefined : "share");
+              }}
               aria-expanded={panel === "share"}
               className="press flex h-11 items-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-bg"
             >
