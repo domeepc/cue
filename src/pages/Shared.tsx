@@ -5,7 +5,7 @@ import { useEnsureUser } from "../App";
 import { Icon } from "../components/icons";
 import { AvatarCircles } from "../components/magicui/avatar-circles";
 import { BlurFade } from "../components/magicui/blur-fade";
-import { cn, errorMessage, posterSrcSet } from "../lib/format";
+import { cn, errorMessage, nextEpisode, posterSrcSet } from "../lib/format";
 import { Link, navigate } from "../lib/router";
 
 type View = NonNullable<ReturnType<typeof useQuery<typeof api.shared.view>>>;
@@ -205,8 +205,13 @@ function SharedCard({
   const srcSet = posterSrcSet(e.show.posterPath);
   const seen = e.yours === "finished";
   const owner = e.watchers.find((w) => w.owner);
-  const perSeason = e.show.seasons?.[(e.season ?? 1) - 1];
-  const line = watchedLine(e.watchers);
+  // The owner's next episode (stored progress is the last one watched), shown in place of their "is watching".
+  const next =
+    owner?.state === "watching" && e.show.type === "tv" && e.season !== undefined && e.episode !== undefined
+      ? nextEpisode({ season: e.season, episode: e.episode }, e.show.seasons)
+      : null;
+  const perSeason = next && e.show.seasons?.[next.season - 1];
+  const line = watchedLine(next ? e.watchers.filter((w) => !w.owner) : e.watchers);
   const finished = e.watchers.filter((w) => w.state === "finished").length;
   const run = (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -290,13 +295,16 @@ function SharedCard({
               {e.show.title}
             </Link>
           </h2>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-ink-3">
-            <Icon name="star" size={12} className="text-accent" />
-            <span className="font-semibold text-ink">{e.show.rating ? e.show.rating.toFixed(1) : "–"}</span>
+          {/* Each item keeps to itself, so a narrow card wraps between items, never inside one. */}
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-ink-3">
+            <span className="flex items-center gap-1">
+              <Icon name="star" size={12} className="text-accent" />
+              <span className="font-semibold text-ink">{e.show.rating ? e.show.rating.toFixed(1) : "–"}</span>
+            </span>
             {e.show.year && <span>· {e.show.year}</span>}
             {"myRating" in e && e.myRating && (
-              <span>
-                · {ownerName} {e.myRating}/10
+              <span className="whitespace-nowrap">
+                · {owner?.you ? "You" : ownerName.split(" ")[0]}: <span className="font-semibold text-ink-2">{e.myRating}/10</span>
               </span>
             )}
           </p>
@@ -314,13 +322,16 @@ function SharedCard({
           </button>
         )}
       </div>
-      {line && <p className="mt-1 px-0.5 text-xs leading-snug text-ink-2">{line}</p>}
-      {owner?.state === "watching" && e.show.type === "tv" && e.season !== undefined && (
-        <p className="mt-0.5 px-0.5 text-xs text-ink-3">
-          {owner.you ? "You're" : `${owner.name} is`} on S{e.season} · E{e.episode}
-          {perSeason ? ` of ${perSeason}` : ""}
+      {next && (
+        <p className="mt-1.5 px-0.5 text-xs text-ink-2">
+          {owner!.you ? "You're" : `${owner!.name.split(" ")[0]} is`} up to{" "}
+          <span className="font-semibold text-accent tabular-nums">
+            S{next.season} · E{next.episode}
+          </span>
+          {perSeason ? <span className="text-ink-3"> of {perSeason}</span> : null}
         </p>
       )}
+      {line && <p className={cn("px-0.5 text-xs leading-snug text-ink-3", next ? "mt-0.5" : "mt-1.5")}>{line}</p>}
     </article>
   );
 }
