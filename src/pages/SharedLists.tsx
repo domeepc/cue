@@ -21,7 +21,7 @@ export function SharedLists() {
   }
   if (!hub) {
     return (
-      <main id="main" className="mx-auto max-w-[1360px] px-4 py-24 sm:px-8">
+      <main id="main" className="mx-auto max-w-[1360px] gutter py-24">
         <h1 className="font-display text-5xl font-semibold tracking-[-0.035em]">Watch together</h1>
         <p className="mt-4 max-w-md text-ink-2">Lists you share and lists friends share with you live here, with what everyone watched lately.</p>
         <button type="button" onClick={() => requireSignIn()} className="press mt-8 h-12 rounded-xl bg-accent px-6 font-semibold text-bg">
@@ -32,7 +32,7 @@ export function SharedLists() {
   }
 
   return (
-    <main id="main" className="mx-auto flex max-w-[1360px] flex-col gap-10 px-4 pb-20 pt-8 sm:px-8 lg:flex-row lg:items-start lg:pt-10">
+    <main id="main" className="mx-auto flex max-w-[1360px] flex-col gap-10 gutter pb-20 pt-8 lg:flex-row lg:items-start lg:pt-10">
       <div className="flex min-w-0 flex-1 flex-col gap-10">
         <h1 className="font-display text-[clamp(2.25rem,4vw,3.25rem)] font-semibold leading-none tracking-[-0.035em]">Shared lists</h1>
         <Section title="Shared by you" mine cards={hub.byYou} empty="None of your lists are shared yet. Open a list in My lists and pick “Share list”." />

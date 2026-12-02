@@ -49,7 +49,7 @@ export function Shared({ token }: { token: string }) {
   if (data === undefined) return <main id="main" className="mx-auto h-[60vh] max-w-[1360px]" aria-busy="true" />;
   if (data === null) {
     return (
-      <main id="main" className="mx-auto max-w-[1360px] px-4 py-24 sm:px-8">
+      <main id="main" className="mx-auto max-w-[1360px] gutter py-24">
         <h1 className="font-display text-4xl font-semibold tracking-[-0.03em]">This link no longer works</h1>
         <p className="mt-3 max-w-md text-ink-2">The owner may have reset it or made the list private. Ask them for a new link.</p>
         <Link to="/" className="press mt-8 inline-flex h-12 items-center rounded-xl bg-accent px-6 font-semibold text-bg">
@@ -74,7 +74,7 @@ export function Shared({ token }: { token: string }) {
   const peopleText = people.length <= 3 ? people.join(", ") : `${people.slice(0, 2).join(", ")} and ${people.length - 2} others`;
 
   return (
-    <main id="main" className="mx-auto max-w-[1360px] px-4 pb-20 pt-10 sm:px-8 sm:pt-14">
+    <main id="main" className="mx-auto max-w-[1360px] gutter pb-20 pt-10 sm:pt-14">
       <div className="mb-10 flex flex-wrap items-end justify-between gap-6">
         <div className="min-w-0">
           <p className="mb-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-accent">Shared by {data.owner}</p>

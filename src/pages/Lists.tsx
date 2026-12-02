@@ -32,7 +32,7 @@ export function Lists() {
   }
   if (!isAuthenticated) {
     return (
-      <main id="main" className="mx-auto max-w-[1360px] px-4 py-24 sm:px-8">
+      <main id="main" className="mx-auto max-w-[1360px] gutter py-24">
         <h1 className="font-display text-5xl font-semibold tracking-[-0.035em]">Your lists live here</h1>
         <p className="mt-4 max-w-md text-ink-2">
           Keep a Watchlist, track episodes, and share lists with friends. No account needed to start; sign in to keep them on every device.
@@ -60,7 +60,7 @@ export function Lists() {
   return (
     <>
       {viewer?.anonymous && (
-        <div className="mx-auto max-w-[1360px] px-4 pt-6 sm:px-8">
+        <div className="mx-auto max-w-[1360px] gutter pt-6">
           <p className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/30 bg-accent/10 py-2 pl-4 pr-2 text-sm text-ink-2">
             <span>These lists are saved in this browser only. Create a free account to keep them on every device.</span>
             <button
@@ -74,7 +74,7 @@ export function Lists() {
         </div>
       )}
       {viewer && !viewer.anonymous && lists?.some((l) => l.count > 0) && (
-        <div className="mx-auto max-w-[1360px] px-4 pt-6 sm:px-8">
+        <div className="mx-auto max-w-[1360px] gutter pt-6">
           <Link
             to="/wrapped"
             className="press group flex items-center gap-4 rounded-[22px] bg-[radial-gradient(120%_140%_at_0%_0%,#6d3df5_0%,transparent_60%),radial-gradient(100%_140%_at_100%_100%,#f2b84b_0%,transparent_60%),#120d24] p-4 pr-5"
@@ -90,7 +90,7 @@ export function Lists() {
           </Link>
         </div>
       )}
-    <main id="main" className="mx-auto flex max-w-[1360px] flex-col gap-8 px-4 pb-20 pt-8 sm:px-8 lg:flex-row lg:items-start lg:pt-10">
+    <main id="main" className="mx-auto flex max-w-[1360px] flex-col gap-8 gutter pb-20 pt-8 lg:flex-row lg:items-start lg:pt-10">
       <Sidebar lists={lists ?? []} activeId={list?._id} onPick={setListId} followed={followed ?? []} />
       {list ? (
         <ListView key={list._id} list={list} onDeleted={() => setListId(undefined)} />

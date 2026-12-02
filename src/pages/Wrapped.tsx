@@ -523,7 +523,7 @@ export function Wrapped({ token }: { token?: string }) {
       {slide && <div key={`bg${index}`} className="wrap-bg absolute inset-0" style={{ background: slide.bg }} aria-hidden />}
 
       {/* Story progress: done, current (fills over SLIDE_MS, pauses while held) and upcoming. */}
-      <div className="absolute inset-x-0 top-0 z-10 flex gap-1.5 px-4 pt-[calc(env(safe-area-inset-top)+12px)] sm:px-8">
+      <div className="absolute inset-x-0 top-0 z-10 flex gap-1.5 gutter pt-[calc(env(safe-area-inset-top)+12px)]">
         {Array.from({ length: count }, (_, i) => (
           <span key={i} className="h-1 flex-1 overflow-hidden rounded-full bg-white/25">
             <span
@@ -544,7 +544,7 @@ export function Wrapped({ token }: { token?: string }) {
         type="button"
         onClick={exit}
         aria-label="Close Wrapped"
-        className="press absolute right-3 top-[calc(env(safe-area-inset-top)+24px)] z-10 flex size-11 items-center justify-center frosted rounded-full hover:bg-white/20 sm:right-6"
+        className="press absolute right-[max(1rem,env(safe-area-inset-right))] top-[calc(env(safe-area-inset-top)+24px)] z-10 flex size-11 items-center justify-center frosted rounded-full hover:bg-white/20 sm:right-[max(2rem,env(safe-area-inset-right))]"
       >
         <Icon name="close" size={22} />
       </button>
@@ -556,13 +556,13 @@ export function Wrapped({ token }: { token?: string }) {
         onPointerDown={onDown}
         onPointerUp={onUp}
         onPointerCancel={() => setHeld(false)}
-        className="relative flex h-full touch-manipulation select-none flex-col justify-center gap-5 px-6 pb-[calc(env(safe-area-inset-bottom)+48px)] pt-24 sm:px-16 lg:px-24"
+        className="relative flex h-full touch-manipulation select-none flex-col justify-center-safe gap-5 overflow-y-auto px-6 pb-[calc(env(safe-area-inset-bottom)+76px)] pt-24 sm:px-16 lg:px-24"
       >
         {slide ? slide.body : <p className="text-center text-white/60">Wrapping things up…</p>}
       </section>
 
       {/* Keyboard and screen-reader users get real buttons; taps use the left/right of the slide. */}
-      <div className="absolute bottom-[calc(env(safe-area-inset-bottom)+16px)] right-4 z-10 flex gap-2 sm:right-8">
+      <div className="absolute bottom-[calc(env(safe-area-inset-bottom)+16px)] right-[max(1rem,env(safe-area-inset-right))] z-10 flex gap-2 sm:right-[max(2rem,env(safe-area-inset-right))]">
         <button type="button" onClick={() => go(-1)} disabled={index === 0} aria-label="Previous" className="press flex size-11 items-center justify-center frosted rounded-full hover:bg-white/20 disabled:opacity-30">
           <Icon name="chevronDown" size={20} className="rotate-90" />
         </button>

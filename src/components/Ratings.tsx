@@ -115,7 +115,7 @@ export function Reviews({ show }: { show: Doc<"shows"> }) {
   if (data === null) return null; // show was removed
 
   return (
-    <section aria-labelledby="reviews-title" className="mx-auto max-w-[1360px] px-4 pb-24 sm:px-8">
+    <section aria-labelledby="reviews-title" className="mx-auto max-w-[1360px] gutter pb-24">
       <div className="flex flex-wrap items-end justify-between gap-4 border-t border-line pt-10">
         <div>
           <h2 id="reviews-title" className="font-display text-3xl font-semibold tracking-[-0.03em]">

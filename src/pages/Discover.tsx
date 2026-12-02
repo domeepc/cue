@@ -73,7 +73,7 @@ export function Discover() {
   const filtered = filterable && [genre, decade, rating, sortParam].some(Boolean);
 
   return (
-    <main id="main" className="mx-auto max-w-[1360px] px-4 pb-20 pt-10 sm:px-8 sm:pt-14">
+    <main id="main" className="mx-auto max-w-[1360px] gutter pb-20 pt-10 sm:pt-14">
       {!searching && <Hero shows={shows} />}
 
       {/* Above the grid: card glows and lifted cards would otherwise paint over the pills and open menus. */}

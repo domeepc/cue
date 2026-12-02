@@ -106,7 +106,7 @@ export function App() {
       </a>
       <Header />
       {!online && (
-        <p role="status" className="mx-auto max-w-[1360px] px-4 pt-4 sm:px-8">
+        <p role="status" className="mx-auto max-w-[1360px] gutter pt-4">
           <span className="block rounded-xl border border-line-2 bg-surface px-4 py-3 text-sm text-ink-2">
             You’re offline. Shows and lists will load again as soon as you reconnect.
           </span>
@@ -124,7 +124,7 @@ export function App() {
 
 function Footer() {
   return (
-    <footer className="mx-auto max-w-[1360px] border-t border-line px-4 py-10 text-xs leading-relaxed text-ink-3 sm:px-8">
+    <footer className="mx-auto max-w-[1360px] border-t border-line gutter py-10 text-xs leading-relaxed text-ink-3">
       <p>
         Show data and images from{" "}
         <a className="underline hover:text-ink" href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">

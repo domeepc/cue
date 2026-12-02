@@ -29,6 +29,8 @@
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
     color-scheme: dark;
+    /* Keep focused and anchored content clear of the sticky header. */
+    scroll-padding-top: calc(env(safe-area-inset-top) + 5rem);
   }
   body {
     margin: 0;
@@ -69,6 +71,17 @@
   }
   button:disabled {
     cursor: not-allowed;
+  }
+}
+
+/* Page gutter: 16px, 32px from sm, never less than the side safe area (viewport-fit=cover puts landscape
+   iPhones' notch inside the page). Physical left/right are right here: the insets are physical. */
+@utility gutter {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+  @media (width >= 40rem) {
+    padding-left: max(2rem, env(safe-area-inset-left));
+    padding-right: max(2rem, env(safe-area-inset-right));
   }
 }
 

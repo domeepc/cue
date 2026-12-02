@@ -36,12 +36,14 @@ export function DeleteAccountDialog({ dialog }: { dialog: RefObject<HTMLDialogEl
         className="sheet-dialog m-auto w-[min(26rem,calc(100vw-2rem))] rounded-3xl border border-line bg-surface p-0 text-ink shadow-2xl"
       >
         <div className="flex flex-col gap-4 p-6">
-          <h2 id="delete-account-title" className="font-display text-2xl font-semibold tracking-[-0.02em]">
-            Delete your account?
-          </h2>
-          <p className="text-sm text-ink-2">
-            Your lists, watch progress, reviews and Wrapped link are deleted, and people you shared lists with lose them. This can't be undone.
-          </p>
+          <div>
+            <h2 id="delete-account-title" className="font-display text-2xl font-semibold tracking-[-0.02em]">
+              Delete your account?
+            </h2>
+            <p className="mt-1.5 text-sm text-ink-2">
+              Your lists, watch progress, reviews and Wrapped link are deleted, and people you shared lists with lose them. This can't be undone.
+            </p>
+          </div>
           {error && <p role="alert" className="text-sm text-danger">{error}</p>}
           <div className="flex justify-end gap-2">
             <button

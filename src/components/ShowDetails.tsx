@@ -38,7 +38,7 @@ export function ShowDetails({ id }: { id: string }) {
   if (show === undefined) return <DetailsSkeleton />;
   if (show === null) {
     return (
-      <main id="main" className="mx-auto max-w-[1360px] px-4 py-20 sm:px-8">
+      <main id="main" className="mx-auto max-w-[1360px] gutter py-20">
         <p className="font-display text-2xl font-semibold tracking-[-0.02em]">This show is no longer available.</p>
         <Link to="/" className="press mt-6 inline-flex h-11 items-center rounded-xl bg-accent px-5 text-sm font-semibold text-bg">
           Back to Discover
@@ -77,7 +77,7 @@ export function ShowDetails({ id }: { id: string }) {
           <img src={backdrop} alt="" width={1280} height={720} decoding="async" className="absolute inset-0 -z-10 hidden size-full object-cover opacity-45 sm:block" />
         )}
         <div className="absolute inset-0 -z-10 hidden bg-gradient-to-t from-bg via-bg/80 to-bg/30 sm:block" aria-hidden />
-        <div className={cn("relative mx-auto max-w-[1360px] px-4 pb-10 pt-6 sm:px-8 sm:pb-14", (backdrop || poster) && "max-sm:pt-[52vw]")}>
+        <div className={cn("relative mx-auto max-w-[1360px] gutter pb-10 pt-6 sm:pb-14", (backdrop || poster) && "max-sm:pt-[52vw]")}>
           <button
             type="button"
             onClick={() => goBack()}
@@ -133,7 +133,7 @@ export function ShowDetails({ id }: { id: string }) {
         </div>
       </section>
 
-      <div className="mx-auto grid max-w-[1360px] items-start gap-10 px-4 pb-20 pt-2 sm:px-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-14">
+      <div className="mx-auto grid max-w-[1360px] items-start gap-10 gutter pb-20 pt-2 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-14">
         <Providers show={show} error={refreshError} />
         <Progress show={show} listId={listId} />
       </div>
@@ -529,7 +529,7 @@ function Episodes({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
   };
 
   return (
-    <section aria-labelledby="episodes-title" className="mx-auto max-w-[1360px] px-4 pb-16 sm:px-8">
+    <section aria-labelledby="episodes-title" className="mx-auto max-w-[1360px] gutter pb-16">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h3 id="episodes-title" className="eyebrow">
           Episodes
@@ -629,7 +629,7 @@ const formatDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateStri
 
 function DetailsSkeleton() {
   return (
-    <main id="main" aria-busy="true" aria-label="Loading show" className="mx-auto flex max-w-[1360px] flex-col gap-8 px-4 pb-20 pt-[4.75rem] sm:flex-row sm:items-end sm:px-8 sm:pt-[7.25rem]">
+    <main id="main" aria-busy="true" aria-label="Loading show" className="mx-auto flex max-w-[1360px] flex-col gap-8 gutter pb-20 pt-[4.75rem] sm:flex-row sm:items-end sm:pt-[7.25rem]">
       <div className="skeleton aspect-[2/3] w-40 shrink-0 rounded-2xl sm:w-60" />
       <div className="flex flex-1 flex-col gap-4">
         <div className="skeleton h-12 w-2/3 rounded-lg" />

@@ -1,5 +1,6 @@
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useAction, useConvexAuth, useQuery } from "convex/react";
+import { AnimatePresence, m } from "motion/react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc } from "../../convex/_generated/dataModel";
@@ -57,7 +58,7 @@ export function Header() {
   return (
     <>
     <header className="glass sticky top-0 z-30 border-b border-white/[0.06] pt-[env(safe-area-inset-top)]">
-      <div className="mx-auto flex max-w-[1360px] flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-8">
+      <div className="mx-auto flex max-w-[1360px] flex-wrap items-center gap-x-6 gap-y-3 gutter py-3">
         <Link to="/" className="flex items-center gap-2.5 rounded-lg" aria-label="Cue home">
           <img src="/favicon.svg" alt="" width={28} height={28} className="size-7" />
           <span className="font-display text-xl font-bold tracking-[-0.02em]">Cue</span>
@@ -513,8 +514,17 @@ function AccountMenu({ name }: { name: string }) {
       >
         <AvatarCircles people={[{ name }]} size={36} ringClassName="ring-transparent" />
       </button>
+      <AnimatePresence>
       {open && (
-        <div className="panel absolute right-0 top-full z-30 mt-2 w-56 rounded-2xl border border-line p-1.5 shadow-[0_24px_60px_rgba(0,0,0,0.5)]">
+        // Same open/close motion as Dropdown's list.
+        <m.div
+          initial={{ opacity: 0, y: -6, scale: 0.97 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -6, scale: 0.97, transition: { duration: 0.12 } }}
+          transition={{ type: "spring", bounce: 0, duration: 0.25 }}
+          style={{ transformOrigin: "top right" }}
+          className="panel absolute right-0 top-full z-30 mt-2 w-56 rounded-2xl border border-line p-1.5 shadow-[0_24px_60px_rgba(0,0,0,0.5)]"
+        >
           <p className="truncate px-3 pb-1.5 pt-1 text-xs text-ink-3">{name}</p>
           <button type="button" onClick={() => void signOut()} className={cn(item, "text-ink")}>
             <Icon name="logout" size={18} />
@@ -531,8 +541,9 @@ function AccountMenu({ name }: { name: string }) {
             <Icon name="trash" size={18} />
             Delete account
           </button>
-        </div>
+        </m.div>
       )}
+      </AnimatePresence>
       <DeleteAccountDialog dialog={confirmDelete} />
     </div>
   );
