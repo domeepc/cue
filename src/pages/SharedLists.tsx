@@ -35,7 +35,7 @@ export function SharedLists() {
     <main id="main" className="mx-auto flex max-w-[1360px] flex-col gap-10 px-4 pb-20 pt-8 sm:px-8 lg:flex-row lg:items-start lg:pt-10">
       <div className="flex min-w-0 flex-1 flex-col gap-10">
         <h1 className="font-display text-[clamp(2.25rem,4vw,3.25rem)] font-semibold leading-none tracking-[-0.035em]">Shared lists</h1>
-        <Section title="Shared by you" cards={hub.byYou} empty="None of your lists are shared yet. Open a list in My lists and pick “Share list”." />
+        <Section title="Shared by you" mine cards={hub.byYou} empty="None of your lists are shared yet. Open a list in My lists and pick “Share list”." />
         <Section title="Shared with you" cards={hub.withYou} empty="When a friend sends you a list link and you join it, it shows up here." />
       </div>
       <aside aria-labelledby="feed-title" className="lg:w-[380px] lg:shrink-0">
@@ -58,7 +58,7 @@ export function SharedLists() {
   );
 }
 
-function Section({ title, cards, empty }: { title: string; cards: Card[]; empty: string }) {
+function Section({ title, cards, empty, mine = false }: { title: string; cards: Card[]; empty: string; mine?: boolean }) {
   return (
     <section>
       <p className="eyebrow mb-3 ml-1">{title}</p>
@@ -69,14 +69,14 @@ function Section({ title, cards, empty }: { title: string; cards: Card[]; empty:
           {cards.map((c) => (
             <li key={c.token}>
               <Link
-                to={`/l/${c.token}`}
+                to={mine ? `/lists?l=${c.token}` : `/l/${c.token}`}
                 className="press flex h-full flex-col gap-3 rounded-[22px] border border-line bg-surface p-4 transition-colors hover:border-line-2 hover:bg-raised"
               >
                 <span className="flex items-start justify-between gap-3">
                   <span className="min-w-0">
                     <span className="block truncate text-base font-semibold">{c.name}</span>
                     <span className="mt-0.5 block truncate text-[13px] text-ink-3">
-                      {title === "Shared with you" ? `by ${c.owner} · ` : ""}
+                      {mine ? "" : `by ${c.owner} · `}
                       {c.count} show{c.count === 1 ? "" : "s"}
                     </span>
                   </span>

@@ -13,9 +13,28 @@ function subscribe(cb: () => void) {
   };
 }
 
+// Back and forward return to where the page was scrolled. The browser can't do it itself: pages render after
+// their data arrives, so it would scroll before the page is tall enough.
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+let restoring = 0;
+const stopRestoring = () => cancelAnimationFrame(restoring);
+addEventListener("popstate", () => {
+  const y = history.state?.scroll ?? 0;
+  const until = Date.now() + 2000;
+  const step = () => {
+    scrollTo(0, y);
+    if (Math.abs(scrollY - y) > 1 && Date.now() < until) restoring = requestAnimationFrame(step);
+  };
+  stopRestoring();
+  restoring = requestAnimationFrame(step);
+});
+// The person scrolling takes over from a restore still waiting for the page to load.
+for (const e of ["wheel", "touchstart", "keydown"]) addEventListener(e, stopRestoring, { passive: true });
+
 export function navigate(to: string, { replace = false } = {}) {
   const url = new URL(to, location.href);
   const samePath = url.pathname === location.pathname;
+  if (!replace) history.replaceState({ ...history.state, scroll: scrollY }, "");
   history[replace ? "replaceState" : "pushState"]({ inApp: true }, "", to); // lets a back button know it can go back
   notify();
   // A #section link scrolls to it once rendered (a lazy page scrolls itself on mount); other new pages start at the top.
