@@ -5,6 +5,7 @@ import { api } from "../../convex/_generated/api";
 import type { Doc } from "../../convex/_generated/dataModel";
 import { useRequireSignIn } from "../App";
 import { cn, compact, errorMessage, scoreColor, timeAgo } from "../lib/format";
+import { Icon } from "./icons";
 import { NumberTicker } from "./magicui/number-ticker";
 
 type Verdict = "love" | "hate";
@@ -87,7 +88,7 @@ function LoveMeter({ loves, hates, className }: { loves: number; hates: number; 
   return (
     <div className={cn("w-60 max-w-full", className)}>
       <p className="flex justify-between gap-3 text-xs">
-        <span className="font-semibold text-ink">💛 {pct}% loved it</span>
+        <span className="flex items-center gap-1 font-semibold text-ink"><VerdictIcon verdict="love" size={14} className="text-accent" /> {pct}% loved it</span>
         <span className="text-ink-3">
           {total} review{total === 1 ? "" : "s"}
         </span>
@@ -112,9 +113,15 @@ function LoveMeter({ loves, hates, className }: { loves: number; hates: number; 
 const ALIASES = ["Popcorn Goblin", "Couch Potato", "Night Owl", "Remote Hog", "Credits Watcher", "Snack Bandit", "Binge Wizard", "Sofa Critic", "Spoiler Dodger", "Trailer Skipper", "Pause Masher", "Blanket Burrito"];
 const alias = (id: string) => ALIASES[[...id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % ALIASES.length];
 
-const VERDICTS: { id: Verdict; emoji: string; label: string; on: string; prompt: string }[] = [
-  { id: "love", emoji: "💛", label: "Loved it", on: "bg-accent text-bg border-accent", prompt: "What hooked you? No spoilers, please." },
-  { id: "hate", emoji: "💔", label: "Hated it", on: "bg-danger text-bg border-danger", prompt: "What ruined it for you? No spoilers, please." },
+/** Cue's own love/hate marks (Solar hearts), the same on every device. Coloured by the text around them unless given a class. */
+export function VerdictIcon({ verdict, size = 16, className }: { verdict: Verdict; size?: number; className?: string }) {
+  return <Icon name={verdict === "love" ? "heart" : "heartBroken"} size={size} className={cn("inline-block shrink-0 align-[-0.125em]", className)} />;
+}
+const tint = (v: Verdict) => (v === "love" ? "text-accent" : "text-danger");
+
+const VERDICTS: { id: Verdict; label: string; on: string; prompt: string }[] = [
+  { id: "love", label: "Loved it", on: "bg-accent text-bg border-accent", prompt: "What hooked you? No spoilers, please." },
+  { id: "hate", label: "Hated it", on: "bg-danger text-bg border-danger", prompt: "What ruined it for you? No spoilers, please." },
 ];
 
 /** "Love it or hate it?": anonymous reviews for one show. */
@@ -153,7 +160,14 @@ export function Reviews({ show }: { show: Doc<"shows"> }) {
                     filter === f ? "bg-ink text-bg" : "border border-line-2 text-ink-2 hover:bg-hover hover:text-ink hover:border-accent/40",
                   )}
                 >
-                  {f === "love" ? `💛 Loved (${data.loves})` : f === "hate" ? `💔 Hated (${data.hates})` : "All"}
+                  {f ? (
+                    <span className="flex items-center gap-1.5">
+                      <VerdictIcon verdict={f as Verdict} size={14} className={filter === f ? undefined : tint(f as Verdict)} />
+                      {f === "love" ? `Loved (${data.loves})` : `Hated (${data.hates})`}
+                    </span>
+                  ) : (
+                    "All"
+                  )}
                 </button>
               ))}
             </div>
@@ -182,7 +196,7 @@ export function Reviews({ show }: { show: Doc<"shows"> }) {
                 >
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                     <span className={cn("rounded-full px-2.5 py-1 font-semibold", r.verdict === "love" ? "bg-accent/15 text-accent" : "bg-danger/15 text-danger")}>
-                      {r.verdict === "love" ? "💛 Loved it" : "💔 Hated it"}
+                      <span className="flex items-center gap-1"><VerdictIcon verdict={r.verdict} size={13} />{r.verdict === "love" ? "Loved it" : "Hated it"}</span>
                     </span>
                     <span className="font-medium text-ink-2">{r.mine ? "You" : alias(r._id)}</span>
                     <span className="text-ink-3">· {timeAgo(r.updatedAt)}</span>
@@ -249,7 +263,7 @@ function Composer({ show, mine }: { show: Doc<"shows">; mine: Mine }) {
       <div className="flex flex-col gap-4 rounded-3xl border border-line bg-surface p-6">
         <p className="eyebrow text-ink-3">Your review</p>
         <p className="font-display text-xl font-semibold">
-          {v.emoji} You {mine.verdict === "love" ? "loved" : "hated"} {show.title}
+          <VerdictIcon verdict={v.id} size={20} className={tint(v.id)} /> You {mine.verdict === "love" ? "loved" : "hated"} {show.title}
         </p>
         <p className="whitespace-pre-line break-words text-sm leading-relaxed text-ink-2">{mine.text}</p>
         <div className="flex gap-2">
@@ -291,8 +305,8 @@ function Composer({ show, mine }: { show: Doc<"shows">; mine: Mine }) {
               verdict === v.id ? v.on : "border-line-2 bg-raised text-ink-2 hover:bg-hover hover:text-ink",
             )}
           >
-            <m.span aria-hidden animate={verdict === v.id ? { scale: [1, 1.35, 1] } : { scale: 1 }} transition={{ duration: 0.35 }}>
-              {v.emoji}
+            <m.span aria-hidden className="flex" animate={verdict === v.id ? { scale: [1, 1.35, 1] } : { scale: 1 }} transition={{ duration: 0.35 }}>
+              <VerdictIcon verdict={v.id} size={20} className={verdict === v.id ? undefined : tint(v.id)} />
             </m.span>
             {v.label}
           </button>

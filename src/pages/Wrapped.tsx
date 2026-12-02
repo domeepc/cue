@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "convex/react";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { api } from "../../convex/_generated/api";
 import { Icon } from "../components/icons";
+import { VerdictIcon } from "../components/Ratings";
 import { NumberTicker } from "../components/magicui/number-ticker";
 import { useRequireSignIn } from "../App";
 import { img } from "../lib/format";
@@ -222,8 +223,8 @@ function buildSlides(w: Stats, country: string, owner?: string): Slide[] {
       body: (
         <div className="flex flex-col gap-5 text-[#1a1208]">
           <In><p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-black/60">Love it or hate it</p></In>
-          <In d={1}><Big>💛 {w.loves}</Big></In>
-          <In d={2}><Big>💔 {w.hates}</Big></In>
+          <In d={1}><Big><VerdictIcon verdict="love" className="size-[0.8em]" /> {w.loves}</Big></In>
+          <In d={2}><Big><VerdictIcon verdict="hate" className="size-[0.8em]" /> {w.hates}</Big></In>
           <In d={3}>
             <p className="max-w-md text-lg font-medium leading-snug">
               {w.loves >= w.hates ? "More love than hate. The internet could learn from this." : "Those reviews have teeth. We respect it."}
