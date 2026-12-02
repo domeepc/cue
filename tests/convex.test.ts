@@ -279,3 +279,18 @@ test("everyone in a shared list sees who has watched each show, from their own g
   expect((await asMia.query(api.shared.view, { token }))!.entries[0].yours).toBe("want");
   await expect(asMia.mutation(api.shared.setWatched, { token: "x".repeat(22), showId: show, watched: true })).rejects.toThrow(/no longer works/);
 });
+
+test("wrapped counts shows in progress, the newest first, and how many genres", async () => {
+  const { t, asAna, show } = await setup();
+  const film = await t.run((ctx) =>
+    ctx.db.insert("shows", { tmdbId: 3, type: "movie", title: "Later", overview: "", rating: 7, voteCount: 50, genres: [27, 35] }),
+  );
+  const a = await asAna.mutation(api.lists.add, { showId: show });
+  const b = await asAna.mutation(api.lists.add, { showId: film });
+  await asAna.mutation(api.lists.update, { entryId: a, status: "watching", season: 1, episode: 2 });
+  await asAna.mutation(api.lists.update, { entryId: b, status: "watching" });
+  await t.run((ctx) => ctx.db.patch(b, { updatedAt: Date.now() + 1000 })); // the film is the newer change
+  const w = (await asAna.query(api.stats.wrapped, {}))!;
+  expect([w.watching, w.genreCount]).toEqual([2, 2]);
+  expect(w.watchingNow.map((s) => s.title)).toEqual(["Later", "Overclock"]);
+});
