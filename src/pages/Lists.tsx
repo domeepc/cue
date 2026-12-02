@@ -331,7 +331,7 @@ function ListView({ list, onDeleted }: { list: List; onDeleted: () => void }) {
 
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           {!q && (
-          <div role="tablist" aria-label="Status" className="relative flex w-full gap-1 overflow-x-auto rounded-2xl border border-line bg-sunk p-1 sm:inline-flex sm:w-auto sm:max-w-full">
+          <div role="tablist" aria-label="Status" className="relative flex w-full gap-0.5 overflow-x-auto rounded-2xl border border-line bg-sunk p-1 sm:inline-flex sm:w-auto sm:max-w-full sm:gap-1">
             <SlidingPill active={active} className="rounded-[calc(16px-4px-1px)] bg-line ring-1 ring-inset ring-accent/25 shadow-[0_0_14px_rgba(242,184,75,0.12)]" />
             {TABS.map((s) => (
               <button
@@ -343,14 +343,12 @@ function ListView({ list, onDeleted }: { list: List; onDeleted: () => void }) {
                 aria-controls="list-rows"
                 onClick={() => setTab(s)}
                 className={cn(
-                  // Phones: four equal tabs with the count under the label, so all four fit without scrolling.
-                  "press relative flex h-12 min-w-0 flex-1 flex-col items-center justify-center rounded-[calc(16px-4px-1px)] px-1 text-[13px] font-semibold leading-tight transition-colors duration-300",
-                  "sm:h-10 sm:flex-none sm:shrink-0 sm:flex-row sm:gap-1 sm:px-3.5",
+                  // Phones: tighter type and padding so all four tabs fit the row without scrolling.
+                  "press relative h-10 flex-1 shrink-0 whitespace-nowrap rounded-[calc(16px-4px-1px)] px-1.5 text-[12px] font-semibold transition-colors duration-300 sm:flex-none sm:px-3.5 sm:text-[13px]",
                   active === s ? "text-ink" : "text-ink-3 hover:text-ink",
                 )}
               >
-                <span className="truncate">{STATUS_LABEL[s]}</span>
-                <span className="text-[11px] font-medium opacity-60 sm:text-[13px]">{counts[s]}</span>
+                {STATUS_LABEL[s]} <span className="font-medium opacity-60">{counts[s]}</span>
               </button>
             ))}
           </div>
