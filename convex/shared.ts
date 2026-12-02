@@ -103,12 +103,15 @@ export const view = query({
         return state ? [{ name: m.name, owner: m.owner, you: m.you, state }] : [];
       });
       const yours = members.find((m) => m.you)?.progress.get(s._id) ?? mine?.get(s._id);
+      // The owner's place is their progress across all their lists (as the watched marks use), not this list's row,
+      // which can lag behind when their lists disagree.
+      const place = members[0].progress.get(s._id) ?? e;
       entries.push({
         key: s._id,
         show: { tmdbId: s.tmdbId, type: s.type, title: s.title, year: s.year, posterPath: s.posterPath, rating: s.rating, seasons: s.seasons },
         status: e.status,
-        ...(list.showProgress ? { season: e.season, episode: e.episode } : {}),
-        ...(list.showRatings && e.rating ? { myRating: e.rating } : {}),
+        ...(list.showProgress ? { season: place.season, episode: place.episode } : {}),
+        ...(list.showRatings && place.rating ? { myRating: place.rating } : {}),
         watchers,
         yours: userId ? (yours?.status ?? null) : undefined,
       });

@@ -404,3 +404,18 @@ test("a data export has the person's lists, ratings and reviews, and no link tok
   expect(json).not.toMatch(/token/i);
   await expect(asIvo.query(api.users.exportData, {}).then((d) => d.account.email)).resolves.toBe("ivo@example.com");
 });
+
+test("a shared list shows the owner's episode from their real progress, not a stale row on that list", async () => {
+  const { t, asAna, asIvo, show } = await setup();
+  const a = await asAna.mutation(api.lists.add, { showId: show });
+  const other = await asAna.mutation(api.lists.create, { name: "Weekend" });
+  const b = await asAna.mutation(api.lists.add, { showId: show, listId: other });
+  await t.run(async (ctx) => {
+    await ctx.db.patch(a, { status: "watching", season: 2, episode: 5, rating: 9, updatedAt: 2 });
+    await ctx.db.patch(b, { status: "watching", season: 1, episode: 2, rating: undefined, updatedAt: 1 });
+  });
+  await asAna.mutation(api.lists.setSharing, { listId: other, visibility: "link" });
+  const token = await t.run(async (ctx) => (await ctx.db.get(other))!.shareToken);
+  const view = (await asIvo.query(api.shared.view, { token }))!;
+  expect(view.entries[0]).toMatchObject({ season: 2, episode: 5, myRating: 9 });
+});
