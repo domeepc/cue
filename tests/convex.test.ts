@@ -331,3 +331,29 @@ test("switching a show to an episode group keeps everyone on the same episode", 
   await t.mutation(internal.tmdb.storeDetails, { ...details, seasons: [9, 6, 8, 8, 12], episodeGroup: "parts" });
   expect(await t.run((ctx) => ctx.db.get(entry))).toMatchObject({ season: 3, episode: 3 });
 });
+
+test("lists that disagree about a show all show the progress furthest along", async () => {
+  const { t, asAna, show } = await setup();
+  const a = await asAna.mutation(api.lists.add, { showId: show });
+  const other = await asAna.mutation(api.lists.create, { name: "Weekend" });
+  const b = await asAna.mutation(api.lists.add, { showId: show, listId: other });
+  // Rows as old data left them: finished on one list, a newer "want" on the other.
+  await t.run(async (ctx) => {
+    await ctx.db.patch(a, { status: "finished", season: 2, episode: 8, updatedAt: 1 });
+    await ctx.db.patch(b, { status: "want", season: 1, episode: 0, updatedAt: 2 });
+  });
+  const mine = await asAna.query(api.lists.myEntries, {});
+  expect(mine.map((e) => e.status)).toEqual(["finished", "finished"]);
+  expect((await asAna.query(api.lists.entries, { listId: other }))[0]).toMatchObject({ status: "finished", season: 2, episode: 8 });
+});
+
+test("un-ticking a show takes it off all of your lists, and only yours", async () => {
+  const { asAna, asIvo, show } = await setup();
+  await asAna.mutation(api.lists.add, { showId: show });
+  const other = await asAna.mutation(api.lists.create, { name: "Weekend" });
+  await asAna.mutation(api.lists.add, { showId: show, listId: other });
+  await asIvo.mutation(api.lists.add, { showId: show });
+  await asAna.mutation(api.lists.removeShow, { showId: show });
+  expect(await asAna.query(api.lists.myEntries, {})).toEqual([]);
+  expect(await asIvo.query(api.lists.myEntries, {})).toHaveLength(1);
+});

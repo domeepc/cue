@@ -5,11 +5,12 @@ import { api } from "../../convex/_generated/api";
 import type { Doc } from "../../convex/_generated/dataModel";
 import { useEnsureUser } from "../App";
 import { cn, posterSrcSet, scoreColor } from "../lib/format";
-import { Link, navigate } from "../lib/router";
+import { Link } from "../lib/router";
 
-// Plus and check share one shape (two strokes, same number of points), so the path morphs between them.
+// Plus, check and X share one shape (two strokes, same number of points), so the path morphs between them.
 const PLUS = "M12 5L12 19M5 12L19 12";
 const CHECK = "M5 12.5L9.5 17M9.5 17L19 7";
+const X = "M6.5 6.5L17.5 17.5M17.5 6.5L6.5 17.5";
 
 /** An 18px version of the show page's score ring: filled to the rating, coloured red to green. */
 /** Frosted 32px pill with the score ring and coloured number. 16px radius: place it 6px from a 22px corner. */
@@ -54,17 +55,23 @@ export function PosterCard({
   const href = `/show/${show._id}`;
   const ensureUser = useEnsureUser();
   const add = useMutation(api.lists.add);
+  const removeShow = useMutation(api.lists.removeShow);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [hover, setHover] = useState(false); // mouse only: a tap shouldn't leave the X showing
+  const undo = inList && hover;
 
-  const onAdd = async () => {
-    if (inList) return navigate(href); // already saved: open details, where status and removal live
+  // Tick to add; once added, the check turns into a red X on hover and un-ticking takes it off your lists.
+  const onToggle = async () => {
     setPending(true);
     try {
-      await ensureUser(); // no account needed: an anonymous one is made on first use
-      await add({ showId: show._id });
+      if (inList) await removeShow({ showId: show._id });
+      else {
+        await ensureUser(); // no account needed: an anonymous one is made on first use
+        await add({ showId: show._id });
+      }
     } catch (e) {
-      console.warn("Couldn't add to Watchlist:", e);
+      console.warn(inList ? "Couldn't remove from your lists:" : "Couldn't add to Watchlist:", e);
     } finally {
       setPending(false);
     }
@@ -110,10 +117,12 @@ export function PosterCard({
           </Link>
           <button
             type="button"
-            onClick={onAdd}
+            onClick={onToggle}
+            onPointerEnter={(e) => e.pointerType === "mouse" && setHover(true)}
+            onPointerLeave={() => setHover(false)}
             disabled={pending}
-            aria-label={inList ? `${show.title} is in your lists. Open details` : `Add ${show.title} to Watchlist`}
-            title={inList ? "In your lists" : "Add to Watchlist"}
+            aria-label={inList ? `Remove ${show.title} from your lists` : `Add ${show.title} to Watchlist`}
+            title={inList ? "Remove from your lists" : "Add to Watchlist"}
             // The visible 32px circle sits 6px from the edges, level with the rating pill; ::before widens the tap area to 44px.
             className={cn(
               "group/add absolute bottom-1.5 right-1.5 flex size-8 items-center justify-center rounded-full before:absolute before:-inset-1.5 before:content-['']",
@@ -123,7 +132,9 @@ export function PosterCard({
             <span
               className={cn(
                 "flex size-8 items-center justify-center rounded-full transition-[background-color,color,box-shadow,transform] duration-200 group-hover/add:scale-110 group-active/add:scale-95",
-                inList
+                undo
+                  ? "bg-danger text-bg ring-1 ring-danger shadow-[0_0_18px_rgba(255,138,128,0.5)]"
+                  : inList
                   ? "bg-accent text-bg ring-1 ring-accent"
                   : "frosted text-white group-hover/add:bg-accent group-hover/add:text-bg group-hover/add:ring-accent group-hover/add:shadow-[0_0_18px_rgba(242,184,75,0.55)]",
               )}
@@ -145,7 +156,7 @@ export function PosterCard({
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   initial={false}
-                  animate={{ d: inList ? CHECK : PLUS }}
+                  animate={{ d: undo ? X : inList ? CHECK : PLUS }}
                   transition={{ type: "spring", bounce: 0.35, duration: 0.55 }}
                 />
               </m.svg>

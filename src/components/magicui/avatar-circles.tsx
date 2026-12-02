@@ -1,13 +1,11 @@
-// Magic UI AvatarCircles (MIT, magicui.design/r/avatar-circles), adapted: initials instead of photos (Cue keeps no
-// profile pictures), a colour per name, and dark text on light fills so every circle passes WCAG AA, on the page
-// and on frosted glass over artwork. A small status dot can mark each person.
+// Magic UI AvatarCircles (MIT, magicui.design/r/avatar-circles), adapted: Cue keeps no profile pictures, so each
+// person gets a generated Boring Avatars face from their name (the same name always draws the same face).
+// A small status dot can mark each person.
+import Avatar from "boring-avatars";
 import { cn } from "../../lib/format";
 
-// Light fills: near-black text on each is 9:1 or better.
-const FILLS = ["#f2b84b", "#9be38a", "#8ec5ff", "#f5a3c7", "#c4b5fd", "#7ee0d0", "#ffb38a"];
-
-const fill = (name: string) => FILLS[[...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % FILLS.length];
-export const initial = (name: string) => [...name.trim()][0]?.toUpperCase() ?? "?";
+// Cue's palette: amber accent, green "done", and the light fills the circles used before.
+const COLORS = ["#f2b84b", "#9be38a", "#8ec5ff", "#f5a3c7", "#c4b5fd"];
 
 export type Person = { name: string; dot?: "done" | "progress" };
 
@@ -33,10 +31,10 @@ export function AvatarCircles({
       {shown.map((p, i) => (
         <span
           key={`${p.name}-${i}`}
-          style={{ ...style, background: fill(p.name), zIndex: shown.length - i }}
-          className={cn("relative flex shrink-0 items-center justify-center rounded-full font-semibold text-bg ring-2", ringClassName)}
+          style={{ ...style, zIndex: shown.length - i }}
+          className={cn("relative flex shrink-0 items-center justify-center rounded-full ring-2", ringClassName)}
         >
-          {initial(p.name)}
+          <Avatar name={p.name} variant="beam" colors={COLORS} size={size} />
           {p.dot && (
             <span
               className={cn(

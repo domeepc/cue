@@ -3,7 +3,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { requireUser } from "./lib";
-import { createList, latest, MAX_LISTS, progressOf, setProgress } from "./lists";
+import { createList, furthest, MAX_LISTS, progressOf, setProgress } from "./lists";
 
 const MAX_MEMBERS = 50; // shortcut: watch states are shown for the owner and the first 50 people who joined
 const MAX_SHARED_ENTRIES = 500; // a list people can add to can't be filled without limit
@@ -35,7 +35,7 @@ async function progressByShow(ctx: QueryCtx, userId: Id<"users">) {
   const lists = await ctx.db.query("lists").withIndex("by_owner", (q) => q.eq("ownerId", userId)).take(MAX_LISTS);
   for (const l of lists) {
     for (const e of await ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", l._id)).take(PER_LIST)) {
-      const best = latest([e, ...(map.has(e.showId) ? [map.get(e.showId)!] : [])])!;
+      const best = furthest([e, ...(map.has(e.showId) ? [map.get(e.showId)!] : [])])!;
       map.set(e.showId, best);
     }
   }

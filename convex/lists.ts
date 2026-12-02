@@ -30,13 +30,38 @@ export async function ownEntriesForShow(ctx: QueryCtx, userId: Id<"users">, show
   return out;
 }
 
-/** The user's progress on a show: the most recently changed of their entries (older data can disagree). */
-export const latest = (entries: Doc<"entries">[]) =>
-  entries.reduce<Doc<"entries"> | undefined>((a, e) => (!a || e.updatedAt > a.updatedAt ? e : a), undefined);
+/**
+ * The user's progress on a show when their entries disagree (data from before progress was shared, or lists merged
+ * at sign-in): the one furthest along, so nobody loses a "Finished". Ties go to the higher rating, then the newest.
+ */
+const rank = (e: Doc<"entries">) => (e.status === "finished" ? Infinity : e.season * 10_000 + e.episode);
+export const furthest = (entries: Doc<"entries">[]) =>
+  entries.reduce<Doc<"entries"> | undefined>(
+    (a, e) =>
+      !a || rank(e) > rank(a) || (rank(e) === rank(a) && ((e.rating ?? 0) > (a.rating ?? 0) || ((e.rating ?? 0) === (a.rating ?? 0) && e.updatedAt > a.updatedAt)))
+        ? e
+        : a,
+    undefined,
+  );
+
+/** Shows every entry with the user's one progress per show, so all their lists agree even where stored rows don't. */
+function withSharedProgress<T extends Doc<"entries">>(rows: T[], all: Doc<"entries">[]): T[] {
+  const byShow = new Map<Id<"shows">, Doc<"entries">[]>();
+  for (const e of all) byShow.set(e.showId, [...(byShow.get(e.showId) ?? []), e]);
+  return rows.map((e) => {
+    const p = furthest(byShow.get(e.showId) ?? [e])!;
+    return { ...e, status: p.status, season: p.season, episode: p.episode, rating: p.rating };
+  });
+}
+
+async function allOwnEntries(ctx: QueryCtx, userId: Id<"users">) {
+  const lists = await ctx.db.query("lists").withIndex("by_owner", (q) => q.eq("ownerId", userId)).collect();
+  return (await Promise.all(lists.map((l) => ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", l._id)).collect()))).flat();
+}
 
 /** Where a new entry starts: wherever the user already is with this show, else not started. */
 export async function progressOf(ctx: QueryCtx, userId: Id<"users">, showId: Id<"shows">): Promise<Progress> {
-  const e = latest(await ownEntriesForShow(ctx, userId, showId));
+  const e = furthest(await ownEntriesForShow(ctx, userId, showId));
   return e ? { status: e.status, season: e.season, episode: e.episode, rating: e.rating } : NOT_STARTED;
 }
 
@@ -93,11 +118,8 @@ export const myEntries = query({
   handler: async (ctx) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) return [];
-    const lists = await ctx.db.query("lists").withIndex("by_owner", (q) => q.eq("ownerId", userId)).collect();
-    const all = await Promise.all(
-      lists.map((l) => ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", l._id)).collect()),
-    );
-    return all.flat();
+    const all = await allOwnEntries(ctx, userId);
+    return withSharedProgress(all, all);
   },
 });
 
@@ -105,8 +127,9 @@ export const myEntries = query({
 export const entries = query({
   args: { listId: v.id("lists"), region: v.optional(v.string()) },
   handler: async (ctx, { listId, region }) => {
-    await requireOwnList(ctx, listId);
-    const rows = await ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", listId)).collect();
+    const { userId } = await requireOwnList(ctx, listId);
+    const own = await ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", listId)).collect();
+    const rows = withSharedProgress(own, await allOwnEntries(ctx, userId));
     const slim = (s: Doc<"shows"> | null): Doc<"shows"> | null => {
       if (!s) return null;
       const { regions, providers: _legacy, ...rest } = s;
@@ -193,6 +216,15 @@ export const update = mutation({
       ...patch,
       ...(rating !== undefined ? { rating: rating === null ? undefined : int(rating, 1, 10, "Rating") } : {}),
     });
+  },
+});
+
+/** Takes a show off all of the user's lists, e.g. un-ticking it on Discover. */
+export const removeShow = mutation({
+  args: { showId: v.id("shows") },
+  handler: async (ctx, { showId }) => {
+    const userId = await requireUser(ctx);
+    for (const e of await ownEntriesForShow(ctx, userId, showId)) await ctx.db.delete(e._id);
   },
 });
 
