@@ -1,14 +1,15 @@
 import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react";
-import { useCallback, useEffect, useId, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { useEnsureUser, useRequireSignIn } from "../App";
 import { Highlight } from "../components/Header";
 import { Icon } from "../components/icons";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { MorphCheck } from "../components/MorphCheck";
 import { SlidingPill } from "../components/SlidingPill";
 import { SharePanel } from "../components/SharePanel";
-import { cn, errorMessage, img, nextEpisode, showMeta, STATUS_LABEL, watched, type Status } from "../lib/format";
+import { cn, errorMessage, img, plural, nextEpisode, showMeta, STATUS_LABEL, watched, type Status } from "../lib/format";
 import { providerLink } from "../lib/providers";
 import { useRegion } from "../lib/region";
 import { Link, navigate, useSearchParam } from "../lib/router";
@@ -67,7 +68,7 @@ export function Lists() {
             <button
               type="button"
               onClick={() => requireSignIn("Create an account or sign in. The lists you've made so far come with you.")}
-              className="press h-9 rounded-[calc(16px-8px-1px)] bg-accent px-3.5 text-[13px] font-semibold text-bg"
+              className="press h-9 rounded-[calc(16px-8px-1px)] bg-accent px-3.5 text-[0.8125rem] font-semibold text-bg"
             >
               Keep my lists
             </button>
@@ -257,14 +258,22 @@ function ListView({ list, onDeleted }: { list: List; onDeleted: () => void }) {
       setError(errorMessage(err));
     }
   };
-  const onDelete = async () => {
-    if (!confirm(`Delete “${list.name}” and its ${list.count} shows? This can't be undone.`)) return;
-    await remove({ listId: list._id });
-    onDeleted();
-  };
+  const confirmDelete = useRef<HTMLDialogElement>(null);
+  const onDelete = () => confirmDelete.current?.showModal();
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-8 lg:flex-row lg:items-start">
+      <ConfirmDialog
+        dialog={confirmDelete}
+        title={`Delete “${list.name}”?`}
+        body={`The list and its ${plural(list.count, "show")} are deleted, and anyone you shared it with loses it. This can't be undone.`}
+        action="Delete list"
+        busyLabel="Deleting…"
+        onConfirm={async () => {
+          await remove({ listId: list._id });
+          onDeleted();
+        }}
+      />
       <section className="min-w-0 flex-1">
         <div className="mb-7 flex flex-wrap items-end justify-between gap-5">
           <div className="min-w-0">
@@ -289,7 +298,7 @@ function ListView({ list, onDeleted }: { list: List; onDeleted: () => void }) {
               </form>
             ) : (
               <div className="flex items-center gap-2">
-                <h1 className="truncate font-display text-[clamp(2.25rem,4vw,3.25rem)] font-semibold leading-none tracking-[-0.035em]">{list.name}</h1>
+                <h1 className="truncate font-display text-[clamp(2.25rem,4vw,3.25rem)] font-semibold leading-none tracking-[-0.035em]" title={list.name}>{list.name}</h1>
                 <button
                   type="button"
                   onClick={() => setEditing(true)}
@@ -301,8 +310,8 @@ function ListView({ list, onDeleted }: { list: List; onDeleted: () => void }) {
               </div>
             )}
             {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
-            <p className="mt-2.5 text-[15px] text-ink-2">
-              {list.count} show{list.count === 1 ? "" : "s"} · {counts.watching} in progress · {episodes} episodes watched
+            <p className="mt-2.5 text-[0.9375rem] text-ink-2">
+              {plural(list.count, "show")} · {counts.watching} in progress · {episodes} episodes watched
             </p>
           </div>
           <div className="flex gap-2">
@@ -344,7 +353,7 @@ function ListView({ list, onDeleted }: { list: List; onDeleted: () => void }) {
                 onClick={() => setTab(s)}
                 className={cn(
                   // Phones: tighter type and padding so all four tabs fit the row without scrolling.
-                  "press relative h-10 flex-1 shrink-0 whitespace-nowrap rounded-[calc(16px-4px-1px)] px-1.5 text-[12px] font-semibold transition-colors duration-300 sm:flex-none sm:px-3.5 sm:text-[13px]",
+                  "press relative h-10 flex-1 shrink-0 whitespace-nowrap rounded-[calc(16px-4px-1px)] px-1.5 text-xs font-semibold transition-colors duration-300 sm:flex-none sm:px-3.5 sm:text-[0.8125rem]",
                   active === s ? "text-ink" : "text-ink-3 hover:text-ink",
                 )}
               >
@@ -355,7 +364,7 @@ function ListView({ list, onDeleted }: { list: List; onDeleted: () => void }) {
           )}
           {q && (
             <p className="text-sm text-ink-2" role="status">
-              {rows.length} match{rows.length === 1 ? "" : "es"} for “{query.trim()}”
+              {plural(rows.length, "match", "matches")} for “{query.trim()}”
             </p>
           )}
           <ListSearch value={query} onChange={setQuery} entries={entries ?? []} />
@@ -365,7 +374,12 @@ function ListView({ list, onDeleted }: { list: List; onDeleted: () => void }) {
           {!entries ? (
             Array.from({ length: 3 }, (_, i) => <div key={i} className="skeleton h-[122px] rounded-[22px]" aria-hidden />)
           ) : q && rows.length === 0 ? (
-            <p className="py-10 text-center text-ink-2">No show in this list matches “{query.trim()}”.</p>
+            <div className="py-10 text-center text-ink-2">
+              <p>No show in this list matches “{query.trim()}”.</p>
+              <button type="button" onClick={() => setQuery("")} className="press mt-3 h-10 rounded-xl border border-line-2 px-4 text-sm font-semibold text-ink hover:bg-hover">
+                Clear search
+              </button>
+            </div>
           ) : rows.length === 0 ? (
             <p className="py-10 text-center text-ink-2">
               Nothing marked “{STATUS_LABEL[active]}” yet.{" "}
@@ -517,9 +531,9 @@ function Row({ entry, onOpen }: { entry: Doc<"entries"> & { show: Doc<"shows"> |
           <span className="h-24 w-16 shrink-0 rounded-[9px] bg-raised" aria-hidden />
         )}
         <span className="min-w-0 flex-1">
-          <span className={cn("block truncate text-[11px] font-semibold uppercase tracking-[0.08em]", tone)}>{eyebrow}</span>
+          <span className={cn("block truncate text-[0.6875rem] font-semibold uppercase tracking-[0.08em]", tone)}>{eyebrow}</span>
           <span className="mt-1 block truncate text-base font-semibold">{show.title}</span>
-          <span className="mt-1 block truncate text-[13px] text-ink-3">{detail}</span>
+          <span className="mt-1 block truncate text-[0.8125rem] text-ink-3">{detail}</span>
         </span>
       </button>
 
@@ -530,12 +544,12 @@ function Row({ entry, onOpen }: { entry: Doc<"entries"> & { show: Doc<"shows"> |
             target="_blank"
             rel="noopener noreferrer"
             aria-label={`Watch ${show.title} on ${service} (opens in a new tab)`}
-            className="press hidden h-9 items-center gap-1.5 rounded-full border border-line-2 px-3 text-[13px] text-ink-2 hover:border-ink-3 hover:text-ink sm:flex"
+            className="press hidden h-9 items-center gap-1.5 rounded-full border border-line-2 px-3 text-[0.8125rem] text-ink-2 hover:border-ink-3 hover:text-ink sm:flex"
           >
             {service} <Icon name="open" size={12} />
           </a>
         ) : (
-          <span className="hidden h-9 items-center rounded-full border border-line-2 px-3 text-[13px] text-ink-2 sm:flex">{service}</span>
+          <span className="hidden h-9 items-center rounded-full border border-line-2 px-3 text-[0.8125rem] text-ink-2 sm:flex">{service}</span>
         ))}
 
       {show.type === "tv" && !finished && total > 0 && (
@@ -571,7 +585,8 @@ function Row({ entry, onOpen }: { entry: Doc<"entries"> & { show: Doc<"shows"> |
         <ProgressRing
           pct={pct}
           label={`Mark S${next.season} E${next.episode} of ${show.title} as watched (${seen} of ${total} watched)`}
-          onClick={() => update({ entryId: entry._id, ...next, ...(entry.status === "want" ? { status: "watching" as const } : {}) })}
+          // Ticking the last episode finishes the series, as on the show page.
+          onClick={() => update({ entryId: entry._id, ...next, status: nextEpisode(next, seasons) ? "watching" : "finished" })}
         >
           <Icon name="check" size={18} />
         </ProgressRing>

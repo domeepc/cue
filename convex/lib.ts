@@ -25,6 +25,6 @@ export async function requireUser(ctx: QueryCtx): Promise<Id<"users">> {
 export async function requireOwnList(ctx: QueryCtx, listId: Id<"lists">) {
   const userId = await requireUser(ctx);
   const list = await ctx.db.get(listId);
-  if (!list || list.ownerId !== userId) throw new ConvexError("List not found.");
+  if (!list || list.ownerId !== userId) throw new ConvexError("This list was deleted or isn't yours. Reload and pick another list.");
   return { userId, list };
 }

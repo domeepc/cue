@@ -1,8 +1,9 @@
 import { useMutation, useQuery } from "convex/react";
 import { m } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../../convex/_generated/api";
 import { cn } from "../lib/format";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { Icon } from "./icons";
 
 type List = NonNullable<ReturnType<typeof useQuery<typeof api.lists.mine>>>[number];
@@ -44,11 +45,8 @@ export function SharePanel({ list, onClose }: { list: List; onClose: () => void 
       (document.getElementById("share-link") as HTMLInputElement | null)?.select();
     }
   };
-  const onReset = () => {
-    if (confirm("Reset the link? The current link stops working and people who joined lose access.")) {
-      void resetLink({ listId: list._id });
-    }
-  };
+  const confirmReset = useRef<HTMLDialogElement>(null);
+  const onReset = () => confirmReset.current?.showModal();
 
   return (
     <m.aside
@@ -58,7 +56,7 @@ export function SharePanel({ list, onClose }: { list: List; onClose: () => void 
       className="panel flex flex-col gap-5 rounded-3xl border border-line p-6 shadow-[0_30px_80px_rgba(0,0,0,0.45)] lg:sticky lg:top-24 lg:w-[380px] lg:shrink-0"
     >
       <div className="flex items-center justify-between gap-3">
-        <h2 id="share-title" className="min-w-0 truncate font-display text-[22px] font-semibold tracking-[-0.02em]">
+        <h2 id="share-title" className="min-w-0 truncate font-display text-[1.375rem] font-semibold tracking-[-0.02em]">
           Share “{list.name}”
         </h2>
         <button type="button" onClick={onClose} aria-label="Close sharing" className="press flex size-11 shrink-0 items-center justify-center rounded-full bg-line text-ink hover:bg-line-2">
@@ -100,13 +98,13 @@ export function SharePanel({ list, onClose }: { list: List; onClose: () => void 
               value={url}
               disabled={!shared}
               onFocus={(e) => e.currentTarget.select()}
-              className="h-11 min-w-0 flex-1 rounded-xl border border-line-2 bg-sunk px-3 text-[13px] text-ink outline-none focus:border-accent"
+              className="h-11 min-w-0 flex-1 rounded-xl border border-line-2 bg-sunk px-3 text-[0.8125rem] text-ink outline-none focus:border-accent"
             />
             <button
               type="button"
               onClick={copy}
               disabled={!shared}
-              className="press flex h-11 min-w-24 items-center justify-center gap-1.5 rounded-xl bg-ink px-4 text-[13px] font-semibold text-bg"
+              className="press flex h-11 min-w-24 items-center justify-center gap-1.5 rounded-xl bg-ink px-4 text-[0.8125rem] font-semibold text-bg"
             >
               <Icon name={copied ? "check" : "copy"} size={16} />
               <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
@@ -168,7 +166,7 @@ export function SharePanel({ list, onClose }: { list: List; onClose: () => void 
         </div>
 
         <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
-          <span className="flex items-center gap-2 text-[13px] text-ink-2">
+          <span className="flex items-center gap-2 text-[0.8125rem] text-ink-2">
             <Icon name="group" size={18} className="text-ink-3" />
             {list.followers === 0 ? "Nobody has joined yet" : `${list.followers} ${list.followers === 1 ? "person has" : "people have"} joined`}
           </span>
@@ -176,12 +174,20 @@ export function SharePanel({ list, onClose }: { list: List; onClose: () => void 
             type="button"
             onClick={onReset}
             disabled={!shared}
-            className="press flex h-11 items-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold text-danger hover:bg-danger/10"
+            className="press flex h-11 items-center gap-1.5 rounded-lg px-2 text-[0.8125rem] font-semibold text-danger hover:bg-danger/10"
           >
             <Icon name="refresh" size={16} /> Reset link
           </button>
         </div>
       </div>
+      <ConfirmDialog
+        dialog={confirmReset}
+        title="Reset the link?"
+        body="The current link stops working and people who joined lose access. You get a new link to share."
+        action="Reset link"
+        busyLabel="Resetting…"
+        onConfirm={() => resetLink({ listId: list._id })}
+      />
     </m.aside>
   );
 }

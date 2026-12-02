@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { useEnsureUser } from "../App";
+import { toast } from "./Toast";
 import {
   cn,
   errorMessage,
@@ -124,7 +125,7 @@ export function ShowDetails({ id }: { id: string }) {
               />
             )}
             <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-semibold uppercase tracking-[0.08em] text-accent">{showMeta(show)}</p>
+              <p className="text-[0.8125rem] font-semibold uppercase tracking-[0.08em] text-accent">{showMeta(show)}</p>
               {/* Title left, list actions at the far right of the same row, centred with it. */}
               <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
                 <h1 className="min-w-0 max-w-3xl font-display text-[clamp(2.25rem,5vw,4rem)] font-semibold leading-[1.02] tracking-[-0.035em] text-balance">
@@ -201,7 +202,7 @@ function Providers({ show, error }: { show: Doc<"shows">; error?: string }) {
                 <span className={cn(size, "shrink-0 rounded-[9px] bg-line")} aria-hidden />
               );
             const arrow = link && (
-              <span className="flex items-center gap-1 text-[13px] font-semibold text-accent">
+              <span className="flex items-center gap-1 text-[0.8125rem] font-semibold text-accent">
                 {featured && (link.direct ? `Open ${s.name}` : "See options")}
                 <Icon name="open" size={14} className="transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
               </span>
@@ -255,7 +256,7 @@ function Providers({ show, error }: { show: Doc<"shows">; error?: string }) {
           })}
         </ul>
       )}
-      <p className="mt-2.5 text-[11px] text-ink-3">
+      <p className="mt-2.5 text-[0.6875rem] text-ink-3">
         Availability from JustWatch via TMDB{show.providersFetchedAt ? ` · checked ${timeAgo(show.providersFetchedAt)}` : ""}
         {p?.link && p.items.length > 0 && (
           <>
@@ -288,9 +289,11 @@ function ListActions({ show, listId, onPick }: { show: Doc<"shows">; listId?: Id
   const ensureUser = useEnsureUser();
   const add = useMutation(api.lists.add);
   const removeEntry = useMutation(api.lists.removeEntry);
+  const restore = useMutation(api.lists.restore);
   const { lists, mine, activeList, entry } = useListEntry(show, listId);
   const [error, setError] = useState<string>();
   if (isLoading) return null;
+  const listName = lists?.find((l) => l._id === activeList)?.name ?? "Watchlist";
 
   return (
     <div className="flex shrink-0 flex-col items-end gap-1.5">
@@ -300,7 +303,9 @@ function ListActions({ show, listId, onPick }: { show: Doc<"shows">; listId?: Id
           // No account needed: an anonymous one is made on first use.
           onClick={() => {
             setError(undefined);
-            (entry ? removeEntry({ entryId: entry._id }) : ensureUser().then(() => add({ showId: show._id, listId: activeList }))).catch((e) =>
+            (entry
+              ? removeEntry({ entryId: entry._id }).then((entries) => toast(`Removed from ${listName}`, () => restore({ entries })))
+              : ensureUser().then(() => add({ showId: show._id, listId: activeList }))).catch((e) =>
               setError(errorMessage(e)),
             );
           }}
@@ -310,7 +315,7 @@ function ListActions({ show, listId, onPick }: { show: Doc<"shows">; listId?: Id
           )}
         >
           <Icon name={entry ? "minus" : "add"} size={18} />
-          {entry ? "Remove from" : "Add to"} {lists?.find((l) => l._id === activeList)?.name ?? "Watchlist"}
+          {entry ? "Remove from" : "Add to"} {listName}
         </button>
         {lists && lists.length > 1 && (
           <Dropdown
@@ -395,7 +400,7 @@ function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
             {show.type === "tv" && seasons.length > 0 ? (
               <>
                 <div className="px-1 pt-1">
-                  <p className={cn("text-[11px] font-semibold uppercase tracking-[0.08em]", next ? "text-accent" : "text-done")}>
+                  <p className={cn("text-[0.6875rem] font-semibold uppercase tracking-[0.08em]", next ? "text-accent" : "text-done")}>
                     {!next ? "All caught up" : seen === 0 ? "Start watching" : "Up next"}
                   </p>
                   <p className="mt-1 font-display text-2xl font-semibold tracking-[-0.02em]">
@@ -408,7 +413,7 @@ function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
                     <button
                       type="button"
                       onClick={() => run(update({ entryId: entry._id, ...next, ...(entry.status === "want" ? { status: "watching" as const } : {}) }))}
-                      className="press flex h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-[11px] bg-accent px-4 text-[15px] font-semibold text-bg hover:brightness-110"
+                      className="press flex h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-[11px] bg-accent px-4 text-[0.9375rem] font-semibold text-bg hover:brightness-110"
                     >
                       <Icon name="check" size={18} />
                       Mark S{next.season} E{next.episode} watched
@@ -459,7 +464,7 @@ function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
                 </div>
               </>
             ) : entry.status === "finished" ? (
-              <p className="flex h-12 items-center justify-center gap-2 rounded-[11px] bg-done/15 text-[15px] font-semibold text-done">
+              <p className="flex h-12 items-center justify-center gap-2 rounded-[11px] bg-done/15 text-[0.9375rem] font-semibold text-done">
                 <Icon name="check" size={18} />
                 Watched
               </p>
@@ -467,7 +472,7 @@ function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
               <button
                 type="button"
                 onClick={() => run(update({ entryId: entry._id, status: "finished" }))}
-                className="press flex h-12 items-center justify-center gap-2 rounded-[11px] bg-accent text-[15px] font-semibold text-bg hover:brightness-110"
+                className="press flex h-12 items-center justify-center gap-2 rounded-[11px] bg-accent text-[0.9375rem] font-semibold text-bg hover:brightness-110"
               >
                 <Icon name="check" size={18} />
                 Mark as watched
@@ -485,7 +490,7 @@ function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
                 aria-checked={entry.status === st}
                 data-active={entry.status === st}
                 onClick={() => run(update({ entryId: entry._id, status: st }))}
-                className={cn("press relative h-9 rounded-full text-[13px] font-semibold transition-colors duration-300", entry.status === st ? "text-ink" : "text-ink-3 hover:text-ink")}
+                className={cn("press relative h-9 rounded-full text-[0.8125rem] font-semibold transition-colors duration-300", entry.status === st ? "text-ink" : "text-ink-3 hover:text-ink")}
               >
                 {STATUS_LABEL[st]}
               </button>
@@ -606,7 +611,7 @@ function Episodes({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
                     </span>
                   )}
                   <div className="min-w-0 flex-1">
-                    <p className="line-clamp-2 text-[15px] font-semibold leading-snug">
+                    <p className="line-clamp-2 text-[0.9375rem] font-semibold leading-snug">
                       {ep.n}. {ep.name}
                     </p>
                     {(meta || ep.rating) && (
@@ -627,7 +632,7 @@ function Episodes({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
                     <EpisodeCheck done={done} onClick={() => mark(ep.n, done)} label={`season ${season}, episode ${ep.n}, ${ep.name}`} />
                   )}
                 </div>
-                {ep.overview && <p className="line-clamp-2 px-0.5 text-[13px] leading-relaxed text-ink-2">{ep.overview}</p>}
+                {ep.overview && <Overview text={ep.overview} />}
               </li>
             );
           })}
@@ -639,6 +644,16 @@ function Episodes({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
 }
 
 /** An episode's tick. Once watched, hovering turns the check into a red X: clicking un-watches from here on. */
+// Clamped to two lines; tap to read the rest.
+function Overview({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="block w-full px-0.5 text-start">
+      <p className={cn("text-[0.8125rem] leading-relaxed text-ink-2", !open && "line-clamp-2")}>{text}</p>
+    </button>
+  );
+}
+
 function EpisodeCheck({ done, onClick, label }: { done: boolean; onClick: () => void; label: string }) {
   const [hover, setHover] = useState(false);
   const undo = done && hover;

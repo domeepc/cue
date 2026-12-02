@@ -5,7 +5,7 @@ import { Icon } from "../components/icons";
 import { VerdictIcon } from "../components/Ratings";
 import { NumberTicker } from "../components/magicui/number-ticker";
 import { useRequireSignIn } from "../App";
-import { img } from "../lib/format";
+import { img, plural } from "../lib/format";
 import { useMediaQuery } from "../lib/hooks";
 import { MIN_RATED, persona } from "../lib/persona";
 import { renderStory, shareStory } from "../lib/storyImage";
@@ -23,7 +23,7 @@ const In = ({ d = 0, className, children }: { d?: number; className?: string; ch
     {children}
   </div>
 );
-const Eyebrow = ({ children }: { children: ReactNode }) => <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-white/70">{children}</p>;
+const Eyebrow = ({ children }: { children: ReactNode }) => <p className="text-[0.8125rem] font-semibold uppercase tracking-[0.14em] text-white/70">{children}</p>;
 const Big = ({ children, className = "" }: { children: ReactNode; className?: string }) => (
   <p className={`font-display text-[clamp(3.5rem,14vw,8rem)] font-bold leading-[0.95] tracking-[-0.045em] ${className}`}>{children}</p>
 );
@@ -98,7 +98,7 @@ function buildSlides(w: Stats, country: string, owner?: string): Slide[] {
               <In key={g.label} d={i + 1}>
                 <li className="flex items-baseline gap-4">
                   <span className="font-display text-5xl font-bold text-white/40 tabular-nums">{i + 1}</span>
-                  <span className="font-display text-[clamp(2.5rem,9vw,4.5rem)] font-bold leading-none tracking-[-0.035em]">{g.label}</span>
+                  <span className="font-display text-[clamp(2.5rem,9vw,4.5rem)] font-bold leading-[1.1] tracking-[-0.035em]">{g.label}</span>
                 </li>
               </In>
             ))}
@@ -172,7 +172,7 @@ function buildSlides(w: Stats, country: string, owner?: string): Slide[] {
                     ) : (
                       <span className="block aspect-[2/3] w-full rounded-xl bg-white/15" aria-hidden />
                     )}
-                    <p className="mt-1.5 line-clamp-2 text-xs font-medium leading-tight text-white/85">{s.title}</p>
+                    <p className="mt-1.5 line-clamp-2 text-xs font-medium leading-snug text-white/85">{s.title}</p>
                   </div>
                 ))}
               </div>
@@ -191,7 +191,7 @@ function buildSlides(w: Stats, country: string, owner?: string): Slide[] {
       body: (
         <>
           <In><Eyebrow>{owner ?? "You"}, the critic</Eyebrow></In>
-          <In d={1}><Line>Across {w.rated} rating{w.rated === 1 ? "" : "s"}, {owner ? `${owner} gives` : "you give"} on average</Line></In>
+          <In d={1}><Line>Across {plural(w.rated, "rating")}, {owner ? `${owner} gives` : "you give"} on average</Line></In>
           <In d={2}><Big><NumberTicker value={w.avgRating} decimalPlaces={1} /><span className="text-[0.4em] text-white/60"> / 10</span></Big></In>
           <In d={3}><Line>{verdict}</Line></In>
           {w.topPicks.length > 0 && (
@@ -205,7 +205,7 @@ function buildSlides(w: Stats, country: string, owner?: string): Slide[] {
                     ) : (
                       <span className="block aspect-[2/3] w-full rounded-xl bg-white/15" aria-hidden />
                     )}
-                    <p className="mt-1.5 line-clamp-2 text-xs font-medium leading-tight text-white/85">{s.title}</p>
+                    <p className="mt-1.5 line-clamp-2 text-xs font-medium leading-snug text-white/85">{s.title}</p>
                     <p className="text-xs text-white/60">{s.rating}/10</p>
                   </div>
                 ))}
@@ -222,7 +222,7 @@ function buildSlides(w: Stats, country: string, owner?: string): Slide[] {
       bg: "linear-gradient(135deg, #f2b84b 0%, #f2b84b 49.9%, #ff6b6b 50.1%, #ff6b6b 100%)",
       body: (
         <div className="flex flex-col gap-5 text-[#1a1208]">
-          <In><p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-black/60">Love it or hate it</p></In>
+          <In><p className="text-[0.8125rem] font-semibold uppercase tracking-[0.14em] text-black/60">Love it or hate it</p></In>
           <In d={1}><Big><VerdictIcon verdict="love" className="size-[0.8em]" /> {w.loves}</Big></In>
           <In d={2}><Big><VerdictIcon verdict="hate" className="size-[0.8em]" /> {w.hates}</Big></In>
           <In d={3}>
@@ -253,7 +253,7 @@ function buildSlides(w: Stats, country: string, owner?: string): Slide[] {
                 <span>
                   <span className="block font-display text-2xl font-semibold">{s.name}</span>
                   <span className="text-sm text-white/70">
-                    {s.count} of {owner ? "their" : "your"} show{s.count === 1 ? "" : "s"}
+                    {s.count} of {owner ? "their" : "your"} {s.count === 1 ? "show" : "shows"}
                   </span>
                 </span>
               </In>

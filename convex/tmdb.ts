@@ -55,7 +55,7 @@ const seasonCheck = v.object({ tmdbId: v.number(), latestSeason: v.optional(late
 /** The API key never leaves the server: it lives in Convex env vars and only actions read it. */
 async function tmdb(path: string, params: Record<string, string> = {}) {
   const token = process.env.TMDB_READ_TOKEN;
-  if (!token) throw new ConvexError("Show data is not configured yet.");
+  if (!token) throw new ConvexError("Show data is unavailable right now. Try again in a moment.");
   const url = new URL(`https://api.themoviedb.org/3${path}`);
   url.searchParams.set("language", "en-US");
   for (const [k, val] of Object.entries(params)) url.searchParams.set(k, val);

@@ -3,7 +3,7 @@ import { api } from "../../convex/_generated/api";
 import { useRequireSignIn } from "../App";
 import { Icon } from "../components/icons";
 import { AvatarCircles } from "../components/magicui/avatar-circles";
-import { img, timeAgo } from "../lib/format";
+import { img, plural, timeAgo } from "../lib/format";
 import { Link } from "../lib/router";
 
 type Hub = NonNullable<ReturnType<typeof useQuery<typeof api.shared.hub>>>;
@@ -75,9 +75,9 @@ function Section({ title, cards, empty, mine = false }: { title: string; cards: 
                 <span className="flex items-start justify-between gap-3">
                   <span className="min-w-0">
                     <span className="block truncate text-base font-semibold">{c.name}</span>
-                    <span className="mt-0.5 block truncate text-[13px] text-ink-3">
+                    <span className="mt-0.5 block truncate text-[0.8125rem] text-ink-3">
                       {mine ? "" : `by ${c.owner} · `}
-                      {c.count} show{c.count === 1 ? "" : "s"}
+                      {plural(c.count, "show")}
                     </span>
                   </span>
                   <Icon name={c.access === "edit" ? "pen" : "list"} size={16} className="mt-1 shrink-0 text-ink-3" />

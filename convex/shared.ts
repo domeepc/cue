@@ -154,7 +154,7 @@ export const addShow = mutation({
   args: { token: v.string(), showId: v.id("shows") },
   handler: async (ctx, { token, showId }) => {
     const { userId, list } = await requireEditor(ctx, token);
-    if (!(await ctx.db.get(showId))) throw new ConvexError("Show not found.");
+    if (!(await ctx.db.get(showId))) throw new ConvexError("This show is no longer available. Reload and try again.");
     await join(ctx, userId, list);
     const existing = await ctx.db.query("entries").withIndex("by_list_show", (q) => q.eq("listId", list._id).eq("showId", showId)).unique();
     if (existing) return;

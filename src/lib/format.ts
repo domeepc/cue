@@ -37,7 +37,7 @@ export function nextEpisode(e: { season: number; episode: number }, seasons: num
 
 export function showMeta(s: { type: "tv" | "movie"; seasons?: number[]; runtime?: number; year?: string }) {
   const parts = [s.type === "tv" ? "Series" : "Film"];
-  if (s.type === "tv" && s.seasons?.length) parts.push(`${s.seasons.length} season${s.seasons.length === 1 ? "" : "s"}`);
+  if (s.type === "tv" && s.seasons?.length) parts.push(plural(s.seasons.length, "season"));
   if (s.type === "movie" && s.runtime) parts.push(`${s.runtime} min`);
   if (s.year) parts.push(s.year);
   return parts.join(" · ");
@@ -53,11 +53,14 @@ export function timeAgo(ms: number) {
   return h < 24 ? `${h} h ago` : `${Math.round(h / 24)} d ago`;
 }
 
+/** "1 show", "3 shows". English only, like the rest of the copy. */
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
 /** Turns a Convex error into the message we wrote for users, never a stack trace. */
 export function errorMessage(e: unknown) {
   const data = (e as { data?: unknown })?.data;
   if (typeof data === "string") return data;
-  return "Something went wrong. Try again.";
+  return "Unable to finish that. Check your connection and try again.";
 }
 
 

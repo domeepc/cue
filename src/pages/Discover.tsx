@@ -8,7 +8,7 @@ import { SlidingPill } from "../components/SlidingPill";
 import { Icon } from "../components/icons";
 import { BlurFade } from "../components/magicui/blur-fade";
 import { PosterCard, RatingPill } from "../components/PosterCard";
-import { cn, errorMessage, img } from "../lib/format";
+import { cn, errorMessage, img, plural } from "../lib/format";
 import { useDebounced, useEntriesByShow, useMediaQuery } from "../lib/hooks";
 import { regionName, useRegion } from "../lib/region";
 import { navigate, setSearchParams, useSearchParam } from "../lib/router";
@@ -93,7 +93,7 @@ export function Discover() {
                   setSearchParams({ type: t ? m.id : undefined, genre: t && !genreId(genre, t) ? undefined : genre || undefined });
                 }}
                 className={cn(
-                  "press relative h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors duration-300",
+                  "press relative h-8 rounded-full px-3.5 text-[0.8125rem] font-medium transition-colors duration-300",
                   mode === m.id ? "text-bg" : "text-ink-2 hover:text-ink",
                 )}
               >
@@ -103,7 +103,7 @@ export function Discover() {
           </div>
           {searching ? (
             <p className="text-sm text-ink-3" aria-live="polite">
-              {shows ? `${shows.length} result${shows.length === 1 ? "" : "s"} for “${query}”` : `Searching for “${query}”…`}
+              {shows ? `${plural(shows.length, "result")} for “${query}”` : `Searching for “${query}”…`}
             </p>
           ) : (
             <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filters">
@@ -111,7 +111,7 @@ export function Discover() {
                 <button
                   type="button"
                   onClick={() => setSearchParams(Object.fromEntries(FILTER_KEYS.map((k) => [k, undefined])))}
-                  className="press h-10 rounded-full px-3 text-[13px] font-medium text-ink-3 hover:bg-hover hover:text-ink"
+                  className="press h-10 rounded-full px-3 text-[0.8125rem] font-medium text-ink-3 hover:bg-hover hover:text-ink"
                 >
                   Clear all
                 </button>
@@ -133,7 +133,7 @@ export function Discover() {
                 onClick={() => setSearchParams({ genre: slug || undefined })}
                 className={cn(
                   // The picked chip fades to amber in place (no highlight sliding across the row).
-                  "press relative h-8 shrink-0 rounded-full px-3 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-300",
+                  "press relative h-8 shrink-0 rounded-full px-3 text-[0.8125rem] font-medium transition-[background-color,color,box-shadow] duration-300",
                   genre === slug
                     ? "bg-accent text-bg shadow-[0_0_14px_rgba(242,184,75,0.3)]"
                     : "text-ink-2 ring-1 ring-inset ring-line hover:bg-white/[0.06] hover:text-ink hover:ring-accent/40",
@@ -286,7 +286,7 @@ function Hero({ shows }: { shows?: Doc<"shows">[] }) {
   return (
     <section onPointerMove={onMove} onPointerLeave={reset} className="mb-14 grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_460px] xl:grid-cols-[minmax(0,1fr)_580px]">
       <div className="max-w-3xl">
-        <p className="mb-4 text-[13px] font-semibold uppercase tracking-[0.08em] text-accent">Streaming in {country}</p>
+        <p className="mb-4 text-[0.8125rem] font-semibold uppercase tracking-[0.08em] text-accent">Streaming in {country}</p>
         <h1 className="font-display text-[clamp(2.5rem,5.2vw,4.25rem)] font-semibold leading-[1.02] tracking-[-0.035em] text-balance">
           <span className="sr-only">{HEADLINE}</span>
           {/* Decorative split for the word-by-word reveal; pure CSS so it never waits on JS. */}

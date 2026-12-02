@@ -45,7 +45,7 @@ export const save = mutation({
     const userId = await requireUser(ctx);
     // Anonymous sessions cost nothing to make, so reviews need a real account to keep spam out.
     if ((await ctx.db.get(userId))?.isAnonymous) throw new ConvexError("Create a free account to post reviews.");
-    if (!(await ctx.db.get(showId))) throw new ConvexError("Show not found.");
+    if (!(await ctx.db.get(showId))) throw new ConvexError("This show is no longer available. Reload and try again.");
     const clean = text.trim().replace(/\n{3,}/g, "\n\n");
     if (clean.length < 3 || clean.length > 500) throw new ConvexError("Reviews must be 3–500 characters.");
 

@@ -35,13 +35,27 @@ test("signed-out users and other users cannot touch a list", async () => {
   const [list] = (await asAna.query(api.lists.mine, {}))!;
 
   await expect(t.mutation(api.lists.add, { showId: show })).rejects.toThrow(/Sign in/);
-  await expect(asIvo.query(api.lists.entries, { listId: list._id })).rejects.toThrow(/not found/);
-  await expect(asIvo.mutation(api.lists.rename, { listId: list._id, name: "mine now" })).rejects.toThrow(/not found/);
-  await expect(asIvo.mutation(api.lists.update, { entryId, status: "dropped" })).rejects.toThrow(/not found/);
-  await expect(asIvo.mutation(api.lists.removeEntry, { entryId })).rejects.toThrow(/not found/);
-  await expect(asIvo.mutation(api.lists.setSharing, { listId: list._id, visibility: "link" })).rejects.toThrow(/not found/);
-  await expect(asIvo.mutation(api.lists.add, { showId: show, listId: list._id })).rejects.toThrow(/not found/);
+  await expect(asIvo.query(api.lists.entries, { listId: list._id })).rejects.toThrow(/isn't yours/);
+  await expect(asIvo.mutation(api.lists.rename, { listId: list._id, name: "mine now" })).rejects.toThrow(/isn't yours/);
+  await expect(asIvo.mutation(api.lists.update, { entryId, status: "dropped" })).rejects.toThrow(/isn't yours/);
+  await expect(asIvo.mutation(api.lists.removeEntry, { entryId })).rejects.toThrow(/isn't yours/);
+  await expect(asIvo.mutation(api.lists.setSharing, { listId: list._id, visibility: "link" })).rejects.toThrow(/isn't yours/);
+  await expect(asIvo.mutation(api.lists.add, { showId: show, listId: list._id })).rejects.toThrow(/isn't yours/);
   expect(await asIvo.query(api.lists.myEntries, {})).toEqual([]);
+});
+
+test("undo puts a removed show back with its progress, and only on your own lists", async () => {
+  const { asAna, asIvo, show } = await setup();
+  const entryId = await asAna.mutation(api.lists.add, { showId: show });
+  await asAna.mutation(api.lists.update, { entryId, season: 2, episode: 3, rating: 9 });
+  const removed = await asAna.mutation(api.lists.removeShow, { showId: show });
+  expect(await asAna.query(api.lists.myEntries, {})).toEqual([]);
+
+  await expect(asIvo.mutation(api.lists.restore, { entries: removed })).rejects.toThrow(/isn't yours/);
+  await asAna.mutation(api.lists.restore, { entries: removed });
+  await asAna.mutation(api.lists.restore, { entries: removed }); // a second Undo adds nothing
+  const back = await asAna.query(api.lists.myEntries, {});
+  expect(back.map((e) => [e.status, e.season, e.episode, e.rating])).toEqual([["watching", 2, 3, 9]]);
 });
 
 test("inputs are validated", async () => {

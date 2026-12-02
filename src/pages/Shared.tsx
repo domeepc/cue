@@ -1,11 +1,12 @@
 import { useMutation, useQuery } from "convex/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../../convex/_generated/api";
 import { useEnsureUser } from "../App";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Icon } from "../components/icons";
 import { AvatarCircles } from "../components/magicui/avatar-circles";
 import { BlurFade } from "../components/magicui/blur-fade";
-import { cn, errorMessage, nextEpisode, posterSrcSet } from "../lib/format";
+import { cn, errorMessage, nextEpisode, plural, posterSrcSet } from "../lib/format";
 import { Link, navigate } from "../lib/router";
 
 type View = NonNullable<ReturnType<typeof useQuery<typeof api.shared.view>>>;
@@ -77,7 +78,7 @@ export function Shared({ token }: { token: string }) {
     <main id="main" className="mx-auto max-w-[1360px] gutter pb-20 pt-10 sm:pt-14">
       <div className="mb-10 flex flex-wrap items-end justify-between gap-6">
         <div className="min-w-0">
-          <p className="mb-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-accent">Shared by {data.owner}</p>
+          <p className="mb-3 text-[0.8125rem] font-semibold uppercase tracking-[0.08em] text-accent">Shared by {data.owner}</p>
           <h1 className="font-display text-[clamp(2.5rem,5vw,4rem)] font-semibold leading-[1.02] tracking-[-0.035em] text-balance">{data.name}</h1>
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
             <span className="flex items-center gap-2.5">
@@ -97,7 +98,7 @@ export function Shared({ token }: { token: string }) {
               {editable ? "Everyone can add shows" : "View only"}
             </span>
             <span className="text-sm text-ink-3">
-              {data.entries.length} show{data.entries.length === 1 ? "" : "s"}
+              {plural(data.entries.length, "show")}
             </span>
           </div>
         </div>
@@ -201,6 +202,7 @@ function SharedCard({
   const setWatched = useMutation(api.shared.setWatched);
   const removeShow = useMutation(api.shared.removeShow);
   const [busy, setBusy] = useState(false);
+  const confirmRemove = useRef<HTMLDialogElement>(null);
   const href = `/show/${e.key}`;
   const srcSet = posterSrcSet(e.show.posterPath);
   const seen = e.yours === "finished";
@@ -259,7 +261,7 @@ function SharedCard({
                   ringClassName="ring-[#17171d]"
                 />
                 {finished > 0 && (
-                  <span className="text-[12px] font-semibold tabular-nums text-white">
+                  <span className="text-xs font-semibold tabular-nums text-white">
                     {finished}
                     <span className="sr-only"> watched</span>
                   </span>
@@ -315,7 +317,7 @@ function SharedCard({
             disabled={busy}
             aria-label={`Remove ${e.show.title} from this list`}
             title="Remove from list"
-            onClick={() => run(() => removeShow({ token, showId: e.key }))}
+            onClick={() => confirmRemove.current?.showModal()}
             className="press -mr-1.5 -mt-1 flex size-9 shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-hover hover:text-danger disabled:opacity-60"
           >
             <Icon name="trash" size={16} />
@@ -332,6 +334,16 @@ function SharedCard({
         </p>
       )}
       {line && <p className={cn("px-0.5 text-xs leading-snug text-ink-3", next ? "mt-0.5" : "mt-1.5")}>{line}</p>}
+      {canEdit && (
+        <ConfirmDialog
+          dialog={confirmRemove}
+          title={`Remove “${e.show.title}”?`}
+          body="It comes off this list for everyone who joined."
+          action="Remove show"
+          busyLabel="Removing…"
+          onConfirm={() => removeShow({ token, showId: e.key })}
+        />
+      )}
     </article>
   );
 }

@@ -64,7 +64,7 @@ export function SignInDialog({ ref, reason }: { ref: Ref<HTMLDialogElement>; rea
     }
   };
 
-  const field = "h-12 w-full rounded-xl border border-line-2 bg-sunk px-3.5 text-[15px] text-ink outline-none placeholder:text-ink-3 focus:border-accent";
+  const field = "h-12 w-full rounded-xl border border-line-2 bg-sunk px-3.5 text-[0.9375rem] text-ink outline-none placeholder:text-ink-3 focus:border-accent";
 
   return (
     <dialog
@@ -96,7 +96,7 @@ export function SignInDialog({ ref, reason }: { ref: Ref<HTMLDialogElement>; rea
           onClick={google}
           disabled={busy}
           className={cn(
-            "press flex h-12 items-center justify-center gap-3 rounded-xl border border-line-2 bg-sunk text-[15px] font-semibold text-ink hover:bg-hover",
+            "press flex h-12 items-center justify-center gap-3 rounded-xl border border-line-2 bg-sunk text-[0.9375rem] font-semibold text-ink hover:bg-hover",
             busy && "opacity-60",
           )}
         >
@@ -143,7 +143,7 @@ export function SignInDialog({ ref, reason }: { ref: Ref<HTMLDialogElement>; rea
         <button
           type="submit"
           disabled={busy}
-          className={cn("press mt-1 h-12 rounded-xl bg-accent text-[15px] font-semibold text-bg", busy && "opacity-60")}
+          className={cn("press mt-1 h-12 rounded-xl bg-accent text-[0.9375rem] font-semibold text-bg", busy && "opacity-60")}
         >
           {busy ? "One moment…" : flow === "signIn" ? "Sign in" : "Create account"}
         </button>

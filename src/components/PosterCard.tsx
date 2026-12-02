@@ -6,6 +6,7 @@ import type { Doc } from "../../convex/_generated/dataModel";
 import { useEnsureUser } from "../App";
 import { cn, localToday, posterSrcSet, releaseBadge, scoreColor } from "../lib/format";
 import { Link } from "../lib/router";
+import { toast } from "./Toast";
 
 // Plus, check and X share one shape (two strokes, same number of points), so the path morphs between them.
 const PLUS = "M12 5L12 19M5 12L19 12";
@@ -15,7 +16,7 @@ const X = "M6.5 6.5L17.5 17.5M17.5 6.5L6.5 17.5";
 /** Frosted 32px pill with the score ring and coloured number. 16px radius: place it 6px from a 22px corner. */
 export function RatingPill({ rating, className }: { rating: number; className?: string }) {
   return (
-    <span className={cn("frosted flex h-8 items-center gap-1 rounded-full pl-1.5 pr-2.5 text-[13px] font-semibold tabular-nums", className)}>
+    <span className={cn("frosted flex h-8 items-center gap-1 rounded-full pl-1.5 pr-2.5 text-[0.8125rem] font-semibold tabular-nums", className)}>
       <ScoreRing rating={rating} />
       <span style={{ color: scoreColor(rating) }}>
         <span className="sr-only">Rated </span>
@@ -56,6 +57,7 @@ export function PosterCard({
   const ensureUser = useEnsureUser();
   const add = useMutation(api.lists.add);
   const removeShow = useMutation(api.lists.removeShow);
+  const restore = useMutation(api.lists.restore);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   const [hover, setHover] = useState(false); // mouse only: a tap shouldn't leave the X showing
@@ -65,7 +67,10 @@ export function PosterCard({
   const onToggle = async () => {
     setPending(true);
     try {
-      if (inList) await removeShow({ showId: show._id });
+      if (inList) {
+        const entries = await removeShow({ showId: show._id });
+        toast(`Removed ${show.title} from your lists`, () => restore({ entries }));
+      }
       else {
         await ensureUser(); // no account needed: an anonymous one is made on first use
         await add({ showId: show._id });
@@ -118,7 +123,7 @@ export function PosterCard({
             {badge && (
               <span
                 className={cn(
-                  "absolute left-2 top-2 flex h-6 items-center rounded-full px-2.5 text-[11px] font-bold uppercase tracking-[0.06em]",
+                  "absolute left-2 top-2 flex h-6 items-center rounded-full px-2.5 text-[0.6875rem] font-bold uppercase tracking-[0.06em]",
                   // Dark glass, as on Shared: no gradient up here, so white text on the light .frosted vanishes on bright posters.
                   badge.kind === "new" ? "bg-accent text-bg shadow-[0_0_14px_rgba(242,184,75,0.45)]" : "frosted-dark bg-[rgb(12_12_16/0.8)] text-white",
                 )}

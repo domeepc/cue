@@ -4,8 +4,9 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc } from "../../convex/_generated/dataModel";
 import { useRequireSignIn } from "../App";
-import { cn, compact, errorMessage, scoreColor, timeAgo } from "../lib/format";
+import { cn, compact, errorMessage, plural, scoreColor, timeAgo } from "../lib/format";
 import { Icon } from "./icons";
+import { toast } from "./Toast";
 import { NumberTicker } from "./magicui/number-ticker";
 
 type Verdict = "love" | "hate";
@@ -57,8 +58,8 @@ export function RatingDial({ show }: { show: Doc<"shows"> }) {
           )}
         </svg>
         <span className="absolute inset-0 flex flex-col items-center justify-center" aria-hidden>
-          <NumberTicker key={show._id} value={show.rating} decimalPlaces={1} className="font-display text-[26px] font-semibold leading-none tracking-[-0.02em]" />
-          <span className="mt-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-3">of 10</span>
+          <NumberTicker key={show._id} value={show.rating} decimalPlaces={1} className="font-display text-[1.625rem] font-semibold leading-none tracking-[-0.02em]" />
+          <span className="mt-1 text-[0.6875rem] font-semibold uppercase tracking-[0.1em] text-ink-3">of 10</span>
         </span>
       </div>
       <div className="min-w-0">
@@ -90,7 +91,7 @@ function LoveMeter({ loves, hates, className }: { loves: number; hates: number; 
       <p className="flex justify-between gap-3 text-xs">
         <span className="flex items-center gap-1 font-semibold text-ink"><VerdictIcon verdict="love" size={14} className="text-accent" /> {pct}% loved it</span>
         <span className="text-ink-3">
-          {total} review{total === 1 ? "" : "s"}
+          {plural(total, "review")}
         </span>
       </p>
       <div
@@ -156,7 +157,7 @@ export function Reviews({ show }: { show: Doc<"shows"> }) {
                   aria-pressed={filter === f}
                   onClick={() => setFilter(f as Verdict | undefined)}
                   className={cn(
-                    "press h-9 rounded-full px-3.5 text-[13px] font-medium",
+                    "press h-9 rounded-full px-3.5 text-[0.8125rem] font-medium",
                     filter === f ? "bg-ink text-bg" : "border border-line-2 text-ink-2 hover:bg-hover hover:text-ink hover:border-accent/40",
                   )}
                 >
@@ -273,10 +274,18 @@ function Composer({ show, mine }: { show: Doc<"shows">; mine: Mine }) {
           <button
             type="button"
             disabled={busy}
-            onClick={() => run(() => remove({ showId: show._id }).then(() => (setVerdict(undefined), setText(""))))}
+            onClick={() =>
+              run(async () => {
+                const { verdict, text } = mine;
+                await remove({ showId: show._id });
+                setVerdict(undefined);
+                setText("");
+                toast("Review deleted", () => save({ showId: show._id, verdict, text }));
+              })
+            }
             className="press h-10 rounded-xl px-4 text-sm font-medium text-ink-3 hover:bg-hover hover:text-danger"
           >
-            Delete
+            Delete review
           </button>
         </div>
         {error && (
@@ -301,7 +310,7 @@ function Composer({ show, mine }: { show: Doc<"shows">; mine: Mine }) {
             aria-checked={verdict === v.id}
             onClick={() => setVerdict(v.id)}
             className={cn(
-              "press flex h-14 items-center justify-center gap-2 rounded-2xl border text-[15px] font-semibold",
+              "press flex h-14 items-center justify-center gap-2 rounded-2xl border text-[0.9375rem] font-semibold",
               verdict === v.id ? v.on : "border-line-2 bg-raised text-ink-2 hover:bg-hover hover:text-ink",
             )}
           >
@@ -321,7 +330,7 @@ function Composer({ show, mine }: { show: Doc<"shows">; mine: Mine }) {
           rows={4}
           required
           placeholder={active?.prompt ?? "Pick a side, then tell everyone why. No spoilers, please."}
-          className="resize-y rounded-xl border border-line-2 bg-sunk px-3.5 py-3 text-[15px] font-normal leading-relaxed text-ink outline-none placeholder:text-ink-3 focus:border-accent"
+          className="resize-y rounded-xl border border-line-2 bg-sunk px-3.5 py-3 text-[0.9375rem] font-normal leading-relaxed text-ink outline-none placeholder:text-ink-3 focus:border-accent"
         />
         <span className={cn("self-end text-xs font-normal", length > 480 ? "text-danger" : "text-ink-3")}>{text.length} / 500</span>
       </label>
@@ -334,7 +343,7 @@ function Composer({ show, mine }: { show: Doc<"shows">; mine: Mine }) {
         <button
           type="submit"
           disabled={busy || length < 3}
-          className="press h-12 flex-1 rounded-xl bg-accent text-[15px] font-semibold text-bg disabled:opacity-50"
+          className="press h-12 flex-1 rounded-xl bg-accent text-[0.9375rem] font-semibold text-bg disabled:opacity-50"
         >
           {busy ? "Posting…" : mine ? "Update review" : "Post anonymously"}
         </button>

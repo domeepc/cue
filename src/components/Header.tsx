@@ -130,7 +130,7 @@ const TABS = [
  */
 function TabBar({ path, searchOpen, onSearch }: { path: string; searchOpen: boolean; onSearch: () => void }) {
   const current = searchOpen ? 1 : path === "/" ? 0 : path.startsWith("/lists") ? 2 : path.startsWith("/shared") ? 3 : -1;
-  const tab = "press relative z-10 flex h-14 flex-col items-center justify-center gap-1 rounded-full text-[11px] font-medium";
+  const tab = "press relative z-10 flex h-14 flex-col items-center justify-center gap-1 rounded-full text-[0.6875rem] font-medium";
   return (
     <nav
       aria-label="Main"
@@ -261,7 +261,7 @@ function SearchBox({ inputRef, value, onSearch }: { inputRef: RefObject<HTMLInpu
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         placeholder="Search shows and films"
-        className="h-full min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-3 [&::-webkit-search-cancel-button]:hidden"
+        className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] text-ink outline-none placeholder:text-ink-3 [&::-webkit-search-cancel-button]:hidden"
         style={{ outline: "none" }}
       />
 
@@ -376,7 +376,7 @@ function SearchDrawer({ dialogRef, onClose }: { dialogRef: RefObject<HTMLDialogE
               style={{ outline: "none" }}
             />
           </label>
-          <button type="button" onClick={close} className="press h-11 shrink-0 px-2 text-[15px] font-medium text-accent">
+          <button type="button" onClick={close} className="press h-11 shrink-0 px-2 text-[0.9375rem] font-medium text-accent">
             Cancel
           </button>
         </form>

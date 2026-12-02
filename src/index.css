@@ -27,6 +27,7 @@
     color: var(--color-ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
     color-scheme: dark;
     /* Keep focused and anchored content clear of the sticky header. */
@@ -51,7 +52,7 @@
     touch-action: manipulation; /* no 300 ms tap delay */
   }
   /* Touch screens: iOS zooms into any text field under 16px when it's focused, so none are smaller there.
-     (!important because size utilities like text-[15px] live in a later layer.) Pinch-zoom still works. */
+     (!important because size utilities like text-[0.9375rem] live in a later layer.) Pinch-zoom still works. */
   @media (pointer: coarse) {
     input,
     textarea,

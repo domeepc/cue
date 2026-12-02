@@ -1,5 +1,6 @@
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../../convex/_generated/api";
+import { plural } from "./format";
 
 type Data = FunctionReturnType<typeof api.users.exportData>;
 
@@ -7,7 +8,6 @@ const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 const STATUS: Record<string, string> = { want: "Want to watch", watching: "Watching", finished: "Finished", dropped: "Dropped" };
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 // public/favicon.svg, inlined so it's drawn before the print dialog opens (an <img> might still be loading).
 const LOGO = `<svg class="logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a1f4a"/><stop offset=".55" stop-color="#15121f"/><stop offset="1" stop-color="#09090d"/></linearGradient><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe7ad"/><stop offset=".5" stop-color="#f6bd4f"/><stop offset="1" stop-color="#ea7a30"/></linearGradient></defs><rect width="64" height="64" rx="14.4" fill="url(#b)"/><circle cx="32" cy="32" r="18.56" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="5.44"/><path d="M46.22 20.07A18.56 18.56 0 1 0 46.22 43.93" fill="none" stroke="url(#a)" stroke-width="5.44" stroke-linecap="round"/><path d="M40.13 32 27.97 24.96v14.08z" fill="#fff4df" stroke="#fff4df" stroke-width="3.2" stroke-linejoin="round"/></svg>`;

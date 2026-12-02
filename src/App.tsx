@@ -4,6 +4,7 @@ import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useR
 import { api } from "../convex/_generated/api";
 import { Header } from "./components/Header";
 import { SignInDialog } from "./components/SignInDialog";
+import { Toaster } from "./components/Toast";
 import { useOnline } from "./lib/hooks";
 import { Link, usePathname } from "./lib/router";
 import { takeTransfer } from "./lib/transfer";
@@ -105,6 +106,7 @@ export function App() {
         Skip to content
       </a>
       <Header />
+      <Toaster />
       {!online && (
         <p role="status" className="mx-auto max-w-[1360px] gutter pt-4">
           <span className="block rounded-xl border border-line-2 bg-surface px-4 py-3 text-sm text-ink-2">

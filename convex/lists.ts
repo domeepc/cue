@@ -171,7 +171,7 @@ export const add = mutation({
   args: { showId: v.id("shows"), listId: v.optional(v.id("lists")) },
   handler: async (ctx, { showId, listId }) => {
     const userId = await requireUser(ctx);
-    if (!(await ctx.db.get(showId))) throw new ConvexError("Show not found.");
+    if (!(await ctx.db.get(showId))) throw new ConvexError("This show is no longer available. Reload and try again.");
     if (listId) await requireOwnList(ctx, listId);
     else {
       const first = await ctx.db.query("lists").withIndex("by_owner", (q) => q.eq("ownerId", userId)).first();
@@ -188,7 +188,7 @@ export const add = mutation({
 
 async function requireOwnEntry(ctx: MutationCtx, entryId: Id<"entries">) {
   const entry = await ctx.db.get(entryId);
-  if (!entry) throw new ConvexError("Entry not found.");
+  if (!entry) throw new ConvexError("That show is no longer on this list. Reload to see the latest.");
   await requireOwnList(ctx, entry.listId);
   return entry;
 }
@@ -249,15 +249,44 @@ export const removeShow = mutation({
   args: { showId: v.id("shows") },
   handler: async (ctx, { showId }) => {
     const userId = await requireUser(ctx);
-    for (const e of await ownEntriesForShow(ctx, userId, showId)) await ctx.db.delete(e._id);
+    const removed = await ownEntriesForShow(ctx, userId, showId);
+    for (const e of removed) await ctx.db.delete(e._id);
+    return removed.map(snapshot);
   },
 });
 
 export const removeEntry = mutation({
   args: { entryId: v.id("entries") },
   handler: async (ctx, { entryId }) => {
-    await requireOwnEntry(ctx, entryId);
+    const entry = await requireOwnEntry(ctx, entryId);
     await ctx.db.delete(entryId);
+    return [snapshot(entry)];
+  },
+});
+
+// What a remove hands back so Undo can put the rows back as they were.
+const snapshot = ({ listId, showId, status, season, episode, rating }: Doc<"entries">) => ({ listId, showId, status, season, episode, rating });
+
+/** Undo for removeShow/removeEntry: re-adds the rows, checked as add and update would check them. */
+export const restore = mutation({
+  args: {
+    entries: v.array(
+      v.object({ listId: v.id("lists"), showId: v.id("shows"), status, season: v.number(), episode: v.number(), rating: v.optional(v.number()) }),
+    ),
+  },
+  handler: async (ctx, { entries }) => {
+    for (const e of entries) {
+      await requireOwnList(ctx, e.listId);
+      if (!(await ctx.db.get(e.showId))) throw new ConvexError("This show is no longer available, so it can't be put back.");
+      int(e.season, 1, 200, "Season");
+      int(e.episode, 0, 5000, "Episode");
+      if (e.rating !== undefined) int(e.rating, 1, 10, "Rating");
+      const existing = await ctx.db
+        .query("entries")
+        .withIndex("by_list_show", (q) => q.eq("listId", e.listId).eq("showId", e.showId))
+        .unique();
+      if (!existing) await ctx.db.insert("entries", { ...e, updatedAt: Date.now() });
+    }
   },
 });
 

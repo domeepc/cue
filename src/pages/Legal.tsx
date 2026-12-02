@@ -44,7 +44,7 @@ export function Legal() {
 
   return (
     <main id="main" className="mx-auto max-w-[1360px] gutter pb-24 pt-10 sm:pt-14">
-      <p className="text-[13px] font-semibold uppercase tracking-[0.08em] text-accent">Legal</p>
+      <p className="text-[0.8125rem] font-semibold uppercase tracking-[0.08em] text-accent">Legal</p>
       <h1 className="mt-3 font-display text-[clamp(2.25rem,5vw,3.75rem)] font-semibold leading-[1.02] tracking-[-0.035em]">The fine print, in plain words</h1>
       <p className="mt-4 max-w-2xl text-ink-2">Last updated {UPDATED}. If anything here is unclear, write to <Mail />.</p>
 

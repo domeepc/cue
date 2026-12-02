@@ -1,0 +1,72 @@
+import { AnimatePresence, m } from "motion/react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { errorMessage } from "../lib/format";
+
+type Toast = { id: number; message: string; undo?: () => Promise<unknown> };
+
+let current: Toast | null = null;
+const listeners = new Set<() => void>();
+const set = (t: Toast | null) => {
+  current = t;
+  listeners.forEach((f) => f());
+};
+
+/** Shows one message at the bottom of the screen, replacing any before it. Pass `undo` to offer an Undo button. */
+export function toast(message: string, undo?: () => Promise<unknown>) {
+  set({ id: Date.now(), message, undo });
+}
+
+/** Mounted once in App. The live region stays in the page so screen readers hear each new message. */
+export function Toaster() {
+  const t = useSyncExternalStore(
+    (f) => (listeners.add(f), () => listeners.delete(f)),
+    () => current,
+  );
+  const [paused, setPaused] = useState(false); // held open while hovered or focused, so Undo can't vanish mid-reach
+
+  useEffect(() => {
+    if (!t || paused) return;
+    const timer = setTimeout(() => current?.id === t.id && set(null), 6000);
+    return () => clearTimeout(timer);
+  }, [t, paused]);
+
+  return (
+    <div
+      role="status"
+      className="pointer-events-none fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+92px)] z-50 flex justify-center md:bottom-6"
+    >
+      {/* Rises in from below; a replacing toast pushes the old one out without waiting. Reduced motion keeps only the fade. */}
+      <AnimatePresence mode="popLayout">
+        {t && (
+          <m.div
+            key={t.id}
+            initial={{ opacity: 0, y: 16, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.98, transition: { duration: 0.15 } }}
+            onPointerEnter={() => setPaused(true)}
+            onPointerLeave={() => setPaused(false)}
+            onFocus={() => setPaused(true)}
+            onBlur={() => setPaused(false)}
+            className="panel pointer-events-auto flex max-w-md items-center gap-3 rounded-2xl border border-line-2 py-2 pl-4 pr-2 text-sm shadow-2xl"
+          >
+            <span className="min-w-0 py-1.5">{t.message}</span>
+            {t.undo && (
+              <button
+                type="button"
+                onClick={() => {
+                  const undo = t.undo!;
+                  set(null);
+                  setPaused(false);
+                  undo().catch((e) => toast(errorMessage(e)));
+                }}
+                className="press h-9 shrink-0 rounded-xl px-3 font-semibold text-accent hover:bg-hover"
+              >
+                Undo
+              </button>
+            )}
+          </m.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
