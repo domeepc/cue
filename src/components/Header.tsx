@@ -1,5 +1,5 @@
 import { useAuthActions } from "@convex-dev/auth/react";
-import { useAction, useConvexAuth, useQuery } from "convex/react";
+import { useAction, useConvex, useConvexAuth, useQuery } from "convex/react";
 import { AnimatePresence, m } from "motion/react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
 import { api } from "../../convex/_generated/api";
@@ -502,6 +502,29 @@ function AccountMenu({ name }: { name: string }) {
     };
   }, [open]);
 
+  const convex = useConvex();
+  const [exporting, setExporting] = useState<"busy" | "failed">();
+  // A copy of everything Cue stores about you (GDPR) as a readable page; the print dialog saves it as a PDF.
+  const download = async () => {
+    // Open the tab inside the click, or popup blockers stop it once the data has loaded.
+    const tab = window.open("", "_blank");
+    if (!tab) return setExporting("failed");
+    tab.document.title = "Preparing your Cue data…";
+    setExporting("busy");
+    try {
+      const [data, { dataReportHtml }] = await Promise.all([convex.query(api.users.exportData, {}), import("../lib/dataReport")]);
+      tab.document.open();
+      tab.document.write(dataReportHtml(data));
+      tab.document.close();
+      tab.focus();
+      tab.print();
+      setExporting(undefined);
+    } catch {
+      tab.close();
+      setExporting("failed");
+    }
+  };
+
   const item = "press flex h-10 w-full items-center gap-2.5 rounded-[calc(16px-6px-1px)] px-3 text-sm hover:bg-hover";
   return (
     <div ref={root} className="relative">
@@ -529,6 +552,10 @@ function AccountMenu({ name }: { name: string }) {
           <button type="button" onClick={() => void signOut()} className={cn(item, "text-ink")}>
             <Icon name="logout" size={18} />
             Sign out
+          </button>
+          <button type="button" onClick={() => void download()} disabled={exporting === "busy"} className={cn(item, "text-ink disabled:opacity-60")}>
+            <Icon name="download" size={18} />
+            {exporting === "busy" ? "Preparing…" : exporting === "failed" ? "Failed. Try again" : "My data (PDF)"}
           </button>
           <button
             type="button"

@@ -106,6 +106,68 @@ export const deleteAccount = mutation({
   },
 });
 
+/**
+ * Everything Cue stores about the signed-in user, for a GDPR copy (Art. 15/20). Leaves out secrets: password hashes,
+ * sessions and share or Wrapped link tokens, which are keys rather than data about the person.
+ */
+export const exportData = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await requireUser(ctx);
+    const user = (await ctx.db.get(me))!;
+    const title = async (id: Id<"shows">) => {
+      const s = await ctx.db.get(id);
+      return s ? { title: s.title, type: s.type, tmdbId: s.tmdbId } : { title: "(removed show)" };
+    };
+    const signIns = await ctx.db.query("authAccounts").withIndex("userIdAndProvider", (q) => q.eq("userId", me)).take(BATCH);
+    const lists = await ctx.db.query("lists").withIndex("by_owner", (q) => q.eq("ownerId", me)).take(MAX_LISTS * 2);
+    const follows = await ctx.db.query("follows").withIndex("by_user", (q) => q.eq("userId", me)).take(BATCH);
+    const reviews = await ctx.db.query("reviews").withIndex("by_user", (q) => q.eq("userId", me)).take(BATCH);
+    const iso = (t: number) => new Date(t).toISOString();
+    return {
+      exportedAt: iso(Date.now()),
+      account: {
+        name: user.name ?? null,
+        email: user.email ?? null,
+        anonymous: user.isAnonymous === true,
+        createdAt: iso(user._creationTime),
+        signInMethods: signIns.map((a) => a.provider),
+      },
+      lists: await Promise.all(
+        lists.map(async (l) => ({
+          name: l.name,
+          createdAt: iso(l._creationTime),
+          visibility: l.visibility,
+          access: l.access ?? "view",
+          sharing: { showProgress: l.showProgress, showRatings: l.showRatings, includeDropped: l.includeDropped },
+          members: (await ctx.db.query("follows").withIndex("by_list", (q) => q.eq("listId", l._id)).take(BATCH)).length,
+          shows: await Promise.all(
+            (await ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", l._id)).take(BATCH)).map(async (e) => ({
+              ...(await title(e.showId)),
+              status: e.status,
+              season: e.season,
+              episode: e.episode,
+              rating: e.rating ?? null,
+              updatedAt: iso(e.updatedAt),
+            })),
+          ),
+        })),
+      ),
+      followedLists: await Promise.all(
+        follows.map(async (f) => {
+          const l = await ctx.db.get(f.listId);
+          const owner = l ? await ctx.db.get(l.ownerId) : null;
+          return { name: l?.name ?? "(deleted list)", owner: owner?.name ?? null, followedAt: iso(f._creationTime) };
+        }),
+      ),
+      reviews: await Promise.all(
+        reviews.map(async (r) => ({ ...(await title(r.showId)), verdict: r.verdict, text: r.text, updatedAt: iso(r.updatedAt) })),
+      ),
+      wrappedLinkOn: !!(await ctx.db.query("wrappedLinks").withIndex("by_user", (q) => q.eq("userId", me)).unique()),
+    };
+  },
+});
+
 /** Removes a user with its sign-in sessions, refresh tokens and accounts. */
 async function deleteAuthUser(ctx: MutationCtx, userId: Id<"users">) {
   for (const s of await ctx.db.query("authSessions").withIndex("userId", (q) => q.eq("userId", userId)).take(BATCH)) {

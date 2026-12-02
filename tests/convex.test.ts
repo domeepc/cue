@@ -386,3 +386,21 @@ test("jumping to a later season of a show you only wanted to watch switches it t
   await asAna.mutation(api.lists.update, { entryId, season: 2, episode: 0 });
   expect(await status()).toBe("watching");
 });
+
+test("a data export has the person's lists, ratings and reviews, and no link tokens", async () => {
+  const { asAna, asIvo, show } = await setup();
+  const entryId = await asAna.mutation(api.lists.add, { showId: show });
+  await asAna.mutation(api.lists.update, { entryId, status: "watching", season: 1, episode: 3, rating: 9 });
+  await asAna.mutation(api.reviews.save, { showId: show, verdict: "love", text: "Couldn't stop watching." });
+  await asIvo.mutation(api.lists.add, { showId: show });
+
+  const data = await asAna.query(api.users.exportData, {});
+  expect(data.account).toMatchObject({ name: "Ana", email: "ana@example.com" });
+  expect(data.lists).toHaveLength(1);
+  expect(data.lists[0].shows).toEqual([expect.objectContaining({ title: "Overclock", status: "watching", episode: 3, rating: 9 })]);
+  expect(data.reviews).toEqual([expect.objectContaining({ title: "Overclock", verdict: "love", text: "Couldn't stop watching." })]);
+  const json = JSON.stringify(data);
+  expect(json).not.toContain("ivo@example.com");
+  expect(json).not.toMatch(/token/i);
+  await expect(asIvo.query(api.users.exportData, {}).then((d) => d.account.email)).resolves.toBe("ivo@example.com");
+});

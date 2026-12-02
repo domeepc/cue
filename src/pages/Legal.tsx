@@ -231,7 +231,7 @@ export function Legal() {
             <H3>Your rights</H3>
             <P>
               Under the GDPR you can ask to see the data we hold about you, correct it, delete it, receive a copy in a portable format, or object to how we
-              use it. Email <Mail /> and we'll answer within one month. If you think we've mishandled your data, you can complain to the Croatian
+              use it. For a copy, choose My data (PDF) in the account menu: it opens everything Cue stores about you as a page you can save as a PDF. For anything else, email <Mail /> and we'll answer within one month. If you think we've mishandled your data, you can complain to the Croatian
               data protection authority,{" "}
               <A href="https://azop.hr/">AZOP (Agencija za zaštitu osobnih podataka)</A>, or the authority in your own EU country.
             </P>

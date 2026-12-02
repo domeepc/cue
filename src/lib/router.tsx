@@ -19,6 +19,9 @@ if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 let restoring = 0;
 const stopRestoring = () => cancelAnimationFrame(restoring);
 addEventListener("popstate", () => {
+  // A plain #section link (Legal's contents, the skip link) also fires popstate, with no state of ours: leave that
+  // scroll to the browser, or the restore below would pull the page back to the top.
+  if (history.state === null && location.hash) return;
   const y = history.state?.scroll ?? 0;
   const until = Date.now() + 2000;
   const step = () => {
