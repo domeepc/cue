@@ -6,6 +6,8 @@ import { NumberTicker } from "../components/magicui/number-ticker";
 import { useRequireSignIn } from "../App";
 import { img } from "../lib/format";
 import { useMediaQuery } from "../lib/hooks";
+import { MIN_RATED, persona } from "../lib/persona";
+import { renderStory, shareStory } from "../lib/storyImage";
 import { regionName, useRegion } from "../lib/region";
 import { goBack, Link } from "../lib/router";
 
@@ -13,17 +15,6 @@ type Stats = NonNullable<ReturnType<typeof useQuery<typeof api.stats.wrapped>>>;
 type Slide = { bg: string; body: ReactNode };
 
 const SLIDE_MS = 6500;
-
-/** A watcher "personality" from the stats, checked from most to least specific. */
-function persona(w: Stats): [emoji: string, title: string, line: string] {
-  if (w.episodes >= 300) return ["🧙", "Binge Wizard", "Whole seasons fall like dominoes."];
-  if (w.finishedFilms >= 5 && w.finishedFilms > w.finishedSeries * 2) return ["🎬", "Film Buff", "Two hours, one story, no cliffhangers. Tidy."];
-  if (w.avgRating !== null && w.rated >= 3 && w.avgRating < 6) return ["🧐", "Tough Critic", "Hard to impress, impossible to fool."];
-  if (w.avgRating !== null && w.rated >= 3 && w.avgRating >= 8.5) return ["🥰", "Big Softie", "If it's on, it's a favourite. We love that."];
-  if (w.dropped >= 3) return ["🚪", "Quick Quitter", "Life's too short for a boring second episode."];
-  if (w.tracked >= 20 && w.episodes < 50) return ["📚", "The Collector", "The list is the hobby. Watching is a bonus."];
-  return ["🍿", "Comfort Watcher", "Knows what they like, and likes it a lot."];
-}
 
 /** Each line rises in after the one before (CSS, so it replays whenever a slide mounts). */
 const In = ({ d = 0, className, children }: { d?: number; className?: string; children: ReactNode }) => (
@@ -42,7 +33,7 @@ function buildSlides(w: Stats, country: string, owner?: string): Slide[] {
   const your = owner ? `${owner}'s` : "Your";
   const hours = Math.round(w.minutes / 60);
   const days = (w.minutes / 1440).toFixed(1);
-  const [emoji, title, line] = persona(w);
+  const { emoji, title, line } = persona(w);
   const slides: Slide[] = [
     {
       bg: "radial-gradient(120% 80% at 20% 10%, #6d3df5 0%, transparent 60%), radial-gradient(90% 70% at 90% 90%, #f2b84b 0%, transparent 55%), #120d24",
@@ -111,7 +102,10 @@ function buildSlides(w: Stats, country: string, owner?: string): Slide[] {
               </In>
             ))}
           </ol>
-          <In d={w.topGenres.length + 1}><Line>{w.topGenres[0].label} came up in {w.topGenres[0].count} of {owner ? "their" : "your"} shows. Very on brand.</Line></In>
+          <In d={w.topGenres.length + 1}><Line>
+                {w.topGenres[0].label} came up in {w.topGenres[0].count} of {owner ? "their" : "your"} shows
+                {w.genreCount > 3 ? `, out of ${w.genreCount} genres in all` : ""}. Very on brand.
+              </Line></In>
         </>
       ),
     });
@@ -130,7 +124,66 @@ function buildSlides(w: Stats, country: string, owner?: string): Slide[] {
     });
   }
 
-  if (w.rated > 0 && w.avgRating !== null) {
+  const finished = w.finishedSeries + w.finishedFilms;
+  const started = finished + w.watching + w.dropped;
+  if (started >= 2) {
+    const parts = [
+      { label: "Finished", n: finished, color: "#9be38a" },
+      { label: "Watching", n: w.watching, color: "#f2b84b" },
+      { label: "Dropped", n: w.dropped, color: "#ff8a80" },
+    ].filter((p) => p.n > 0);
+    slides.push({
+      bg: "radial-gradient(110% 80% at 0% 0%, #1f8f5f 0%, transparent 55%), radial-gradient(90% 70% at 100% 100%, #f2b84b 0%, transparent 60%), #0b1a12",
+      body: (
+        <>
+          <In><Eyebrow>{your} follow-through</Eyebrow></In>
+          <In d={1}><Line>Of the {started} shows {owner ? `${owner} started` : "you started"}, {owner ? "they" : "you"} finished</Line></In>
+          <In d={2}>
+            <Big>
+              <NumberTicker value={finished} />
+              <span className="text-[0.4em] text-white/60"> / {started}</span>
+            </Big>
+          </In>
+          <In d={3}><Line>That's {Math.round((finished / started) * 100)}% seen through to the end.</Line></In>
+          <In d={4} className="flex max-w-md flex-col gap-2.5">
+            <div className="flex h-3 overflow-hidden rounded-full bg-white/15" aria-hidden>
+              {parts.map((p) => (
+                <span key={p.label} style={{ flexGrow: p.n, background: p.color }} />
+              ))}
+            </div>
+            <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-white/85">
+              {parts.map((p) => (
+                <span key={p.label} className="flex items-center gap-1.5">
+                  <span className="size-2.5 rounded-full" style={{ background: p.color }} aria-hidden />
+                  {p.n} {p.label.toLowerCase()}
+                </span>
+              ))}
+            </p>
+          </In>
+          {w.watchingNow.length > 0 && (
+            <In d={5} className="flex flex-col gap-2">
+              <p className="text-sm font-semibold text-white/75">On the go right now</p>
+              <div className="flex gap-3">
+                {w.watchingNow.map((s) => (
+                  <div key={s.title} className="w-20">
+                    {s.posterPath ? (
+                      <img src={img(s.posterPath, "w185")} alt="" width={80} height={120} className="h-[120px] w-20 rounded-[10px] object-cover shadow-lg" />
+                    ) : (
+                      <span className="block h-[120px] w-20 rounded-[10px] bg-white/15" aria-hidden />
+                    )}
+                    <p className="mt-1.5 line-clamp-2 text-xs font-medium leading-tight text-white/85">{s.title}</p>
+                  </div>
+                ))}
+              </div>
+            </In>
+          )}
+        </>
+      ),
+    });
+  }
+
+  // The critic slide needs enough ratings to mean something.
+  if (w.rated >= MIN_RATED && w.avgRating !== null) {
     const verdict = w.avgRating >= 8.5 ? "Generous! Sees the best in everything." : w.avgRating >= 7 ? "Fair but warm. Shows want that approval." : w.avgRating >= 5.5 ? "Balanced. Calls it like it is." : "Ruthless. Showrunners fear you.";
     slides.push({
       bg: "radial-gradient(100% 80% at 100% 0%, #f2b84b 0%, transparent 55%), radial-gradient(90% 70% at 0% 100%, #a64bf2 0%, transparent 60%), #1c1208",
@@ -212,6 +265,7 @@ function Summary({ w, persona: [emoji, title, line], hours, owner }: { w: Stats;
   const share = useMutation(api.stats.share);
   const unshare = useMutation(api.stats.unshare);
   const [copied, setCopied] = useState(false);
+  const [story, setStory] = useState<"idle" | "making" | "shared" | "downloaded" | "failed">("idle");
 
   // Own Wrapped: get (or make) this user's link, then the share sheet, or copy it where there's none.
   const shareLink = async () => {
@@ -233,7 +287,26 @@ function Summary({ w, persona: [emoji, title, line], hours, owner }: { w: Stats;
     ["Hours", hours.toLocaleString()],
     ["Finished", (w.finishedSeries + w.finishedFilms).toLocaleString()],
     ["Top genre", w.topGenres[0]?.label ?? "—"],
-  ];
+  ] as const;
+
+  // A 1080×1920 image of this card for an Instagram story, via the share sheet (or a download on desktop).
+  const shareToStory = async () => {
+    setStory("making");
+    try {
+      const blob = await renderStory({
+        emoji,
+        title,
+        line,
+        tiles: [...tiles],
+        genres: w.topGenres.map((g) => g.label),
+        poster: img(w.mostBinged?.posterPath ?? w.favorite?.posterPath, "w342"),
+      });
+      const result = await shareStory(blob);
+      setStory(result === "cancelled" ? "idle" : result);
+    } catch {
+      setStory("failed");
+    }
+  };
   return (
     <>
       <In><Eyebrow>{owner ? `${owner}'s` : "Your"} watcher personality</Eyebrow></In>
@@ -264,16 +337,36 @@ function Summary({ w, persona: [emoji, title, line], hours, owner }: { w: Stats;
             <button
               type="button"
               data-no-advance
+              onClick={shareToStory}
+              disabled={story === "making"}
+              // Instagram's gradient, with dark text kept off it: white on the deeper end clears 4.5:1.
+              className="press flex h-11 items-center gap-2 rounded-full bg-[linear-gradient(45deg,#d1206f_0%,#b0279d_55%,#6a3fd8_100%)] px-5 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(176,39,157,0.45)] hover:brightness-110 disabled:opacity-70"
+            >
+              <InstagramGlyph />
+              {story === "making" ? "Making your story…" : "Share to Instagram story"}
+            </button>
+            <button
+              type="button"
+              data-no-advance
               onClick={shareLink}
               className="press flex h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-[#120d24] hover:bg-white/90"
             >
               <Icon name="share" size={18} />
-              {copied ? "Link copied!" : "Share my Wrapped"}
+              {copied ? "Link copied!" : "Share link"}
             </button>
             <button type="button" data-no-advance onClick={() => goBack("/lists")} className="press frosted h-11 rounded-full px-5 text-sm font-semibold hover:bg-white/20">
               Done
             </button>
           </div>
+          {story !== "idle" && story !== "making" && (
+            <p data-no-advance role="status" className="text-xs text-white/85">
+              {story === "shared"
+                ? "Sent. In Instagram, choose Story to post it."
+                : story === "downloaded"
+                  ? "Image saved. Open Instagram, start a story and pick it from your photos."
+                  : "Couldn't make the image. Try again."}
+            </p>
+          )}
           {myLink && (
             <p data-no-advance className="text-xs text-white/70">
               Anyone with your link can see these stats (not your lists).{" "}
@@ -468,5 +561,16 @@ export function Wrapped({ token }: { token?: string }) {
         </button>
       </div>
     </main>
+  );
+}
+
+/** Instagram's camera outline, drawn here rather than loading their logo. */
+function InstagramGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden>
+      <rect x="3" y="3" width="18" height="18" rx="5" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="17.5" cy="6.5" r="0.9" fill="currentColor" stroke="none" />
+    </svg>
   );
 }

@@ -190,3 +190,18 @@ test("a Wrapped link shows the owner's first name and stats to anyone, until it'
   expect(await t.query(api.stats.shared, { token })).toBeNull();
   expect(await t.query(api.stats.shared, { token: "../../nope" })).toBeNull();
 });
+
+test("wrapped counts shows in progress, the newest first, and how many genres", async () => {
+  const { t, asAna, show } = await setup();
+  const film = await t.run((ctx) =>
+    ctx.db.insert("shows", { tmdbId: 3, type: "movie", title: "Later", overview: "", rating: 7, voteCount: 50, genres: [27, 35] }),
+  );
+  const a = await asAna.mutation(api.lists.add, { showId: show });
+  const b = await asAna.mutation(api.lists.add, { showId: film });
+  await asAna.mutation(api.lists.update, { entryId: a, status: "watching", season: 1, episode: 2 });
+  await asAna.mutation(api.lists.update, { entryId: b, status: "watching" });
+  await t.run((ctx) => ctx.db.patch(b, { updatedAt: Date.now() + 1000 })); // the film is the newer change
+  const w = (await asAna.query(api.stats.wrapped, {}))!;
+  expect([w.watching, w.genreCount]).toEqual([2, 2]);
+  expect(w.watchingNow.map((s) => s.title)).toEqual(["Later", "Overclock"]);
+});
