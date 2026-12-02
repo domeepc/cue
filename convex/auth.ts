@@ -1,3 +1,4 @@
+import Google from "@auth/core/providers/google";
 import { Anonymous } from "@convex-dev/auth/providers/Anonymous";
 import { Password } from "@convex-dev/auth/providers/Password";
 import { convexAuth } from "@convex-dev/auth/server";
@@ -7,6 +8,16 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
   providers: [
     // Lets people keep lists without signing up; convex/users.ts moves them over when they do.
     Anonymous,
+    // Reads AUTH_GOOGLE_ID and AUTH_GOOGLE_SECRET from the Convex env.
+    Google({
+      // Keep only what Cue uses: no profile picture. An account links to an existing one only
+      // through a verified email, so password accounts (unverified) stay separate.
+      profile(p) {
+        const email = String(p.email ?? "").trim().toLowerCase();
+        const name = String(p.name ?? "").trim().slice(0, 40);
+        return { id: p.sub, email, name: name || email.split("@")[0], emailVerified: p.email_verified === true };
+      },
+    }),
     // Default Password checks enforce 8+ characters; passwords are hashed with Scrypt.
     Password({
       profile(params): { email: string; [key: string]: string } {
