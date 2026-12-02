@@ -165,11 +165,11 @@ function buildSlides(w: Stats, country: string, owner?: string): Slide[] {
               <p className="text-sm font-semibold text-white/75">On the go right now</p>
               <div className="flex gap-3">
                 {w.watchingNow.map((s) => (
-                  <div key={s.title} className="w-20">
+                  <div key={s.title} className="min-w-0 max-w-36 flex-1">
                     {s.posterPath ? (
-                      <img src={img(s.posterPath, "w185")} alt="" width={80} height={120} className="h-[120px] w-20 rounded-[10px] object-cover shadow-lg" />
+                      <img src={img(s.posterPath, "w342")} alt="" width={144} height={216} className="aspect-[2/3] w-full rounded-xl object-cover shadow-lg" />
                     ) : (
-                      <span className="block h-[120px] w-20 rounded-[10px] bg-white/15" aria-hidden />
+                      <span className="block aspect-[2/3] w-full rounded-xl bg-white/15" aria-hidden />
                     )}
                     <p className="mt-1.5 line-clamp-2 text-xs font-medium leading-tight text-white/85">{s.title}</p>
                   </div>
@@ -193,12 +193,22 @@ function buildSlides(w: Stats, country: string, owner?: string): Slide[] {
           <In d={1}><Line>Across {w.rated} rating{w.rated === 1 ? "" : "s"}, {owner ? `${owner} gives` : "you give"} on average</Line></In>
           <In d={2}><Big><NumberTicker value={w.avgRating} decimalPlaces={1} /><span className="text-[0.4em] text-white/60"> / 10</span></Big></In>
           <In d={3}><Line>{verdict}</Line></In>
-          {w.favorite && (
-            <In d={4} className="mt-2 flex items-center gap-4">
-              {w.favorite.posterPath && <img src={img(w.favorite.posterPath, "w185")} alt="" width={56} height={84} className="h-[84px] w-14 rounded-[10px] object-cover shadow-lg" />}
-              <p className="text-white/85">
-                Top pick: <strong>{w.favorite.title}</strong> ({w.favorite.rating}/10)
-              </p>
+          {w.topPicks.length > 0 && (
+            <In d={4} className="flex flex-col gap-2">
+              <p className="text-sm font-semibold text-white/75">Top pick{w.topPicks.length === 1 ? "" : "s"}</p>
+              <div className="flex gap-3">
+                {w.topPicks.map((s) => (
+                  <div key={s.title} className="w-24 sm:w-28">
+                    {s.posterPath ? (
+                      <img src={img(s.posterPath, "w185")} alt="" width={112} height={168} className="aspect-[2/3] w-full rounded-xl object-cover shadow-lg" />
+                    ) : (
+                      <span className="block aspect-[2/3] w-full rounded-xl bg-white/15" aria-hidden />
+                    )}
+                    <p className="mt-1.5 line-clamp-2 text-xs font-medium leading-tight text-white/85">{s.title}</p>
+                    <p className="text-xs text-white/60">{s.rating}/10</p>
+                  </div>
+                ))}
+              </div>
             </In>
           )}
         </>
@@ -210,7 +220,7 @@ function buildSlides(w: Stats, country: string, owner?: string): Slide[] {
     slides.push({
       bg: "linear-gradient(135deg, #f2b84b 0%, #f2b84b 49.9%, #ff6b6b 50.1%, #ff6b6b 100%)",
       body: (
-        <div className="text-[#1a1208]">
+        <div className="flex flex-col gap-5 text-[#1a1208]">
           <In><p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-black/60">Love it or hate it</p></In>
           <In d={1}><Big>💛 {w.loves}</Big></In>
           <In d={2}><Big>💔 {w.hates}</Big></In>
@@ -299,7 +309,7 @@ function Summary({ w, persona: [emoji, title, line], hours, owner }: { w: Stats;
         line,
         tiles: [...tiles],
         genres: w.topGenres.map((g) => g.label),
-        poster: img(w.mostBinged?.posterPath ?? w.favorite?.posterPath, "w342"),
+        poster: img(w.mostBinged?.posterPath ?? w.topPicks[0]?.posterPath, "w342"),
       });
       const result = await shareStory(blob);
       setStory(result === "cancelled" ? "idle" : result);

@@ -102,7 +102,7 @@ async function computeWrapped(ctx: QueryCtx, userId: Id<"users">, region: string
     let episodes = 0, minutes = 0, series = 0, films = 0, finishedSeries = 0, finishedFilms = 0, dropped = 0;
     const watching: { title: string; posterPath?: string; at: number }[] = [];
     let mostBinged: { title: string; posterPath?: string; backdropPath?: string; episodes: number } | null = null;
-    let favorite: { title: string; posterPath?: string; rating: number } | null = null;
+    const rated: { title: string; posterPath?: string; rating: number }[] = [];
     const ratings: number[] = [];
     const genres = new Map<string, { label: string; count: number }>();
     const decades = new Map<string, { label: string; count: number }>();
@@ -131,7 +131,7 @@ async function computeWrapped(ctx: QueryCtx, userId: Id<"users">, region: string
       }
       if (e.rating) {
         ratings.push(e.rating);
-        if (!favorite || e.rating > favorite.rating) favorite = { title: show.title, posterPath: show.posterPath, rating: e.rating };
+        rated.push({ title: show.title, posterPath: show.posterPath, rating: e.rating });
       }
       for (const id of new Set((show.genres ?? []).map((g) => genreLabel(g, show.type)).filter(Boolean) as string[])) {
         genres.set(id, { label: id, count: (genres.get(id)?.count ?? 0) + 1 });
@@ -159,7 +159,8 @@ async function computeWrapped(ctx: QueryCtx, userId: Id<"users">, region: string
       episodes,
       minutes,
       mostBinged,
-      favorite,
+      // Highest rated first; the sort is stable, so ties keep list order.
+      topPicks: rated.sort((a, b) => b.rating - a.rating).slice(0, 3),
       avgRating: ratings.length ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10 : null,
       rated: ratings.length,
       topGenres: top(genres, 3),
