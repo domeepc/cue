@@ -5,7 +5,7 @@ import { discoverParams, genreId, genreLabel, interleave, mapDetails, mapItem, m
 test("mapItem maps tv and movie, drops people and junk", () => {
   assert.deepEqual(
     mapItem({ media_type: "tv", id: 1, name: "Show", first_air_date: "2024-05-01", poster_path: "/p.jpg", vote_average: 8.66, vote_count: 10, overview: "o" }),
-    { tmdbId: 1, type: "tv", title: "Show", year: "2024", posterPath: "/p.jpg", backdropPath: undefined, overview: "o", rating: 8.7, voteCount: 10, genres: [] },
+    { tmdbId: 1, type: "tv", title: "Show", year: "2024", releaseDate: "2024-05-01", posterPath: "/p.jpg", backdropPath: undefined, overview: "o", rating: 8.7, voteCount: 10, genres: [] },
   );
   assert.equal(mapItem({ id: 2, title: "Film" }, "movie")?.type, "movie");
   assert.equal(mapItem({ media_type: "person", id: 3, name: "X" }), null);
@@ -139,4 +139,16 @@ test("mapSeason keeps an episode's rating only once it has 5 votes", () => {
     { episode_number: 2, name: "B", vote_average: 9, vote_count: 2 },
   ] });
   assert.deepEqual(eps.map((e) => e.rating), [8.5, undefined]);
+});
+
+test("mapLatestSeason finds the newest season and its premiere", async () => {
+  const { mapLatestSeason } = await import("../convex/tmdbMap.ts");
+  const seasons = [{ season_number: 0, air_date: "2020-01-01" }, { season_number: 1, air_date: "2021-03-01" }, { season_number: 2, air_date: "2027-01-10" }];
+  assert.deepEqual(mapLatestSeason({ seasons }), { n: 2, airDate: "2027-01-10" });
+  // Announced, no date on the season: the next episode's date fills in when it opens that season.
+  const undated = [{ season_number: 1, air_date: "2021-03-01" }, { season_number: 2, air_date: null }];
+  assert.deepEqual(mapLatestSeason({ seasons: undated }), { n: 2 });
+  assert.deepEqual(mapLatestSeason({ seasons: undated, next_episode_to_air: { season_number: 2, episode_number: 1, air_date: "2027-02-02" } }), { n: 2, airDate: "2027-02-02" });
+  assert.equal(mapLatestSeason({ seasons: undated, status: "Ended" }), undefined);
+  assert.equal(mapLatestSeason({ seasons: [] }), undefined);
 });

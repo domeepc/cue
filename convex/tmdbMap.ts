@@ -6,6 +6,7 @@ export type ShowFields = {
   type: ShowType;
   title: string;
   year?: string;
+  releaseDate?: string; // YYYY-MM-DD: a film's release, a series' first episode
   posterPath?: string;
   backdropPath?: string;
   overview: string;
@@ -17,6 +18,7 @@ export type ShowFields = {
 const str = (x: unknown) => (typeof x === "string" && x.length > 0 ? x : undefined);
 const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : 0);
 // TMDB image paths look like "/abc123.jpg"; anything else is dropped so it can't become a URL elsewhere.
+const isoDate = (x: unknown) => str(x)?.match(/^\d{4}-\d{2}-\d{2}$/)?.[0];
 const imgPath = (x: unknown) => (typeof x === "string" && /^\/[\w.-]+$/.test(x) ? x : undefined);
 
 /** Maps a search/trending item. Returns null for people and malformed items. */
@@ -31,6 +33,7 @@ export function mapItem(raw: any, fallbackType?: ShowType): ShowFields | null {
     type,
     title: title.slice(0, 200),
     year: date?.slice(0, 4),
+    releaseDate: isoDate(date),
     posterPath: imgPath(raw.poster_path),
     backdropPath: imgPath(raw.backdrop_path),
     overview: (str(raw.overview) ?? "").slice(0, 2000),
@@ -84,6 +87,23 @@ export function mapRegions(results: any) {
   return out;
 }
 
+export type LatestSeason = { n: number; airDate?: string };
+
+/**
+ * A series' newest season (TMDB numbering) and its premiere date, from a /tv/{id} response. An announced season
+ * often has no date yet; on a show that has ended, an undated season is a leftover, so there is none.
+ */
+export function mapLatestSeason(raw: any): LatestSeason | undefined {
+  const seasons = (Array.isArray(raw?.seasons) ? raw.seasons : []).filter((s: any) => Number.isInteger(s?.season_number) && s.season_number > 0);
+  const last = seasons.sort((a: any, b: any) => b.season_number - a.season_number)[0];
+  if (!last) return undefined;
+  const next = raw?.next_episode_to_air;
+  const premiere = next?.season_number === last.season_number && next?.episode_number === 1 ? isoDate(next.air_date) : undefined;
+  const airDate = isoDate(last.air_date) ?? premiere;
+  if (!airDate && /^(ended|canceled)$/i.test(str(raw?.status) ?? "")) return undefined;
+  return airDate ? { n: last.season_number, airDate } : { n: last.season_number };
+}
+
 /** Details response (with append_to_response=watch/providers) → fields to patch onto the cached show. */
 export function mapDetails(raw: any, type: ShowType) {
   const seasons =
@@ -96,6 +116,7 @@ export function mapDetails(raw: any, type: ShowType) {
   return {
     ...mapItem(raw, type),
     seasons,
+    latestSeason: type === "tv" ? mapLatestSeason(raw) : undefined,
     // Films: their length. Series: one episode's (TMDB's episode_run_time is often empty now, so fall back to the latest episode).
     runtime:
       type === "movie"

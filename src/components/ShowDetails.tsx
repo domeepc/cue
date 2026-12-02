@@ -3,7 +3,22 @@ import { useEffect, useState } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { useEnsureUser } from "../App";
-import { cn, errorMessage, img, nextEpisode, posterSrcSet, scoreColor, showMeta, STATUS_LABEL, timeAgo, watched, type Status } from "../lib/format";
+import {
+  cn,
+  errorMessage,
+  formatDate,
+  img,
+  localToday,
+  nextEpisode,
+  posterSrcSet,
+  releaseNote,
+  scoreColor,
+  showMeta,
+  STATUS_LABEL,
+  timeAgo,
+  watched,
+  type Status,
+} from "../lib/format";
 import { useEntriesByShow } from "../lib/hooks";
 import { providerLink } from "../lib/providers";
 import { regionName, useRegion } from "../lib/region";
@@ -50,6 +65,7 @@ export function ShowDetails({ id }: { id: string }) {
 
   const backdrop = img(show.backdropPath, "w1280");
   const poster = posterSrcSet(show.posterPath);
+  const release = releaseNote(show, localToday());
 
   return (
     <main id="main">
@@ -117,6 +133,7 @@ export function ShowDetails({ id }: { id: string }) {
                 <ListActions show={show} listId={listId} onPick={setListId} />
               </div>
               <RatingDial show={show} />
+              {release && <p className="mt-4 text-sm font-medium text-ink-2">{release}</p>}
               {show.overview && <p className="mt-5 max-w-2xl text-base leading-relaxed text-ink-2">{show.overview}</p>}
               {show.credits && (show.credits.makers.length > 0 || show.credits.studio) && (
                 <p className="mt-3 max-w-2xl text-sm text-ink-3">
@@ -644,7 +661,6 @@ function EpisodeCheck({ done, onClick, label }: { done: boolean; onClick: () => 
   );
 }
 
-const formatDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
 function DetailsSkeleton() {
   return (

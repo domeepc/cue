@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { api, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery, query } from "./_generated/server";
-import { episode, providerSet, showType } from "./schema";
+import { episode, latestSeason, providerSet, showType } from "./schema";
 import {
   discoverParams,
   genreId,
@@ -11,6 +11,7 @@ import {
   mapDetails,
   mapGroupSeasons,
   mapItem,
+  mapLatestSeason,
   mapSeason,
   pickEpisodeGroup,
   remapPlace,
@@ -40,6 +41,7 @@ const showFields = v.object({
   type: showType,
   title: v.string(),
   year: v.optional(v.string()),
+  releaseDate: v.optional(v.string()),
   posterPath: v.optional(v.string()),
   backdropPath: v.optional(v.string()),
   overview: v.string(),
@@ -47,6 +49,8 @@ const showFields = v.object({
   voteCount: v.number(),
   genres: v.optional(v.array(v.number())),
 });
+// A series' newest season as just fetched; latestSeason is left out when it has none.
+const seasonCheck = v.object({ tmdbId: v.number(), latestSeason: v.optional(latestSeason) });
 
 /** The API key never leaves the server: it lives in Convex env vars and only actions read it. */
 async function tmdb(path: string, params: Record<string, string> = {}) {
@@ -94,14 +98,30 @@ export const browse = action({
         .map((r: unknown) => mapItem(r, type))
         .filter((s: ShowFields | null): s is ShowFields => s !== null && (!want || s.type === want));
     // shortcut: mixed lists alternate series and films instead of a true merged ranking; fine for 20 items.
-    const items = (
+    const items: ShowFields[] = (
       searching
         ? results(await tmdb("/search/multi", { query: q, include_adult: "false" }))
         : discover.length
           ? interleave(await Promise.all(discover.map(async (d) => results(await tmdb(`/discover/${d.type}`, d.params), d.type))))
           : results(await tmdb(BROWSE_PATH[args.mode]), want)
     ).slice(0, 20);
-    return await ctx.runMutation(internal.tmdb.store, { key, items });
+    // Lists don't say when a series' newest season airs: look it up for series not checked in the last day.
+    // A failed lookup only costs the badge, never the grid.
+    const tvIds = items.filter((i) => i.type === "tv").map((i) => i.tmdbId);
+    const fresh = new Set(await ctx.runQuery(internal.tmdb.checkedSeasons, { tmdbIds: tvIds, since: Date.now() - DETAILS_TTL }));
+    const checks = (
+      await Promise.all(
+        tvIds
+          .filter((id) => !fresh.has(id))
+          .map((tmdbId) =>
+            tmdb(`/tv/${tmdbId}`).then(
+              (raw) => ({ tmdbId, latestSeason: mapLatestSeason(raw) }),
+              () => null,
+            ),
+          ),
+      )
+    ).filter((c) => c !== null);
+    return await ctx.runMutation(internal.tmdb.store, { key, items, checks });
   },
 });
 
@@ -115,11 +135,26 @@ export const cached = internalQuery({
   },
 });
 
+/** TMDB ids of series whose newest season was checked since `since`. */
+export const checkedSeasons = internalQuery({
+  args: { tmdbIds: v.array(v.number()), since: v.number() },
+  handler: async (ctx, { tmdbIds, since }) => {
+    const docs = await Promise.all(
+      tmdbIds.map((tmdbId) => ctx.db.query("shows").withIndex("by_tmdbId", (q) => q.eq("type", "tv").eq("tmdbId", tmdbId)).unique()),
+    );
+    return tmdbIds.filter((_, i) => (docs[i]?.latestSeasonAt ?? 0) > since);
+  },
+});
+
 export const store = internalMutation({
-  args: { key: v.string(), items: v.array(showFields) },
-  handler: async (ctx, { key, items }) => {
+  args: { key: v.string(), items: v.array(showFields), checks: v.optional(v.array(seasonCheck)) },
+  handler: async (ctx, { key, items, checks = [] }) => {
+    const now = Date.now();
     const docs: Doc<"shows">[] = [];
-    for (const item of items) {
+    for (const show of items) {
+      const check = show.type === "tv" ? checks.find((c) => c.tmdbId === show.tmdbId) : undefined;
+      // An explicit undefined clears a season that's gone, e.g. an announcement TMDB took back.
+      const item = check ? { ...show, latestSeason: check.latestSeason, latestSeasonAt: now } : show;
       const existing = await ctx.db
         .query("shows")
         .withIndex("by_tmdbId", (q) => q.eq("type", item.type).eq("tmdbId", item.tmdbId))
@@ -134,8 +169,8 @@ export const store = internalMutation({
     }
     const showIds = docs.map((d) => d._id);
     const hit = await ctx.db.query("browseCache").withIndex("by_key", (q) => q.eq("key", key)).unique();
-    if (hit) await ctx.db.patch(hit._id, { showIds, fetchedAt: Date.now() });
-    else await ctx.db.insert("browseCache", { key, showIds, fetchedAt: Date.now() });
+    if (hit) await ctx.db.patch(hit._id, { showIds, fetchedAt: now });
+    else await ctx.db.insert("browseCache", { key, showIds, fetchedAt: now });
     return docs.map(lean);
   },
 });
@@ -174,6 +209,8 @@ export const refresh = action({
       episodeGroup,
       runtime: d.runtime,
       genres: d.genres,
+      releaseDate: d.releaseDate,
+      latestSeason: d.latestSeason,
       credits: mapCredits(raw, show.type),
       regions: d.regions,
     });
@@ -232,6 +269,8 @@ export const storeDetails = internalMutation({
     episodeGroup: v.optional(v.string()),
     runtime: v.optional(v.number()),
     genres: v.optional(v.array(v.number())),
+    releaseDate: v.optional(v.string()),
+    latestSeason: v.optional(latestSeason),
     credits: v.object({ makers: v.array(v.string()), studio: v.optional(v.string()) }),
     regions: v.record(v.string(), providerSet),
   },
@@ -250,6 +289,13 @@ export const storeDetails = internalMutation({
       }
     }
     const now = Date.now();
-    await ctx.db.patch(id, { ...fields, providers: undefined, detailsFetchedAt: now, providersFetchedAt: now });
+    await ctx.db.patch(id, {
+      ...fields,
+      // Series: always written, so a season TMDB dropped is cleared too.
+      ...(show.type === "tv" ? { latestSeason: fields.latestSeason, latestSeasonAt: now } : {}),
+      providers: undefined,
+      detailsFetchedAt: now,
+      providersFetchedAt: now,
+    });
   },
 });

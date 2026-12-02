@@ -18,6 +18,8 @@ export const episode = v.object({
   rating: v.optional(v.number()),
 });
 
+export const latestSeason = v.object({ n: v.number(), airDate: v.optional(v.string()) });
+
 export const showType = v.union(v.literal("tv"), v.literal("movie"));
 export const status = v.union(
   v.literal("want"),
@@ -35,11 +37,15 @@ export default defineSchema({
     type: showType,
     title: v.string(),
     year: v.optional(v.string()),
+    releaseDate: v.optional(v.string()), // YYYY-MM-DD: a film's release, a series' first episode
     posterPath: v.optional(v.string()),
     backdropPath: v.optional(v.string()),
     overview: v.string(),
     rating: v.number(),
     voteCount: v.number(),
+    // A series' newest season (TMDB numbering) and its premiere, for the New / S2 soon badges. Checked daily.
+    latestSeason: v.optional(latestSeason),
+    latestSeasonAt: v.optional(v.number()),
     seasons: v.optional(v.array(v.number())), // episode count per season, season 1 first
     runtime: v.optional(v.number()), // minutes: the film, or one episode of a series
     genres: v.optional(v.array(v.number())), // TMDB genre ids
