@@ -149,7 +149,8 @@ export function Legal() {
             <H3>What we store when you have an account</H3>
             <UL>
               <li>
-                <strong className="text-ink">Account:</strong> your email address, the name you choose, and your password in hashed form (we can't read it).
+                <strong className="text-ink">Account:</strong> your email address, the name you choose, and your password in hashed form (we can't read it). If you
+                sign in with Google, we get your name and email address from Google instead, and no password.
               </li>
               <li>
                 <strong className="text-ink">Your activity:</strong> your lists and their sharing settings, the shows on them, your watch progress and
@@ -194,6 +195,10 @@ export function Legal() {
               <li>
                 <strong className="text-ink">TMDB</strong>: your browser loads posters and images directly from TMDB's servers, which see your IP address
                 like any website does. Our servers fetch show data from TMDB without sending anything about you.
+              </li>
+              <li>
+                <strong className="text-ink">Google</strong>, only if you choose to sign in with it: Google confirms who you are and shares your name and
+                email address with us.
               </li>
               <li>
                 <strong className="text-ink">JustWatch and streaming services</strong> only receive your visit if you click a link to them.

@@ -13,12 +13,17 @@ pnpm exec convex env set TMDB_READ_TOKEN <your TMDB API Read Access Token>
 pnpm dev                              # http://localhost:5173
 ```
 
+Optional Google sign-in: create a "Web application" OAuth client in Google Cloud Console with the redirect URI
+`<CONVEX_SITE_URL>/api/auth/callback/google` (the deployment's `.convex.site` URL), then
+`pnpm exec convex env set AUTH_GOOGLE_ID <client id>` and `pnpm exec convex env set AUTH_GOOGLE_SECRET <client secret>`.
+
 Get the TMDB token at themoviedb.org → Settings → API ("API Read Access Token").
 
 ## Deploy
 
 1. `pnpm exec convex deploy`, then on the production deployment run
-   `node scripts/setup-auth.mjs https://your-domain --prod` and `pnpm exec convex env set --prod TMDB_READ_TOKEN <token>`.
+   `node scripts/setup-auth.mjs https://your-domain --prod` and `pnpm exec convex env set --prod TMDB_READ_TOKEN <token>`
+   (plus `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` with `--prod` for Google sign-in, using the production redirect URI).
 2. Deploy the front end to Vercel with build command `pnpm build`, output `dist`, and `VITE_CONVEX_URL` set to the production Convex URL.
    `vercel.json` adds the SPA rewrite and security headers (CSP, HSTS, frame-ancestors none).
 
