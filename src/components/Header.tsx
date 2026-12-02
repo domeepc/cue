@@ -8,20 +8,22 @@ import { useRequireSignIn } from "../App";
 import { cn, errorMessage, img } from "../lib/format";
 import { useDebounced } from "../lib/hooks";
 import { Link, navigate, usePathname, useSearchParam } from "../lib/router";
+import { LANGS, langName, setLang, useLangSetting, useT, type Key } from "../lib/i18n";
 import { REGIONS, regionName, setRegion, useRegion } from "../lib/region";
 import { AvatarCircles } from "./magicui/avatar-circles";
 import { DeleteAccountDialog } from "./DeleteAccount";
 import { Dropdown } from "./Dropdown";
 import { Icon } from "./icons";
 
-const NAV = [
-  { to: "/", label: "Discover" },
-  { to: "/lists", label: "My lists" },
-  { to: "/shared", label: "Shared" },
-  { to: "/wrapped", label: "Wrapped", account: true }, // real accounts only
+const NAV: { to: string; label: Key; account?: true }[] = [
+  { to: "/", label: "nav.discover" },
+  { to: "/lists", label: "nav.lists" },
+  { to: "/shared", label: "nav.shared" },
+  { to: "/wrapped", label: "nav.wrapped", account: true }, // real accounts only
 ];
 
 export function Header() {
+  const t = useT();
   const path = usePathname();
   const q = useSearchParam("q");
   const [value, setValue] = useState(q);
@@ -77,7 +79,7 @@ export function Header() {
                   active ? "frosted-dark text-ink" : "text-ink-2 hover:bg-hover hover:text-ink",
                 )}
               >
-                {n.label}
+                {t(n.label)}
               </Link>
             );
           })}
@@ -86,7 +88,8 @@ export function Header() {
         <SearchBox inputRef={input} value={value} onSearch={onSearch} />
 
         {/* Phones: just the logo, country and account; search lives in the tab bar's drawer. */}
-        <div className="ml-auto md:ml-0">
+        <div className="ml-auto flex gap-2 md:ml-0">
+          <LanguagePicker />
           <RegionPicker />
         </div>
         <Account />
@@ -118,10 +121,10 @@ export function Header() {
 }
 
 const TABS = [
-  { to: "/", label: "Discover", icon: "tv" },
-  { to: "search", label: "Search", icon: "search" },
-  { to: "/lists", label: "My lists", icon: "list" },
-  { to: "/shared", label: "Shared", icon: "group" },
+  { to: "/", label: "nav.discover", icon: "tv" },
+  { to: "search", label: "nav.search", icon: "search" },
+  { to: "/lists", label: "nav.lists", icon: "list" },
+  { to: "/shared", label: "nav.shared", icon: "group" },
 ] as const;
 
 /**
@@ -129,6 +132,7 @@ const TABS = [
  * it opens the search drawer. Pages reserve room for it (see App's spacer).
  */
 function TabBar({ path, searchOpen, onSearch }: { path: string; searchOpen: boolean; onSearch: () => void }) {
+  const tr = useT();
   const current = searchOpen ? 1 : path === "/" ? 0 : path.startsWith("/lists") ? 2 : path.startsWith("/shared") ? 3 : -1;
   const tab = "press relative z-10 flex h-14 flex-col items-center justify-center gap-1 rounded-full text-[11px] font-medium";
   return (
@@ -156,12 +160,12 @@ function TabBar({ path, searchOpen, onSearch }: { path: string; searchOpen: bool
             className={cn(tab, searchOpen ? "text-ink" : "text-ink-3 hover:text-ink")}
           >
             <Icon name={t.icon} size={22} className={cn("transition-colors duration-300", searchOpen && "text-accent")} />
-            {t.label}
+            {tr(t.label)}
           </button>
         ) : (
           <Link key={t.to} to={t.to} aria-current={current === i ? "page" : undefined} className={cn(tab, current === i ? "text-ink" : "text-ink-3 hover:text-ink")}>
             <Icon name={t.icon} size={22} className={cn("transition-colors duration-300", current === i && "text-accent")} />
-            {t.label}
+            {tr(t.label)}
           </Link>
         ),
       )}
@@ -198,6 +202,7 @@ function useSuggestions(value: string, limit: number) {
 }
 
 function SearchBox({ inputRef, value, onSearch }: { inputRef: RefObject<HTMLInputElement | null>; value: string; onSearch: (v: string) => void }) {
+  const t = useT();
   const id = useId();
   const { shows, q } = useSuggestions(value, SUGGESTIONS);
   const [focused, setFocused] = useState(false);
@@ -237,7 +242,7 @@ function SearchBox({ inputRef, value, onSearch }: { inputRef: RefObject<HTMLInpu
     >
       <Icon name="search" size={16} className="shrink-0 text-ink-3" />
       <label htmlFor="q" className="sr-only">
-        Search shows and films
+        {t("search.placeholder")}
       </label>
       <input
         ref={inputRef}
@@ -260,7 +265,7 @@ function SearchBox({ inputRef, value, onSearch }: { inputRef: RefObject<HTMLInpu
         onKeyDown={onKey}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        placeholder="Search shows and films"
+        placeholder={t("search.placeholder")}
         className="h-full min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-3 [&::-webkit-search-cancel-button]:hidden"
         style={{ outline: "none" }}
       />
@@ -291,7 +296,7 @@ function SearchBox({ inputRef, value, onSearch }: { inputRef: RefObject<HTMLInpu
               <span className="min-w-0 flex-1">
                 <Highlight text={s.title} query={q} />
                 <span className="block text-xs text-ink-3">
-                  {s.type === "tv" ? "Series" : "Film"}
+                  {s.type === "tv" ? t("type.series") : t("type.film")}
                   {s.year && ` · ${s.year}`}
                 </span>
               </span>
@@ -314,6 +319,7 @@ function SearchBox({ inputRef, value, onSearch }: { inputRef: RefObject<HTMLInpu
  * Esc or the back gesture closes it). Results show as you type; Enter or "See all" opens the full grid.
  */
 function SearchDrawer({ dialogRef, onClose }: { dialogRef: RefObject<HTMLDialogElement | null>; onClose: () => void }) {
+  const t = useT();
   const [value, setValue] = useState("");
   const { shows, q, loading } = useSuggestions(value, 12);
   const typed = value.trim();
@@ -362,7 +368,7 @@ function SearchDrawer({ dialogRef, onClose }: { dialogRef: RefObject<HTMLDialogE
         >
           <label className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-line bg-raised px-3.5 focus-within:border-accent">
             <Icon name="search" size={16} className="shrink-0 text-ink-3" />
-            <span className="sr-only">Search shows and films</span>
+            <span className="sr-only">{t("search.placeholder")}</span>
             <input
               type="search"
               autoFocus
@@ -371,7 +377,7 @@ function SearchDrawer({ dialogRef, onClose }: { dialogRef: RefObject<HTMLDialogE
               autoComplete="off"
               enterKeyHint="search"
               onChange={(e) => setValue(e.target.value)}
-              placeholder="Shows and films"
+              placeholder={t("search.drawerPlaceholder")}
               className="h-full min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink-3 [&::-webkit-search-cancel-button]:hidden"
               style={{ outline: "none" }}
             />
@@ -383,9 +389,9 @@ function SearchDrawer({ dialogRef, onClose }: { dialogRef: RefObject<HTMLDialogE
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-[calc(env(safe-area-inset-bottom)+16px)]" aria-live="polite">
           {typed.length < 2 ? (
-            <p className="px-3 pt-6 text-center text-sm text-ink-3">Type a title, like “The Bear” or “Dune”.</p>
+            <p className="px-3 pt-6 text-center text-sm text-ink-3">{t("search.hint")}</p>
           ) : shows.length === 0 ? (
-            <p className="px-3 pt-6 text-center text-sm text-ink-3">{loading ? "Searching…" : `Nothing found for “${typed}”.`}</p>
+            <p className="px-3 pt-6 text-center text-sm text-ink-3">{loading ? t("search.searching") : t("search.none", { q: typed })}</p>
           ) : (
             <>
               <ul className={cn("flex flex-col transition-opacity", loading && "opacity-60")}>
@@ -400,7 +406,7 @@ function SearchDrawer({ dialogRef, onClose }: { dialogRef: RefObject<HTMLDialogE
                       <span className="min-w-0 flex-1">
                         <Highlight text={s.title} query={q} />
                         <span className="block text-xs text-ink-3">
-                          {s.type === "tv" ? "Series" : "Film"}
+                          {s.type === "tv" ? t("type.series") : t("type.film")}
                           {s.year && ` · ${s.year}`}
                         </span>
                       </span>
@@ -446,15 +452,34 @@ const Flag = (code: string) => (
 
 /** Country for "where to watch". Saved in this browser. */
 function RegionPicker() {
+  const t = useT();
   const region = useRegion();
   return (
     <Dropdown
-      label="Country for where to watch"
+      label={t("region.label")}
       value={region}
       onChange={(v) => v && setRegion(v)}
       options={REGION_OPTIONS}
       text={region}
       icon={Flag}
+      highlight={false}
+      glass
+    />
+  );
+}
+
+/** UI language. Optional: English by default, or follow the country picked above. Saved in this browser. */
+function LanguagePicker() {
+  const t = useT();
+  const setting = useLangSetting();
+  const options = [["auto", t("lang.auto")] as const, ...LANGS.map((c) => [c, langName(c)] as const)];
+  return (
+    <Dropdown
+      label={t("lang.label")}
+      value={setting}
+      onChange={(v) => v && setLang(v)}
+      options={options}
+      text={setting === "auto" ? "Auto" : setting.toUpperCase()}
       highlight={false}
       glass
     />
