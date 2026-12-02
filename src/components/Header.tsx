@@ -94,7 +94,13 @@ export function Header() {
     <TabBar path={path} searchOpen={drawerOpen} onSearch={() => {
       // Lock the page behind the drawer, or iOS scrolls it when the keyboard opens and the drawer jumps.
       document.documentElement.style.overflow = "hidden";
+      // showModal() focuses the field while the sheet is still sliding up from below, so iOS scrolls to reveal it
+      // (worst on the first open). Park the field far above the screen for that moment: the scroll can't go above
+      // 0, so iOS doesn't move. Same trick as react-aria's usePreventScroll.
+      const field = drawer.current?.querySelector("input");
+      if (field) field.style.transform = "translateY(-2000px)";
       drawer.current?.showModal();
+      requestAnimationFrame(() => field && (field.style.transform = ""));
       setDrawerOpen(true);
     }} />
     <SearchDrawer
