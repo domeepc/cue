@@ -64,8 +64,10 @@ export function errorMessage(e: unknown) {
 }
 
 
-/** 4/10 and below is red, 9/10 and above is green, amber in between. */
-export const scoreColor = (rating: number) => `hsl(${Math.round(Math.min(1, Math.max(0, (rating - 4) / 5)) * 120)} 78% 60%)`;
+/** 4/10 and below is violet, 9/10 and above is teal, blue in between: hue 280 → 160, clear of the danger red (5), the
+ *  accent amber (39) and the "done" green (108), so a score never reads as an error, an action or "watched".
+ *  Lightness 70% keeps every score ≥ 4.9:1 on bg, surface and raised. */
+export const scoreColor = (rating: number) => `hsl(${280 - Math.round(Math.min(1, Math.max(0, (rating - 4) / 5)) * 120)} 78% 70%)`;
 
 /** Today in the viewer's time zone, as YYYY-MM-DD. */
 export const localToday = () => new Date().toLocaleDateString("en-CA");

@@ -102,8 +102,8 @@ function LoveMeter({ loves, hates, className }: { loves: number; hates: number; 
         aria-valuemax={100}
         aria-valuenow={pct}
       >
-        {/* Real width inline, animated in by CSS (.bar-fill), so it can't get stuck at empty. */}
-        <div className="bar-fill h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${pct}%` }} />
+        {/* Real value inline, animated in by CSS (.bar-fill), so it can't get stuck at empty. scaleX, not width: no layout per frame. */}
+        <div className="bar-fill h-full origin-left rounded-full bg-accent transition-transform duration-500" style={{ transform: `scaleX(${pct / 100})` }} />
       </div>
     </div>
   );

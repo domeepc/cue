@@ -42,7 +42,16 @@ export function navigate(to: string, { replace = false } = {}) {
   notify();
   // A #section link scrolls to it once rendered (a lazy page scrolls itself on mount); other new pages start at the top.
   if (url.hash) requestAnimationFrame(() => document.getElementById(decodeURIComponent(url.hash.slice(1)))?.scrollIntoView());
-  else if (!samePath) window.scrollTo(0, 0);
+  else if (!samePath) {
+    window.scrollTo(0, 0);
+    // Tell keyboard and screen-reader users the page changed: focus the new page's <main>.
+    // shortcut: a lazy page still loading after one frame isn't focused; upgrade by focusing from the page on mount.
+    requestAnimationFrame(() => {
+      const main = document.getElementById("main");
+      main?.setAttribute("tabindex", "-1");
+      main?.focus({ preventScroll: true });
+    });
+  }
 }
 
 export const usePathname = () => useSyncExternalStore(subscribe, () => location.pathname);

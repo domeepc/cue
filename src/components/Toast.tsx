@@ -1,4 +1,4 @@
-import { AnimatePresence, m } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { errorMessage } from "../lib/format";
 
@@ -22,10 +22,15 @@ export function Toaster() {
     (f) => (listeners.add(f), () => listeners.delete(f)),
     () => current,
   );
+  // Transform strings, not y/scale shorthands, so the entrance runs on the compositor while the lists re-render.
+  // reducedMotion="user" only skips the shorthands, so reduced motion is handled here: only the fade stays.
+  const reduce = useReducedMotion();
+  const tf = (v: string) => (reduce ? "none" : v);
   const [paused, setPaused] = useState(false); // held open while hovered or focused, so Undo can't vanish mid-reach
 
   useEffect(() => {
-    if (!t || paused) return;
+    // A toast with Undo stays until dismissed (WCAG 2.2.1): keyboard and screen-reader users need time to reach it.
+    if (!t || t.undo || paused) return;
     const timer = setTimeout(() => current?.id === t.id && set(null), 6000);
     return () => clearTimeout(timer);
   }, [t, paused]);
@@ -40,9 +45,9 @@ export function Toaster() {
         {t && (
           <m.div
             key={t.id}
-            initial={{ opacity: 0, y: 16, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.98, transition: { duration: 0.15 } }}
+            initial={{ opacity: 0, transform: tf("translateY(16px) scale(0.96)") }}
+            animate={{ opacity: 1, transform: tf("translateY(0px) scale(1)") }}
+            exit={{ opacity: 0, transform: tf("translateY(8px) scale(0.98)"), transition: { duration: 0.15 } }}
             onPointerEnter={() => setPaused(true)}
             onPointerLeave={() => setPaused(false)}
             onFocus={() => setPaused(true)}
@@ -62,6 +67,18 @@ export function Toaster() {
                 className="press h-9 shrink-0 rounded-xl px-3 font-semibold text-accent hover:bg-hover"
               >
                 Undo
+              </button>
+            )}
+            {t.undo && (
+              <button
+                type="button"
+                onClick={() => {
+                  set(null);
+                  setPaused(false);
+                }}
+                className="press h-9 shrink-0 rounded-xl px-3 font-semibold text-ink-2 hover:bg-hover hover:text-ink"
+              >
+                Dismiss
               </button>
             )}
           </m.div>

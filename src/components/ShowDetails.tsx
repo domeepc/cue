@@ -25,6 +25,7 @@ import { useEntriesByShow } from "../lib/hooks";
 import { providerLink } from "../lib/providers";
 import { regionName, useRegion } from "../lib/region";
 import { goBack, Link, navigate } from "../lib/router";
+import { RegionPicker } from "./Header";
 import { Dropdown } from "./Dropdown";
 import { MorphCheck } from "./MorphCheck";
 import { ScoreRing } from "./PosterCard";
@@ -40,11 +41,12 @@ export function ShowDetails({ id }: { id: string }) {
   const [listId, setListId] = useState<Id<"lists">>(); // picked in the header, used by "Your progress"
   const showId = show?._id;
 
+  const [attempt, setAttempt] = useState(0); // bumped by "Try again"
   useEffect(() => {
     if (!showId) return;
     setRefreshError(undefined);
     refresh({ id: showId }).catch((e) => setRefreshError(errorMessage(e)));
-  }, [showId, refresh]);
+  }, [showId, refresh, attempt]);
 
   useEffect(() => {
     if (!show?.title) return;
@@ -89,7 +91,7 @@ export function ShowDetails({ id }: { id: string }) {
             />
             <div
               aria-hidden
-              className="absolute inset-x-0 top-0 -z-10 h-[calc(52vw+18rem)] bg-[linear-gradient(to_bottom,transparent_0%,transparent_28%,rgb(12_12_16/0.7)_55%,var(--color-bg)_100%)] sm:hidden"
+              className="absolute inset-x-0 top-0 -z-10 h-[calc(52vw+18rem)] bg-[linear-gradient(to_bottom,transparent_0%,transparent_28%,color-mix(in_srgb,var(--color-bg)_70%,transparent)_55%,var(--color-bg)_100%)] sm:hidden"
             />
           </>
         )}
@@ -105,7 +107,8 @@ export function ShowDetails({ id }: { id: string }) {
             // Frosted pill over the backdrop. Concentric: the 28px circle (14px radius) + 6px padding = the 40px pill's 20px radius.
             // Phones: on the artwork's top-left corner, above the clear part of the image.
             className={cn(
-              "press group relative isolate flex h-10 items-center gap-2 frosted-dark rounded-full py-1.5 pl-1.5 pr-4 text-sm font-medium text-ink transition-colors hover:bg-black/75",
+              // frosted-accent for its amber edge and glow; the dark fill keeps it secondary to the amber "Add to" button.
+              "press group relative isolate flex h-10 items-center gap-2 frosted-accent bg-[rgb(12_12_16/0.6)] rounded-full py-1.5 pl-1.5 pr-4 text-sm font-medium text-ink transition-colors hover:bg-black/75",
               (backdrop || poster) && "max-sm:absolute max-sm:left-4 max-sm:top-3 max-sm:z-10",
             )}
           >
@@ -157,7 +160,7 @@ export function ShowDetails({ id }: { id: string }) {
       </section>
 
       <div className="mx-auto grid max-w-[1360px] items-start gap-10 gutter pb-20 pt-2 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-14">
-        <Providers show={show} error={refreshError} />
+        <Providers show={show} error={refreshError} onRetry={() => setAttempt((n) => n + 1)} />
         <Progress show={show} listId={listId} />
       </div>
 
@@ -168,16 +171,28 @@ export function ShowDetails({ id }: { id: string }) {
   );
 }
 
-function Providers({ show, error }: { show: Doc<"shows">; error?: string }) {
+/** An error line with a way to recover from it. */
+function RetryError({ error, onRetry, className }: { error: string; onRetry: () => void; className?: string }) {
+  return (
+    <p role="alert" className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-danger", className)}>
+      {error}
+      <button type="button" onClick={onRetry} className="font-semibold text-ink underline underline-offset-2 hover:text-accent">
+        Try again
+      </button>
+    </p>
+  );
+}
+
+function Providers({ show, error, onRetry }: { show: Doc<"shows">; error?: string; onRetry: () => void }) {
   const region = useRegion();
   const country = regionName(region);
   // Once details are fetched, a country TMDB lists nothing for simply has no services.
   const p = show.regions ? (show.regions[region] ?? { items: [] }) : undefined;
   return (
     <section aria-labelledby="where-title">
-      <h3 id="where-title" className="eyebrow mb-2.5">
+      <h2 id="where-title" className="eyebrow mb-2.5">
         Where to watch in {country}
-      </h3>
+      </h2>
       {!p && !error && (
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3" aria-busy="true" aria-label="Loading services">
           <div className="skeleton col-span-2 h-[82px] rounded-[22px] sm:col-span-3" />
@@ -186,11 +201,12 @@ function Providers({ show, error }: { show: Doc<"shows">; error?: string }) {
           <div className="skeleton hidden h-[124px] rounded-[22px] sm:block" />
         </div>
       )}
-      {!p && error && <p className="text-sm text-danger">{error}</p>}
+      {!p && error && <RetryError error={error} onRetry={onRetry} />}
       {p && p.items.length === 0 && (
-        <p className="rounded-2xl border border-line bg-raised px-4 py-3 text-sm text-ink-2">
-          Not available to stream, rent or buy in {country} right now. Change the country at the top of the page.
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-raised px-4 py-3 text-sm text-ink-2">
+          <p>Not available to stream, rent or buy in {country} right now.</p>
+          <RegionPicker />
+        </div>
       )}
       {p && p.items.length > 0 && (
         // Bento: the first service (TMDB lists streaming before rent/buy) gets a wide tile, the rest share the grid.
@@ -215,7 +231,7 @@ function Providers({ show, error }: { show: Doc<"shows">; error?: string }) {
               <>
                 {logo("size-14")}
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="truncate text-base font-semibold">{s.name}</span>
+                  <span className="break-words text-base font-semibold">{s.name}</span>
                   <span className="text-xs text-ink-3">{s.kinds.join(" · ")}</span>
                 </span>
                 <span className="hidden sm:block">{arrow}</span>
@@ -227,8 +243,8 @@ function Providers({ show, error }: { show: Doc<"shows">; error?: string }) {
                   {arrow}
                 </span>
                 <span className="mt-auto flex min-w-0 flex-col gap-0.5 pt-4">
-                  <span className="truncate text-sm font-semibold">{s.name}</span>
-                  <span className="truncate text-xs text-ink-3">{s.kinds.join(" · ")}</span>
+                  <span className="break-words text-sm font-semibold">{s.name}</span>
+                  <span className="break-words text-xs text-ink-3">{s.kinds.join(" · ")}</span>
                 </span>
               </>
             );
@@ -244,13 +260,9 @@ function Providers({ show, error }: { show: Doc<"shows">; error?: string }) {
                     target="_blank"
                     rel="noopener noreferrer"
                     className={cn(cls, "press hover:border-line-2 hover:bg-hover")}
-                    aria-label={
-                      link.direct
-                        ? `Find ${show.title} on ${s.name} (opens in a new tab)`
-                        : `See how to watch ${show.title} on ${s.name}, via JustWatch (opens in a new tab)`
-                    }
                   >
                     {body}
+                    <span className="sr-only">{link.direct ? " (opens in a new tab)" : " (opens JustWatch in a new tab)"}</span>
                   </a>
                 ) : (
                   <div className={cls}>{body}</div>
@@ -260,7 +272,7 @@ function Providers({ show, error }: { show: Doc<"shows">; error?: string }) {
           })}
         </ul>
       )}
-      <p className="mt-2.5 text-[0.6875rem] text-ink-3">
+      <p className="mt-2.5 text-xs text-ink-3">
         Availability from JustWatch via TMDB{show.providersFetchedAt ? ` · checked ${timeAgo(show.providersFetchedAt)}` : ""}
         {p?.link && p.items.length > 0 && (
           <>
@@ -301,7 +313,7 @@ function ListActions({ show, listId, onPick }: { show: Doc<"shows">; listId?: Id
 
   return (
     <div className="flex shrink-0 flex-col items-end gap-1.5">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <button
           type="button"
           // No account needed: an anonymous one is made on first use.
@@ -315,7 +327,7 @@ function ListActions({ show, listId, onPick }: { show: Doc<"shows">; listId?: Id
           }}
           className={cn(
             "press relative isolate inline-flex h-10 items-center gap-2 rounded-full pl-3 pr-4 text-sm font-semibold",
-            entry ? "frosted-danger text-danger hover:bg-[rgb(110_20_20/0.7)]" : "frosted-accent text-accent hover:bg-[rgb(130_88_12/0.7)]",
+            entry ? "frosted-danger text-danger hover:bg-danger/25" : "frosted-accent text-accent hover:bg-accent/25",
           )}
         >
           <LiquidGlass />
@@ -370,8 +382,10 @@ function SharedListPicker({ show, onError }: { show: Doc<"shows">; onError: (mes
 
 function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }) {
   const { isLoading } = useConvexAuth();
+  const ensureUser = useEnsureUser();
+  const add = useMutation(api.lists.add);
   const update = useMutation(api.lists.update);
-  const { entry } = useListEntry(show, listId);
+  const { lists, entry, activeList } = useListEntry(show, listId);
   const [error, setError] = useState<string>();
   const run = (p: Promise<unknown>) => {
     setError(undefined);
@@ -388,15 +402,24 @@ function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
   return (
     <section aria-labelledby="progress-title" className="flex flex-col gap-3.5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 id="progress-title" className="eyebrow">
+        <h2 id="progress-title" className="eyebrow">
           Your progress
-        </h3>
+        </h2>
       </div>
 
       {!entry ? (
-        <p className="rounded-[22px] border border-dashed border-line-2 px-5 py-6 text-sm text-ink-3">
-          Add it to a list (next to the title) to track episodes, rate it and set its status.
-        </p>
+        <div className="flex flex-col items-start gap-4 rounded-[22px] border border-dashed border-line-2 px-5 py-6 text-sm text-ink-3">
+          <p>Add it to a list to track episodes, rate it and set its status.</p>
+          <button
+            type="button"
+            onClick={() => run(ensureUser().then(() => add({ showId: show._id, listId: activeList })))}
+            // Secondary: the amber "Add to" next to the title is this view's primary action.
+            className="press inline-flex h-10 items-center gap-2 rounded-full border border-transparent pl-3 pr-4 text-sm font-semibold text-ink-2 ring-1 ring-inset ring-line-2 hover:bg-hover hover:text-ink"
+          >
+            <Icon name="add" size={18} />
+            Add to {lists?.find((l) => l._id === activeList)?.name ?? "Watchlist"}
+          </button>
+        </div>
       ) : (
         <>
           {/* Hero card, after Hulu/Netflix's "Resume episode": what's next, one big action, the bar and what's left.
@@ -405,7 +428,7 @@ function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
             {show.type === "tv" && seasons.length > 0 ? (
               <>
                 <div className="px-1 pt-1">
-                  <p className={cn("text-[0.6875rem] font-semibold uppercase tracking-[0.08em]", next ? "text-accent" : "text-done")}>
+                  <p className={cn("text-xs font-semibold uppercase tracking-[0.08em]", next ? "text-accent" : "text-done")}>
                     {!next ? "All caught up" : seen === 0 ? "Start watching" : "Up next"}
                   </p>
                   <p className="mt-1 font-display text-2xl font-semibold tracking-[-0.02em]">
@@ -426,7 +449,7 @@ function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
                     <button
                       type="button"
                       onClick={() => run(update({ entryId: entry._id, status: "finished" }))}
-                      className="press flex h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-[11px] px-4 text-sm font-semibold text-ink-2 ring-1 ring-inset ring-line-2 hover:bg-hover hover:text-ink"
+                      className="press flex h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-[11px] border border-transparent px-4 text-sm font-semibold text-ink-2 ring-1 ring-inset ring-line-2 hover:bg-hover hover:text-ink"
                     >
                       <Icon name="tv" size={18} />
                       Mark series as watched
@@ -443,12 +466,12 @@ function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
                     aria-valuenow={seen}
                   >
                     <div
-                      className={cn("h-full rounded-full transition-[width] duration-500 ease-out", seen === total ? "bg-done" : "bg-accent")}
-                      style={{ width: `${total ? (seen / total) * 100 : 0}%` }}
+                      className={cn("h-full origin-left rounded-full transition-transform duration-500 ease-out", seen === total ? "bg-done" : "bg-accent")}
+                      style={{ transform: `scaleX(${total ? seen / total : 0})` }}
                     />
                   </div>
                   <p className="mt-2 flex justify-between text-xs text-ink-3">
-                    <span>
+                    <span className="tabular-nums">
                       {seen} of {total} watched
                     </span>
                     <span className="font-semibold uppercase tracking-[0.06em]">{total - seen > 0 ? `${total - seen} to go` : "Done"}</span>
@@ -461,7 +484,11 @@ function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
                     <Dropdown
                       label="Season"
                       value={String(Math.min(entry.season, seasons.length))}
-                      onChange={(v) => v && run(update({ entryId: entry._id, season: Number(v), episode: 0 }))}
+                      onChange={(v) => {
+                        if (!v) return;
+                        const before = { entryId: entry._id, season: entry.season, episode: entry.episode, status: entry.status };
+                        run(update({ entryId: entry._id, season: Number(v), episode: 0 }).then(() => toast(`Moved to the start of season ${v}`, () => update(before))));
+                      }}
                       options={seasons.map((_, i) => [i + 1, `Season ${i + 1}`] as const)}
                       highlight={false}
                     />
@@ -485,14 +512,13 @@ function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
             )}
           </div>
 
-          <div role="radiogroup" aria-label="Status" className="relative grid grid-cols-4 gap-1 rounded-full border border-line bg-sunk p-1">
-            <SlidingPill active={entry.status} className="rounded-full bg-line ring-1 ring-inset ring-accent/25 shadow-[0_0_14px_rgba(242,184,75,0.12)]" />
+          <div role="group" aria-label="Status" className="relative grid grid-cols-4 gap-1 rounded-full border border-line bg-sunk p-1">
+            <SlidingPill active={entry.status} className="rounded-full border border-transparent bg-line ring-1 ring-inset ring-accent/25 shadow-[0_0_14px_color-mix(in_srgb,var(--color-accent)_12%,transparent)]" />
             {STATUSES.map((st) => (
               <button
                 key={st}
                 type="button"
-                role="radio"
-                aria-checked={entry.status === st}
+                aria-pressed={entry.status === st}
                 data-active={entry.status === st}
                 onClick={() => run(update({ entryId: entry._id, status: st }))}
                 className={cn("press relative h-9 rounded-full text-[0.8125rem] font-semibold transition-colors duration-300", entry.status === st ? "text-ink" : "text-ink-3 hover:text-ink")}
@@ -544,11 +570,12 @@ function Episodes({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
   const season = Math.min(picked ?? current, seasons.length);
   const data = useQuery(api.tmdb.season, { id: show._id, season });
   const [error, setError] = useState<string>();
+  const [attempt, setAttempt] = useState(0); // bumped by "Try again"
 
   useEffect(() => {
     setError(undefined);
     loadSeason({ id: show._id, season }).catch((e) => setError(errorMessage(e)));
-  }, [show._id, season, loadSeason]);
+  }, [show._id, season, loadSeason, attempt]);
 
   const today = new Date().toISOString().slice(0, 10);
   const isWatched = (n: number) =>
@@ -558,18 +585,24 @@ function Episodes({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
     // Ticking watches up to this episode; un-ticking a watched one un-watches it and everything after it.
     const place = { season, episode: done ? n - 1 : n };
     const last = !done && season === seasons.length && place.episode >= seasons[seasons.length - 1];
+    const before = { entryId: entry._id, season: entry.season, episode: entry.episode, status: entry.status };
     setError(undefined);
-    update({ entryId: entry._id, ...place, status: last ? "finished" : "watching" }).catch((e) => setError(errorMessage(e)));
+    update({ entryId: entry._id, ...place, status: last ? "finished" : "watching" })
+      // Un-ticking also un-watches every later episode, so it gets an undo.
+      .then(() => done && toast(`Unmarked S${season} E${n} and later`, () => update(before)))
+      .catch((e) => setError(errorMessage(e)));
   };
 
   return (
     <section aria-labelledby="episodes-title" className="mx-auto max-w-[1360px] gutter pb-16">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h3 id="episodes-title" className="eyebrow">
+        <h2 id="episodes-title" className="eyebrow">
           Episodes
-        </h3>
+        </h2>
         <div className="flex items-center gap-3">
-          <span className="text-xs text-ink-3">{seasons[season - 1]} episodes</span>
+          <span className="text-xs text-ink-3">
+            {seasons[season - 1]} {seasons[season - 1] === 1 ? "episode" : "episodes"}
+          </span>
           <Dropdown
             label="Season"
             value={String(season)}
@@ -579,7 +612,7 @@ function Episodes({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
           />
         </div>
       </div>
-      {error && <p className="mb-3 text-sm text-danger">{error}</p>}
+      {error && <RetryError error={error} onRetry={() => setAttempt((n) => n + 1)} className="mb-3" />}
       {!data ? (
         !error && (
           <div className="flex flex-col gap-2.5" aria-busy="true" aria-label="Loading episodes">
@@ -608,7 +641,7 @@ function Episodes({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
                       height={192}
                       loading="lazy"
                       decoding="async"
-                      className={cn("aspect-video w-32 shrink-0 rounded-[11px] object-cover sm:w-40", upcoming && "opacity-50")}
+                      className={cn("aspect-video w-32 shrink-0 rounded-[11px] object-cover outline outline-1 -outline-offset-1 outline-white/10 sm:w-40", upcoming && "opacity-50")}
                     />
                   ) : (
                     <span className="flex aspect-video w-32 shrink-0 items-center justify-center rounded-[11px] bg-raised text-xs text-ink-3 sm:w-40" aria-hidden>
@@ -616,7 +649,7 @@ function Episodes({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
                     </span>
                   )}
                   <div className="min-w-0 flex-1">
-                    <p className="line-clamp-2 text-[0.9375rem] font-semibold leading-snug">
+                    <p className="break-words text-[0.9375rem] font-semibold leading-snug">
                       {ep.n}. {ep.name}
                     </p>
                     {(meta || ep.rating) && (
@@ -648,17 +681,17 @@ function Episodes({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
   );
 }
 
-/** An episode's tick. Once watched, hovering turns the check into a red X: clicking un-watches from here on. */
 // Clamped to two lines; tap to read the rest.
 function Overview({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
   return (
     <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="block w-full px-0.5 text-start">
-      <p className={cn("text-[0.8125rem] leading-relaxed text-ink-2", !open && "line-clamp-2")}>{text}</p>
+      <span className={cn("block text-[0.8125rem] leading-relaxed text-ink-2", !open && "line-clamp-2")}>{text}</span>
     </button>
   );
 }
 
+/** An episode's tick. Once watched, hovering turns the check into a red X: clicking un-watches from here on. */
 function EpisodeCheck({ done, onClick, label }: { done: boolean; onClick: () => void; label: string }) {
   const [hover, setHover] = useState(false);
   const undo = done && hover;
@@ -668,11 +701,10 @@ function EpisodeCheck({ done, onClick, label }: { done: boolean; onClick: () => 
       onClick={onClick}
       onPointerEnter={(e) => e.pointerType === "mouse" && setHover(true)}
       onPointerLeave={() => setHover(false)}
-      aria-pressed={done}
-      aria-label={`${done ? "Watched, click to unmark" : "Mark watched"}: ${label}`}
+      aria-label={`${done ? "Unmark this and later episodes" : "Mark watched up to here"}: ${label}`}
       title={done ? "Unmark from here on" : "Mark watched up to here"}
       className={cn(
-        "press flex size-11 shrink-0 items-center justify-center rounded-full transition-colors",
+        "press flex size-11 shrink-0 items-center justify-center rounded-full border border-transparent transition-colors",
         undo ? "bg-danger/15 text-danger" : done ? "bg-done/15 text-done" : "text-ink-3 ring-1 ring-inset ring-line-2 hover:bg-accent hover:text-bg hover:ring-accent",
       )}
     >

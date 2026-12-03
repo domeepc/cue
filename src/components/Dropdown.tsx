@@ -1,4 +1,4 @@
-import { AnimatePresence, m } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "../lib/format";
 import { Icon } from "./icons";
@@ -37,6 +37,7 @@ export function Dropdown({
   const root = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLUListElement>(null);
   const [open, setOpen] = useState(false);
+  const pop = usePopMotion();
   const [active, setActive] = useState(0);
   const [alignRight, setAlignRight] = useState(false);
   const typed = useRef({ text: "", at: 0 });
@@ -149,10 +150,7 @@ export function Dropdown({
             id={`${id}-list`}
             role="listbox"
             aria-labelledby={`${id}-label`}
-            initial={{ opacity: 0, y: -6, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -6, scale: 0.97, transition: { duration: 0.12 } }}
-            transition={{ type: "spring", bounce: 0, duration: 0.25 }}
+            {...pop}
             style={{ transformOrigin: alignRight ? "top right" : "top left" }}
             className={cn(
               "panel absolute top-full z-30 mt-2 max-h-80 w-max min-w-full max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-2xl border border-line p-1.5 shadow-[0_24px_60px_rgba(0,0,0,0.5)]",
@@ -185,4 +183,20 @@ export function Dropdown({
       </AnimatePresence>
     </div>
   );
+}
+
+/**
+ * Open/close motion for popover menus (this list, the account menu). A transform string, not Motion's y/scale
+ * shorthands (CSS variables, main thread), so it runs on the compositor. Motion's reducedMotion="user" only skips the
+ * shorthands, so reduced motion is handled here: the fade stays, the movement goes.
+ */
+export function usePopMotion() {
+  const reduce = useReducedMotion();
+  const t = (y: number, s: number) => (reduce ? "none" : `translateY(${y}px) scale(${s})`);
+  return {
+    initial: { opacity: 0, transform: t(-6, 0.97) },
+    animate: { opacity: 1, transform: t(0, 1) },
+    exit: { opacity: 0, transform: t(-6, 0.97), transition: { duration: 0.12 } },
+    transition: { type: "spring", bounce: 0, duration: 0.25 } as const,
+  };
 }

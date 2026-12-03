@@ -1,7 +1,7 @@
 // Magic UI BlurFade (MIT, magicui.design/r/blur-fade), adapted: `m` instead of `motion`
 // so it works inside LazyMotion and keeps the bundle small.
 import { useRef } from "react";
-import { AnimatePresence, m, useInView, type MotionProps, type UseInViewOptions, type Variants } from "motion/react";
+import { AnimatePresence, m, useInView, useReducedMotion, type MotionProps, type UseInViewOptions, type Variants } from "motion/react";
 
 type MarginType = UseInViewOptions["margin"];
 
@@ -32,15 +32,19 @@ export function BlurFade({
   const ref = useRef(null);
   const inViewResult = useInView(ref, { once: true, margin: inViewMargin });
   const isInView = !inView || inViewResult;
-  const axis = direction === "left" || direction === "right" ? "x" : "y";
+  // A transform string, not the x/y shorthands (CSS variables, main thread): grids of these mount while data loads.
+  // reducedMotion="user" only skips the shorthands, so reduced motion is handled here: only the fade stays.
+  const reduce = useReducedMotion();
+  const axis = direction === "left" || direction === "right" ? "X" : "Y";
+  const from = direction === "right" || direction === "down" ? -offset : offset;
   const animateBlur = blur !== "0px";
   const variants: Variants = {
     hidden: {
-      [axis]: direction === "right" || direction === "down" ? -offset : offset,
+      transform: reduce ? "none" : `translate${axis}(${from}px)`,
       opacity: 0,
       ...(animateBlur ? { filter: `blur(${blur})` } : {}),
     },
-    visible: { [axis]: 0, opacity: 1, ...(animateBlur ? { filter: "blur(0px)" } : {}) },
+    visible: { transform: reduce ? "none" : `translate${axis}(0px)`, opacity: 1, ...(animateBlur ? { filter: "blur(0px)" } : {}) },
   };
 
   return (

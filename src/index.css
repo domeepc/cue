@@ -104,6 +104,17 @@
     backdrop-filter: blur(24px);
     -webkit-backdrop-filter: blur(24px);
   }
+  /* Outline icons draw a 2px line at any size, to match the semibold labels beside them (viewBox scaling thinned it to ~1px). */
+  .icon * {
+    vector-effect: non-scaling-stroke;
+  }
+  .icon [stroke-width] {
+    stroke-width: 2px;
+  }
+  /* <main> takes focus on page change so screen readers announce it; it isn't a control, so no ring. */
+  #main:focus {
+    outline: none;
+  }
   .eyebrow {
     font-size: 0.75rem;
     font-weight: 600;
@@ -208,8 +219,18 @@
       opacity: 0.45;
     }
   }
+  /* The shimmer band slides with transform (compositor only), not background-position, which repaints every frame. */
   .skeleton {
-    background: linear-gradient(100deg, var(--color-surface) 40%, var(--color-raised) 50%, var(--color-surface) 60%) 0 0 / 200% 100%;
+    position: relative;
+    overflow: hidden;
+    background: var(--color-surface);
+  }
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 40%, var(--color-raised) 50%, transparent 60%);
+    transform: translateX(-100%);
     animation: shimmer 1.4s linear infinite;
   }
   dialog.sheet-dialog[open] {
@@ -309,7 +330,7 @@
 
 @keyframes shimmer {
   to {
-    background-position: -200% 0;
+    transform: translateX(100%);
   }
 }
 /* Wrapped: slide content rises in line by line (--d = order), the background fades in, story bars fill. */
@@ -322,10 +343,10 @@
 }
 @keyframes story-fill {
   from {
-    width: 0;
+    transform: scaleX(0);
   }
   to {
-    width: 100%;
+    transform: scaleX(1);
   }
 }
 
@@ -338,7 +359,7 @@
 }
 @keyframes bar-fill {
   from {
-    width: 0;
+    transform: scaleX(0);
   }
 }
 @keyframes ring-fill {
@@ -382,7 +403,7 @@
   .card-lift:hover {
     transform: none;
   }
-  .skeleton,
+  .skeleton::after,
   .hero-words > span,
   .hero-sub,
   .hero-glow {

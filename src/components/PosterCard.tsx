@@ -26,7 +26,7 @@ export function RatingPill({ rating, className }: { rating: number; className?: 
   );
 }
 
-/** A 15px version of the show page's score ring: filled to the rating, coloured red to green. */
+/** A 15px version of the show page's score ring: filled to the rating, coloured by scoreColor. */
 export function ScoreRing({ rating }: { rating: number }) {
   const color = scoreColor(rating);
   return (

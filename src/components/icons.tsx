@@ -31,6 +31,6 @@ export type IconName = keyof typeof ICONS
 
 export function Icon({ name, size = 20, className }: { name: IconName; size?: number; className?: string }) {
   return (
-    <svg aria-hidden="true" focusable="false" width={size} height={size} viewBox="0 0 24 24" className={className} dangerouslySetInnerHTML={{ __html: ICONS[name] }} />
+    <svg aria-hidden="true" focusable="false" width={size} height={size} viewBox="0 0 24 24" className={className ? `icon ${className}` : "icon"} dangerouslySetInnerHTML={{ __html: ICONS[name] }} />
   )
 }

@@ -529,13 +529,13 @@ export function Wrapped({ token }: { token?: string }) {
           <span key={i} className="h-1 flex-1 overflow-hidden rounded-full bg-white/25">
             <span
               key={i === index ? `on${index}` : i}
-              className="block h-full rounded-full bg-white"
+              className="block h-full origin-left rounded-full bg-white"
               style={
                 i < index || (i === index && (last || reduce))
-                  ? { width: "100%" }
+                  ? undefined
                   : i === index
                     ? { animation: `story-fill ${SLIDE_MS}ms linear forwards`, animationPlayState: held ? "paused" : "running" }
-                    : { width: 0 }
+                    : { transform: "scaleX(0)" }
               }
             />
           </span>

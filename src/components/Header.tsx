@@ -11,7 +11,7 @@ import { Link, navigate, usePathname, useSearchParam } from "../lib/router";
 import { REGIONS, regionName, setRegion, useRegion } from "../lib/region";
 import { AvatarCircles } from "./magicui/avatar-circles";
 import { DeleteAccountDialog } from "./DeleteAccount";
-import { Dropdown } from "./Dropdown";
+import { Dropdown, usePopMotion } from "./Dropdown";
 import { Icon } from "./icons";
 
 const NAV = [
@@ -445,7 +445,7 @@ const Flag = (code: string) => (
 );
 
 /** Country for "where to watch". Saved in this browser. */
-function RegionPicker() {
+export function RegionPicker() {
   const region = useRegion();
   return (
     <Dropdown
@@ -485,6 +485,7 @@ function Account() {
 
 /** Avatar button with a small menu: sign out, delete account. A disclosure, not role="menu", so Tab works normally. */
 function AccountMenu({ name }: { name: string }) {
+  const pop = usePopMotion();
   const { signOut } = useAuthActions();
   const root = useRef<HTMLDivElement>(null);
   const confirmDelete = useRef<HTMLDialogElement>(null);
@@ -541,10 +542,7 @@ function AccountMenu({ name }: { name: string }) {
       {open && (
         // Same open/close motion as Dropdown's list.
         <m.div
-          initial={{ opacity: 0, y: -6, scale: 0.97 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -6, scale: 0.97, transition: { duration: 0.12 } }}
-          transition={{ type: "spring", bounce: 0, duration: 0.25 }}
+          {...pop}
           style={{ transformOrigin: "top right" }}
           className="panel absolute right-0 top-full z-30 mt-2 w-56 rounded-2xl border border-line p-1.5 shadow-[0_24px_60px_rgba(0,0,0,0.5)]"
         >
