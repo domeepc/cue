@@ -1,47 +1,33 @@
 # Cue
 
-Look up any show, see its rating and where it streams in your country, track what you've watched, and share lists with friends.
-Vite + React + TypeScript on Convex, with data from TMDB and availability from JustWatch via TMDB.
+Look up any show or movie, see where it streams in your country, track what you've watched, and share your lists with friends.
 
-## Run it locally
+## What you can do
 
-```sh
-pnpm install
-pnpm dev:convex                       # creates a Convex deployment and .env.local; keep it running
-node scripts/setup-auth.mjs           # once per deployment: auth signing keys + SITE_URL
-pnpm exec convex env set TMDB_READ_TOKEN <your TMDB API Read Access Token>
-pnpm dev                              # http://localhost:5173
-```
+- **Find something to watch.** Search any title and see its rating, a verdict at a glance ("Must-watch", "Mixed bag"), and which streaming services carry it where you live.
+- **Track your progress.** Sort shows into Want to watch, Watching, Finished and Dropped. Mark episodes as you go, and Cue keeps your place across every list a show is on.
+- **Know what's new.** Badges flag new and upcoming seasons, and season guides show every episode's rating.
+- **Love it or hate it.** Leave an anonymous review. No names, no profiles, just opinions. See how everyone on Cue rated a show next to its TMDB score.
+- **Share lists.** Send a link to a list so friends can follow it, or let them add shows too. You choose what they see.
+- **Look back.** Wrapped turns your watching into a story of stats and a viewer persona.
+- **Use it anywhere.** Install Cue on your phone or desktop. It opens offline.
 
-Optional Google sign-in: create a "Web application" OAuth client in Google Cloud Console with the redirect URI
-`<CONVEX_SITE_URL>/api/auth/callback/google` (the deployment's `.convex.site` URL), then
-`pnpm exec convex env set AUTH_GOOGLE_ID <client id>` and `pnpm exec convex env set AUTH_GOOGLE_SECRET <client secret>`.
+## Your account and privacy
 
-Get the TMDB token at themoviedb.org → Settings → API ("API Read Access Token").
+- Start without signing up. Your lists move over when you create a free account, with email and password or Google.
+- Reviews never show your name.
+- Download everything Cue stores about you as a printable report, or delete your account at any time.
+- The full terms and privacy policy are in the app under Legal.
 
-## Deploy
+## Help and feedback
 
-1. `pnpm exec convex deploy`, then on the production deployment run
-   `node scripts/setup-auth.mjs https://your-domain --prod` and `pnpm exec convex env set --prod TMDB_READ_TOKEN <token>`
-   (plus `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` with `--prod` for Google sign-in, using the production redirect URI).
-2. Deploy the front end to Cloudflare Workers with build command `pnpm build`, deploy command `npx wrangler deploy`, and `VITE_CONVEX_URL` set to the production Convex URL.
-   `wrangler.jsonc` serves `dist` with the SPA fallback; `public/_headers` adds the security headers (CSP, HSTS, frame-ancestors none).
-
-## Security notes
-
-- The TMDB token lives only in Convex env vars and is read only by server actions.
-- Every list, entry and sharing mutation checks ownership on the server; a missing list and someone else's list return the same error.
-- Shared lists are read by a 128-bit random token. The public query returns only display fields the owner's switches allow (no list, entry or user ids, no email). Resetting the link revokes all follows.
-- A shared link is view-only unless the owner sets it to "Can edit"; only then can other signed-in people (anonymous sessions included) add and remove shows, up to 500 per list. Joining is what makes someone's name and watched state for the list's shows visible to others with the link.
-- Watch progress is per person and show: changing it on one list updates the show on all of that person's lists.
-- Data from TMDB is validated before caching: image paths must look like `/file.jpg`, and outbound links must be `https://`.
-- Supply chain: `pnpm-workspace.yaml` refuses package versions younger than 7 days and blocks dependency install scripts except esbuild. Run `pnpm audit` before releases.
-
-## Scripts
-
-`pnpm test` runs the unit tests (TMDB mapping, progress math). `pnpm build` typechecks and builds.
+Email domemdev+cuesupport@gmail.com. To report a security problem, see [SECURITY.md](SECURITY.md).
+To help build Cue, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Credits
 
-Icons: Solar by 480 Design (CC BY 4.0) via Iconify. Animated components adapted from Magic UI (MIT).
+Show data and streaming availability from [TMDB](https://www.themoviedb.org), with availability provided by [JustWatch](https://www.justwatch.com).
 This product uses the TMDB API but is not endorsed or certified by TMDB.
+Icons: Solar by 480 Design (CC BY 4.0) via Iconify. Animated components adapted from Magic UI (MIT).
+
+Cue is open source under the [MIT License](LICENSE).
