@@ -206,7 +206,7 @@ export function Legal() {
                 United States, under the EU's Standard Contractual Clauses.
               </li>
               <li>
-                <strong className="text-ink">Vercel</strong> hosts the website and keeps short-lived technical logs, such as IP addresses, to run and protect
+                <strong className="text-ink">Cloudflare</strong> hosts the website and keeps short-lived technical logs, such as IP addresses, to run and protect
                 it.
               </li>
               <li>

@@ -354,14 +354,6 @@
 .ring-fill {
   animation: ring-fill 1.2s var(--ease-out-soft) 0.25s both;
 }
-.bar-fill {
-  animation: bar-fill 1s var(--ease-out-soft) both;
-}
-@keyframes bar-fill {
-  from {
-    transform: scaleX(0);
-  }
-}
 @keyframes ring-fill {
   from {
     stroke-dasharray: 0 1;
@@ -410,7 +402,6 @@
     animation: none;
   }
   .ring-fill,
-  .bar-fill,
   .wrap-in,
   .wrap-bg,
   dialog.sheet-dialog[open],

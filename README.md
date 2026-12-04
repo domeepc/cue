@@ -24,8 +24,8 @@ Get the TMDB token at themoviedb.org → Settings → API ("API Read Access Toke
 1. `pnpm exec convex deploy`, then on the production deployment run
    `node scripts/setup-auth.mjs https://your-domain --prod` and `pnpm exec convex env set --prod TMDB_READ_TOKEN <token>`
    (plus `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` with `--prod` for Google sign-in, using the production redirect URI).
-2. Deploy the front end to Vercel with build command `pnpm build`, output `dist`, and `VITE_CONVEX_URL` set to the production Convex URL.
-   `vercel.json` adds the SPA rewrite and security headers (CSP, HSTS, frame-ancestors none).
+2. Deploy the front end to Cloudflare Workers with build command `pnpm build`, deploy command `npx wrangler deploy`, and `VITE_CONVEX_URL` set to the production Convex URL.
+   `wrangler.jsonc` serves `dist` with the SPA fallback; `public/_headers` adds the security headers (CSP, HSTS, frame-ancestors none).
 
 ## Security notes
 

@@ -1,0 +1,7 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "cue",
+  "compatibility_date": "2026-11-01",
+  // Static site only: Vite builds to dist, unknown paths fall back to index.html for the client router.
+  "assets": { "directory": "./dist", "not_found_handling": "single-page-application" }
+}

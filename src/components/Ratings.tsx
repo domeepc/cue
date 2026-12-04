@@ -1,6 +1,6 @@
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
-import { m } from "motion/react";
-import { useEffect, useState, type FormEvent } from "react";
+import { m, useInView } from "motion/react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc } from "../../convex/_generated/dataModel";
 import { useRequireSignIn } from "../App";
@@ -83,6 +83,9 @@ export function RatingDial({ show }: { show: Doc<"shows"> }) {
 }
 
 function LoveMeter({ loves, hates, className }: { loves: number; hates: number; className?: string }) {
+  // Fill when scrolled into view: the reviews meter sits far down the page, so a fill on mount played unseen.
+  const ref = useRef<HTMLDivElement>(null);
+  const seen = useInView(ref, { once: true });
   const total = loves + hates;
   if (!total) return null;
   const pct = Math.round((loves / total) * 100);
@@ -95,6 +98,7 @@ function LoveMeter({ loves, hates, className }: { loves: number; hates: number; 
         </span>
       </p>
       <div
+        ref={ref}
         className="mt-1.5 flex h-2 overflow-hidden rounded-full bg-danger/70"
         role="meter"
         aria-label="Share of Cue reviews that loved it"
@@ -102,8 +106,8 @@ function LoveMeter({ loves, hates, className }: { loves: number; hates: number; 
         aria-valuemax={100}
         aria-valuenow={pct}
       >
-        {/* Real value inline, animated in by CSS (.bar-fill), so it can't get stuck at empty. scaleX, not width: no layout per frame. */}
-        <div className="bar-fill h-full origin-left rounded-full bg-accent transition-transform duration-500" style={{ transform: `scaleX(${pct / 100})` }} />
+        {/* CSS transition from 0 to the real value once seen. scaleX, not width: no layout per frame. */}
+        <div className="h-full w-full origin-left rounded-full bg-accent transition-transform duration-1000 ease-out-soft motion-reduce:transition-none" style={{ transform: `scaleX(${seen ? pct / 100 : 0})` }} />
       </div>
     </div>
   );
