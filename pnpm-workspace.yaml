@@ -1,5 +1,7 @@
-# Supply-chain guards: never install a version younger than 7 days,
-# and never run dependency install scripts unless listed here.
 minimumReleaseAge: 10080
+
 onlyBuiltDependencies:
   - esbuild
+
+overrides:
+  ws@>=8.0.0 <8.23.0: '>=8.23.0'
