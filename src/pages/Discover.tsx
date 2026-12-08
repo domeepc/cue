@@ -8,6 +8,7 @@ import { SlidingPill } from "../components/SlidingPill";
 import { Icon } from "../components/icons";
 import { BlurFade } from "../components/magicui/blur-fade";
 import { PosterCard, RatingPill } from "../components/PosterCard";
+import { sharedBrowse } from "../lib/browse";
 import { cn, errorMessage, img, plural } from "../lib/format";
 import { useDebounced, useEntriesByShow, useMediaQuery } from "../lib/hooks";
 import { regionName, useRegion } from "../lib/region";
@@ -58,7 +59,7 @@ export function Discover() {
   useEffect(() => {
     let live = true;
     setResult((r) => ({ shows: seen.get(key) ?? r.shows, error: undefined }));
-    browse(JSON.parse(key))
+    sharedBrowse(browse, JSON.parse(key))
       .then((shows) => {
         seen.set(key, shows);
         if (live) setResult({ shows });

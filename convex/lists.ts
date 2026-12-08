@@ -2,7 +2,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { cleanName, lean, liveFollows, makeToken, MAX_ENTRIES, PER_LIST, requireOwnList, requireShow, requireUser } from "./lib";
+import { cleanName, lean, liveFollows, makeToken, MAX_ENTRIES, PER_LIST, regionOf, requireOwnList, requireShow, requireUser } from "./lib";
 import { status } from "./schema";
 
 export const MAX_LISTS = 50;
@@ -113,19 +113,14 @@ export async function createList(ctx: MutationCtx, ownerId: Id<"users">, name: s
   });
 }
 
-/** The signed-in user's lists with counts; null when signed out. */
+/** The signed-in user's lists with follower counts; null when signed out. Entry counts come from myEntries. */
 export const mine = query({
   args: {},
   handler: async (ctx) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) return null;
     const lists = await ctx.db.query("lists").withIndex("by_owner", (q) => q.eq("ownerId", userId)).take(MAX_LISTS * 2);
-    return Promise.all(
-      lists.map(async (l) => {
-        const entries = await ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", l._id)).take(PER_LIST);
-        return { ...l, count: entries.length, followers: (await liveFollows(ctx, l)).length };
-      }),
-    );
+    return Promise.all(lists.map(async (l) => ({ ...l, followers: (await liveFollows(ctx, l)).length })));
   },
 });
 
@@ -148,14 +143,13 @@ export const entries = query({
     const { userId } = await requireOwnList(ctx, listId);
     const own = await ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", listId)).take(PER_LIST);
     const rows = withSharedProgress(own, bestByShow(await allOwnEntries(ctx, userId)));
-    const slim = (s: Doc<"shows"> | null): Doc<"shows"> | null => {
+    const slim = async (s: Doc<"shows"> | null): Promise<Doc<"shows"> | null> => {
       if (!s) return null;
       const rest = lean(s);
-      const regions = s.regions;
-      const here = region && regions && Object.hasOwn(regions, region) ? regions[region] : undefined;
+      const here = region ? await regionOf(ctx, s._id, region) : undefined;
       return here ? { ...rest, regions: { [region!]: here } } : rest;
     };
-    const withShows = await Promise.all(rows.map(async (e) => ({ ...e, show: slim(await ctx.db.get(e.showId)) })));
+    const withShows = await Promise.all(rows.map(async (e) => ({ ...e, show: await slim(await ctx.db.get(e.showId)) })));
     return withShows.filter((e) => e.show !== null).sort((a, b) => b.updatedAt - a.updatedAt);
   },
 });
@@ -246,14 +240,13 @@ export const MIN_CUE_RATINGS = 3;
 export const cueRating = query({
   args: { showId: v.id("shows") },
   handler: async (ctx, { showId }) => {
-    // shortcut: averages the first 1000 entries; move to @convex-dev/aggregate if a show gets more.
-    const rows = await ctx.db.query("entries").withIndex("by_show", (q) => q.eq("showId", showId)).take(1000);
+    // shortcut: averages the first 1000 rated entries; move to @convex-dev/aggregate if a show gets more.
+    const rows = await ctx.db.query("entries").withIndex("by_show_rating", (q) => q.eq("showId", showId).gte("rating", 1)).take(1000);
     // A person's rating is the same on all their lists, so count each owner once.
     const byOwner = new Map<Id<"users">, number>();
     for (const e of rows) {
-      if (e.rating === undefined) continue;
       const list = await ctx.db.get(e.listId);
-      if (list) byOwner.set(list.ownerId, Math.max(byOwner.get(list.ownerId) ?? 0, e.rating));
+      if (list) byOwner.set(list.ownerId, Math.max(byOwner.get(list.ownerId) ?? 0, e.rating!));
     }
     if (byOwner.size < MIN_CUE_RATINGS) return null;
     const sum = [...byOwner.values()].reduce((a, b) => a + b, 0);

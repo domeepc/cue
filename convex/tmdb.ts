@@ -3,7 +3,7 @@ import { MINUTE, RateLimiter } from "@convex-dev/rate-limiter";
 import { api, components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery, query, type ActionCtx } from "./_generated/server";
-import { lean, PER_LIST } from "./lib";
+import { lean, PER_LIST, regionOf, writeRegions } from "./lib";
 import { episode, latestSeason, providerSet, showType } from "./schema";
 import {
   discoverParams,
@@ -175,7 +175,9 @@ export const store = internalMutation({
         .withIndex("by_tmdbId", (q) => q.eq("type", item.type).eq("tmdbId", item.tmdbId))
         .unique();
       if (existing) {
-        await ctx.db.patch(existing._id, item);
+        // Skip no-op patches: each write invalidates every live query that read the show.
+        const changed = (Object.keys(item) as (keyof typeof item)[]).some((k) => JSON.stringify(item[k]) !== JSON.stringify(existing[k]));
+        if (changed) await ctx.db.patch(existing._id, item);
         docs.push({ ...existing, ...item });
         continue;
       }
@@ -199,6 +201,16 @@ export const show = query({
   },
 });
 
+/** One country's services for the show page: null until the details are fetched. */
+export const providers = query({
+  args: { id: v.id("shows"), region: v.string() },
+  handler: async (ctx, { id, region }) => {
+    const show = await ctx.db.get(id);
+    if (!show?.providersFetchedAt) return null;
+    return (await regionOf(ctx, id, region)) ?? { items: [] };
+  },
+});
+
 /** Fetches seasons, credits and every country's providers when missing or older than 24 h. */
 export const refresh = action({
   args: { id: v.id("shows") },
@@ -209,7 +221,7 @@ export const refresh = action({
 export async function refreshShow(ctx: ActionCtx, id: Id<"shows">) {
   const show = await ctx.runQuery(internal.tmdb.getShow, { id });
   if (!show) return;
-  if (show.credits && show.regions && show.providersFetchedAt && show.providersFetchedAt > Date.now() - DETAILS_TTL) return;
+  if (show.credits && show.providersFetchedAt && show.providersFetchedAt > Date.now() - DETAILS_TTL) return;
   const extra = show.type === "movie" ? "credits" : "episode_groups";
   const raw = await tmdb(ctx, `/${show.type}/${show.tmdbId}`, { append_to_response: `watch/providers,${extra}` });
   const d = mapDetails(raw, show.type);
@@ -295,7 +307,7 @@ export const storeDetails = internalMutation({
     credits: v.object({ makers: v.array(v.string()), studio: v.optional(v.string()) }),
     regions: v.record(v.string(), providerSet),
   },
-  handler: async (ctx, { id, ...fields }) => {
+  handler: async (ctx, { id, regions, ...fields }) => {
     const show = await ctx.db.get(id);
     if (!show) return;
     // Seasons renumbered (an episode group switched on or off): keep everyone on the same episode.
@@ -311,10 +323,12 @@ export const storeDetails = internalMutation({
       }
     }
     const now = Date.now();
+    await writeRegions(ctx, id, regions);
     await ctx.db.patch(id, {
       ...fields,
       // Series: always written, so a season TMDB dropped is cleared too.
       ...(show.type === "tv" ? { latestSeason: fields.latestSeason, latestSeasonAt: now } : {}),
+      regions: undefined, // clears legacy data
       providers: undefined,
       detailsFetchedAt: now,
       providersFetchedAt: now,

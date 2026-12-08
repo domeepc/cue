@@ -13,6 +13,7 @@ export const forShow = query({
   handler: async (ctx, { showId }) => {
     const show = await ctx.db.get(showId);
     if (!show) return null;
+    const counts = await ctx.db.query("reviewCounts").withIndex("by_show", (q) => q.eq("showId", showId)).unique();
     const me = await getAuthUserId(ctx);
     const rows = await ctx.db
       .query("reviews")
@@ -24,8 +25,8 @@ export const forShow = query({
       : null;
     const strip = (r: Doc<"reviews">) => ({ _id: r._id, verdict: r.verdict, text: r.text, updatedAt: r.updatedAt, mine: r.userId === me });
     return {
-      loves: show.loves ?? 0,
-      hates: show.hates ?? 0,
+      loves: counts?.loves ?? 0,
+      hates: counts?.hates ?? 0,
       mine: mineRow ? strip(mineRow) : null,
       items: rows.map(strip),
     };
@@ -33,9 +34,13 @@ export const forShow = query({
 });
 
 export async function bump(ctx: MutationCtx, showId: Id<"shows">, which: "love" | "hate", by: 1 | -1) {
-  const show = (await ctx.db.get(showId))!;
+  const row = await ctx.db.query("reviewCounts").withIndex("by_show", (q) => q.eq("showId", showId)).unique();
   const key = which === "love" ? "loves" : "hates";
-  await ctx.db.patch(showId, { [key]: Math.max(0, (show[key] ?? 0) + by) });
+  if (!row) {
+    await ctx.db.insert("reviewCounts", { showId, loves: 0, hates: 0, [key]: Math.max(0, by) });
+    return;
+  }
+  await ctx.db.patch(row._id, { [key]: Math.max(0, row[key] + by) });
 }
 
 /** Writes or replaces the viewer's review of a show. */

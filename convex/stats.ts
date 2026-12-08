@@ -2,7 +2,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
-import { isToken, makeToken, PER_LIST, requireUser } from "./lib";
+import { isToken, makeToken, PER_LIST, regionOf, requireUser } from "./lib";
 import { allOwnEntries, bestByShow } from "./lists";
 import { episodesWatched, genreLabel } from "./tmdbMap";
 
@@ -123,7 +123,7 @@ async function computeWrapped(ctx: QueryCtx, userId: Id<"users">, region: string
       decades.set(label, { label, count: (decades.get(label)?.count ?? 0) + 1 });
     }
     if (region && e.status !== "dropped") {
-      for (const p of show.regions?.[region]?.items ?? []) {
+      for (const p of (await regionOf(ctx, show._id, region))?.items ?? []) {
         if (!p.kinds.includes("Stream")) continue;
         services.set(p.name, { name: p.name, logoPath: p.logoPath, count: (services.get(p.name)?.count ?? 0) + 1 });
       }

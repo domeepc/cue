@@ -30,6 +30,7 @@ export function tier(rating: number, votes: number): readonly [emoji: string, la
 export function RatingDial({ show }: { show: Doc<"shows"> }) {
   const [emoji, label] = tier(show.rating, show.voteCount);
   const cue = useQuery(api.lists.cueRating, { showId: show._id });
+  const reviews = useQuery(api.reviews.forShow, { showId: show._id });
   // Draw the arc whenever there's a number to match; few votes only changes the label ("Too new to call").
   const rated = show.rating > 0;
   const color = scoreColor(show.rating);
@@ -76,7 +77,7 @@ export function RatingDial({ show }: { show: Doc<"shows"> }) {
             from {cue.count} ratings
           </p>
         )}
-        <LoveMeter loves={show.loves ?? 0} hates={show.hates ?? 0} className="mt-3" />
+        <LoveMeter loves={reviews?.loves ?? 0} hates={reviews?.hates ?? 0} className="mt-3" />
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import type { QueryCtx } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 
 /** 16 random bytes → 22 url-safe characters (128 bits), unguessable. */
 export function makeToken(): string {
@@ -49,6 +49,26 @@ export async function requireShow(ctx: QueryCtx, showId: Id<"shows">) {
   const show = await ctx.db.get(showId);
   if (!show) throw new ConvexError("This show is no longer available. Reload and try again.");
   return show;
+}
+
+/** One country's streaming services for a show; undefined when its providers aren't fetched yet or the country has none. */
+export async function regionOf(ctx: QueryCtx, showId: Id<"shows">, region: string) {
+  const row = await ctx.db.query("providers").withIndex("by_show_region", (q) => q.eq("showId", showId).eq("region", region)).unique();
+  return row?.set;
+}
+
+/** Makes a show's providers rows match `regions`. Unchanged rows aren't written: each write re-runs the queries that read it. */
+export async function writeRegions(ctx: MutationCtx, showId: Id<"shows">, regions: Record<string, Doc<"providers">["set"]>) {
+  // shortcut: TMDB has ~140 countries, so 500 rows covers every show; raise if that ever grows.
+  const rows = await ctx.db.query("providers").withIndex("by_show_region", (q) => q.eq("showId", showId)).take(500);
+  const old = new Map(rows.map((r) => [r.region, r]));
+  for (const [region, set] of Object.entries(regions)) {
+    const row = old.get(region);
+    old.delete(region);
+    if (!row) await ctx.db.insert("providers", { showId, region, set });
+    else if (JSON.stringify(row.set) !== JSON.stringify(set)) await ctx.db.patch(row._id, { set });
+  }
+  for (const row of old.values()) await ctx.db.delete(row._id);
 }
 
 // The Discover grid needs card fields only; every country's services would add ~40 KB per show.

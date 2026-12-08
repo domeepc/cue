@@ -54,14 +54,29 @@ export default defineSchema({
     // TMDB episode group whose seasons we use instead of TMDB's own (see pickEpisodeGroup).
     episodeGroup: v.optional(v.string()),
     detailsFetchedAt: v.optional(v.number()),
-    // shortcut: legacy Croatia-only field, cleared on the next refresh; drop it once no document has it.
+    // shortcut: legacy, moved to the providers table by migrations.moveShowData; drop once it has run in prod.
     providers: v.optional(providerSet),
-    regions: v.optional(v.record(v.string(), providerSet)), // country code (e.g. "HR") → services there
+    regions: v.optional(v.record(v.string(), providerSet)),
     providersFetchedAt: v.optional(v.number()),
-    // Review totals, kept in step by convex/reviews.ts (Convex has no count operator).
+    // shortcut: legacy, moved to reviewCounts by migrations; drop after it ran in prod.
     loves: v.optional(v.number()),
     hates: v.optional(v.number()),
   }).index("by_tmdbId", ["type", "tmdbId"]), // TMDB ids repeat across tv and movie
+
+  // One country's streaming services for a show. Kept off `shows` and split per country (all ~40 KB) so reads stay small.
+  providers: defineTable({
+    showId: v.id("shows"),
+    region: v.string(), // country code, e.g. "HR"
+    set: providerSet,
+  }).index("by_show_region", ["showId", "region"]),
+
+  // Review totals per show, kept in step by convex/reviews.ts (Convex has no count operator). Off `shows` so a review
+  // doesn't re-run every query that read the show.
+  reviewCounts: defineTable({
+    showId: v.id("shows"),
+    loves: v.number(),
+    hates: v.number(),
+  }).index("by_show", ["showId"]),
 
   // Anonymous love/hate reviews: one per user per show. userId is stored only to allow editing; it is never returned.
   reviews: defineTable({
@@ -115,7 +130,8 @@ export default defineSchema({
   })
     .index("by_list", ["listId"])
     .index("by_list_show", ["listId", "showId"])
-    .index("by_show", ["showId"]), // moves everyone's place when a show's seasons are renumbered
+    .index("by_show", ["showId"]) // moves everyone's place when a show's seasons are renumbered
+    .index("by_show_rating", ["showId", "rating"]), // cueRating reads rated entries only
 
   // A user's public Wrapped link (/w/<token>). Deleting the row turns the link off.
   wrappedLinks: defineTable({

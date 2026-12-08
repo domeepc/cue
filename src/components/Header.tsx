@@ -6,6 +6,7 @@ import { api } from "../../convex/_generated/api";
 import type { Doc } from "../../convex/_generated/dataModel";
 import { useRequireSignIn } from "../App";
 import { cn, errorMessage, img } from "../lib/format";
+import { sharedBrowse } from "../lib/browse";
 import { useDebounced } from "../lib/hooks";
 import { Link, navigate, usePathname, useSearchParam } from "../lib/router";
 import { usePush } from "../lib/push";
@@ -179,14 +180,14 @@ const SUGGESTIONS = 6;
 /** Live title matches for what's typed (2+ letters), debounced. `q` is the text the current `shows` match. */
 function useSuggestions(value: string, limit: number) {
   const browse = useAction(api.tmdb.browse);
-  const query = useDebounced(value.trim(), 200);
+  const query = useDebounced(value.trim(), 250);
   const [results, setResults] = useState<{ q: string; shows: Doc<"shows">[] }>({ q: "", shows: [] });
 
   useEffect(() => {
     if (query.length < 2) return;
     let live = true;
     // Same request (and server cache entry) as the Discover grid's "Trending" search.
-    browse({ mode: "trending", query })
+    sharedBrowse(browse, { mode: "trending", query })
       .then((shows) => live && setResults({ q: query, shows: shows.slice(0, limit) }))
       .catch((e) => live && console.warn("Suggestions failed:", errorMessage(e)));
     return () => {

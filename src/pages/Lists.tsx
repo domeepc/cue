@@ -1,5 +1,5 @@
 import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react";
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { useEnsureUser, useRequireSignIn } from "../App";
@@ -16,7 +16,7 @@ import { useRegion } from "../lib/region";
 import { Link, navigate, setSearchParams, useSearchParam } from "../lib/router";
 
 const TABS: Status[] = ["watching", "want", "finished", "dropped"];
-type List = NonNullable<ReturnType<typeof useQuery<typeof api.lists.mine>>>[number];
+type List = NonNullable<ReturnType<typeof useQuery<typeof api.lists.mine>>>[number] & { count: number };
 
 export function Lists() {
   const { isAuthenticated, isLoading } = useConvexAuth();
@@ -24,7 +24,14 @@ export function Lists() {
   const ensureUser = useEnsureUser();
   const viewer = useQuery(api.users.viewer);
   const [starting, setStarting] = useState(false);
-  const lists = useQuery(api.lists.mine);
+  const mine = useQuery(api.lists.mine);
+  const entries = useQuery(api.lists.myEntries);
+  const lists = useMemo(() => {
+    if (!mine || !entries) return mine === null ? null : undefined; // still loading until both arrive
+    const counts = new Map<string, number>();
+    for (const e of entries) counts.set(e.listId, (counts.get(e.listId) ?? 0) + 1);
+    return mine.map((l) => ({ ...l, count: counts.get(l._id) ?? 0 }));
+  }, [mine, entries]);
   const followed = useQuery(api.shared.followed);
   // The picked list and tab live in the URL, so coming back from a show page reopens them.
   const listId = useSearchParam("list");

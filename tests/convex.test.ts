@@ -27,7 +27,8 @@ test("adding a show creates a Watchlist and is idempotent", async () => {
   const e2 = await asAna.mutation(api.lists.add, { showId: show });
   expect(e1).toBe(e2);
   const lists = await asAna.query(api.lists.mine, {});
-  expect(lists?.map((l) => [l.name, l.count, l.visibility])).toEqual([["Watchlist", 1, "private"]]);
+  expect(lists?.map((l) => [l.name, l.visibility])).toEqual([["Watchlist", "private"]]);
+  expect(await asAna.query(api.lists.myEntries, {})).toHaveLength(1);
 });
 
 test("signed-out users and other users cannot touch a list", async () => {
@@ -117,7 +118,8 @@ test("save a copy creates the viewer's own list", async () => {
   await asAna.mutation(api.lists.setSharing, { listId: list._id, visibility: "link" });
   await asIvo.mutation(api.shared.saveCopy, { token: list.shareToken });
   const ivoLists = await asIvo.query(api.lists.mine, {});
-  expect(ivoLists?.map((l) => [l.name, l.count])).toEqual([["Watchlist (copy)", 1]]);
+  expect(ivoLists?.map((l) => l.name)).toEqual(["Watchlist (copy)"]);
+  expect(await asIvo.query(api.lists.myEntries, {})).toHaveLength(1);
 });
 
 test("reviews are anonymous, one per user, and keep love/hate totals in step", async () => {
@@ -162,7 +164,8 @@ test("an anonymous account's lists move to the real account on sign-up, merging 
   await asAna.mutation(api.users.claimTransfer, { token }); // second use is a no-op
 
   const lists = (await asAna.query(api.lists.mine, {}))!;
-  expect(lists.map((l) => [l.name, l.count]).sort()).toEqual([["Watchlist", 2], ["Weekend", 0]]);
+  expect(lists.map((l) => l.name).sort()).toEqual(["Watchlist", "Weekend"]);
+  expect(await asAna.query(api.lists.myEntries, {})).toHaveLength(2);
   expect(await t.run((ctx) => ctx.db.get(anon))).toBeNull();
   expect(await t.run((ctx) => ctx.db.get(ana))).not.toBeNull();
 });
@@ -276,7 +279,8 @@ test("everyone in a shared list sees who has watched each show, from their own g
   const mia = await t.run((ctx) => ctx.db.insert("users", { name: "Mia" }));
   const asMia = t.withIdentity({ subject: `${mia}|s4` });
   await asMia.mutation(api.shared.setWatched, { token, showId: show, watched: true });
-  expect((await asMia.query(api.lists.mine, {}))!.map((l) => [l.name, l.count])).toEqual([["Watchlist", 1]]);
+  expect((await asMia.query(api.lists.mine, {}))!.map((l) => l.name)).toEqual(["Watchlist"]);
+  expect(await asMia.query(api.lists.myEntries, {})).toHaveLength(1);
   expect((await asMia.query(api.lists.myEntries, {}))[0]).toMatchObject({ status: "finished", season: 2, episode: 8 });
 
   await asAna.mutation(api.lists.update, { entryId: anaEntry, status: "watching", season: 1, episode: 4 });
@@ -469,12 +473,12 @@ test("deleteAccount leaves nothing of the user behind", async () => {
     follows: await ctx.db.query("follows").collect(),
     reviews: await ctx.db.query("reviews").collect(),
     links: await ctx.db.query("wrappedLinks").collect(),
-    show: await ctx.db.get(show),
+    counts: await ctx.db.query("reviewCounts").collect(),
   }));
   expect(left.user).toBeNull();
   expect(left.lists).toEqual([]);
   expect([left.entries, left.follows.length, left.reviews.length, left.links.length]).toEqual([0, 0, 0, 0]);
-  expect([left.show?.loves ?? 0, left.show?.hates ?? 0]).toEqual([0, 0]);
+  expect(left.counts.map((c) => [c.loves, c.hates])).toEqual([[0, 0]]);
 });
 
 test("a list holds at most MAX_ENTRIES shows", async () => {
@@ -501,4 +505,47 @@ test("pruneTransfers removes only expired rows", async () => {
   await t.mutation(internal.users.pruneTransfers, {});
   expect(await t.run((ctx) => ctx.db.get(old))).toBeNull();
   expect(await t.run((ctx) => ctx.db.get(live))).not.toBeNull();
+});
+
+test("providers live in a row per country and moveShowData migrates legacy data", async () => {
+  const { t, show } = await setup();
+  const hr = { items: [{ id: 8, name: "Netflix", kinds: ["Stream"] }] };
+  const de = { items: [{ id: 9, name: "Prime", kinds: ["Stream"] }] };
+  expect(await t.query(api.tmdb.providers, { id: show, region: "HR" })).toBeNull();
+  await t.run((ctx) => ctx.db.patch(show, { regions: { HR: hr }, providersFetchedAt: 1, loves: 2, hates: 1 }));
+  await t.mutation(internal.migrations.moveShowData, { cursor: null });
+  expect(await t.query(api.tmdb.providers, { id: show, region: "HR" })).toEqual(hr);
+  expect(await t.query(api.tmdb.providers, { id: show, region: "DE" })).toEqual({ items: [] }); // fetched, none there
+  const moved = await t.run((ctx) => ctx.db.get(show));
+  expect([moved?.regions, moved?.loves, moved?.hates]).toEqual([undefined, undefined, undefined]);
+  expect(await t.run((ctx) => ctx.db.query("reviewCounts").collect())).toMatchObject([{ showId: show, loves: 2, hates: 1 }]);
+
+  // A refresh replaces the rows: DE is added, HR changes, and a region TMDB dropped is deleted.
+  const details = { id: show, overview: "", credits: { makers: [] } };
+  await t.mutation(internal.tmdb.storeDetails, { ...details, regions: { HR: hr, DE: de } });
+  await t.mutation(internal.tmdb.storeDetails, { ...details, regions: { DE: de, US: hr } });
+  const rows = await t.run((ctx) => ctx.db.query("providers").collect());
+  expect(rows.map((r) => [r.region, r.set]).sort()).toEqual([["DE", de], ["US", hr]]);
+});
+
+test("review counts live in their own table", async () => {
+  const { t, asAna, asIvo, show } = await setup();
+  await asAna.mutation(api.reviews.save, { showId: show, verdict: "love", text: "Great stuff." });
+  await asIvo.mutation(api.reviews.save, { showId: show, verdict: "hate", text: "Not for me." });
+  const legacy = await t.run((ctx) => ctx.db.get(show));
+  expect([legacy?.loves, legacy?.hates]).toEqual([undefined, undefined]);
+  expect(await t.run((ctx) => ctx.db.query("reviewCounts").collect())).toMatchObject([{ loves: 1, hates: 1 }]);
+  expect(await asAna.query(api.reviews.forShow, { showId: show })).toMatchObject({ loves: 1, hates: 1 });
+});
+
+test("cueRating ignores entries without a rating", async () => {
+  const { t, show } = await setup();
+  await t.run(async (ctx) => {
+    for (let i = 0; i < 4; i++) {
+      const ownerId = await ctx.db.insert("users", { name: `U${i}` });
+      const listId = await ctx.db.insert("lists", { ownerId, name: "L", visibility: "private", shareToken: `t${i}`, showProgress: false, showRatings: false, includeDropped: false });
+      await ctx.db.insert("entries", { listId, showId: show, status: "want", season: 1, episode: 0, updatedAt: 0, ...(i < 3 ? { rating: 6 } : {}) });
+    }
+  });
+  expect(await t.query(api.lists.cueRating, { showId: show })).toEqual({ rating: 6, count: 3 });
 });

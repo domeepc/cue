@@ -187,7 +187,7 @@ function Providers({ show, error, onRetry }: { show: Doc<"shows">; error?: strin
   const region = useRegion();
   const country = regionName(region);
   // Once details are fetched, a country TMDB lists nothing for simply has no services.
-  const p = show.regions ? (show.regions[region] ?? { items: [] }) : undefined;
+  const p = useQuery(api.tmdb.providers, { id: show._id, region }) ?? undefined; // null: not fetched yet
   return (
     <section aria-labelledby="where-title">
       <h2 id="where-title" className="eyebrow mb-2.5">

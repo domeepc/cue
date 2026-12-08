@@ -13,6 +13,7 @@ import type * as crons from "../crons.js";
 import type * as http from "../http.js";
 import type * as lib from "../lib.js";
 import type * as lists from "../lists.js";
+import type * as migrations from "../migrations.js";
 import type * as notify from "../notify.js";
 import type * as reviews from "../reviews.js";
 import type * as shared from "../shared.js";
@@ -34,6 +35,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   lib: typeof lib;
   lists: typeof lists;
+  migrations: typeof migrations;
   notify: typeof notify;
   reviews: typeof reviews;
   shared: typeof shared;
