@@ -2,15 +2,10 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { cleanName, makeToken, requireOwnList, requireUser } from "./lib";
+import { cleanName, lean, liveFollows, makeToken, MAX_ENTRIES, PER_LIST, requireOwnList, requireShow, requireUser } from "./lib";
 import { status } from "./schema";
 
 export const MAX_LISTS = 50;
-
-async function liveFollowers(ctx: MutationCtx | Parameters<typeof requireUser>[0], listId: Id<"lists">, token: string) {
-  const follows = await ctx.db.query("follows").withIndex("by_list", (q) => q.eq("listId", listId)).collect();
-  return follows.filter((f) => f.token === token).length;
-}
 
 const PROGRESS_KEYS = ["status", "season", "episode", "rating"] as const;
 type Progress = Pick<Doc<"entries">, (typeof PROGRESS_KEYS)[number]>;
@@ -44,19 +39,40 @@ export const furthest = (entries: Doc<"entries">[]) =>
     undefined,
   );
 
+/** The user's furthest entry per show across all their lists. */
+export function bestByShow(entries: Doc<"entries">[]) {
+  const best = new Map<Id<"shows">, Doc<"entries">>();
+  for (const e of entries) {
+    const prev = best.get(e.showId);
+    best.set(e.showId, furthest(prev ? [e, prev] : [e])!);
+  }
+  return best;
+}
+
 /** Shows every entry with the user's one progress per show, so all their lists agree even where stored rows don't. */
-function withSharedProgress<T extends Doc<"entries">>(rows: T[], all: Doc<"entries">[]): T[] {
-  const byShow = new Map<Id<"shows">, Doc<"entries">[]>();
-  for (const e of all) byShow.set(e.showId, [...(byShow.get(e.showId) ?? []), e]);
+function withSharedProgress<T extends Doc<"entries">>(rows: T[], best: Map<Id<"shows">, Doc<"entries">>): T[] {
   return rows.map((e) => {
-    const p = furthest(byShow.get(e.showId) ?? [e])!;
+    const p = best.get(e.showId) ?? e;
     return { ...e, status: p.status, season: p.season, episode: p.episode, rating: p.rating };
   });
 }
 
-async function allOwnEntries(ctx: QueryCtx, userId: Id<"users">) {
-  const lists = await ctx.db.query("lists").withIndex("by_owner", (q) => q.eq("ownerId", userId)).collect();
-  return (await Promise.all(lists.map((l) => ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", l._id)).collect()))).flat();
+// MAX_LISTS * 2: merged accounts can exceed MAX_LISTS.
+export async function allOwnEntries(ctx: QueryCtx, userId: Id<"users">) {
+  const lists = await ctx.db.query("lists").withIndex("by_owner", (q) => q.eq("ownerId", userId)).take(MAX_LISTS * 2);
+  return (await Promise.all(lists.map((l) => ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", l._id)).take(PER_LIST)))).flat();
+}
+
+/** Throws when the list is full, so deleting an account can always remove every entry. Call before inserting a new entry. */
+export async function requireRoom(ctx: QueryCtx, listId: Id<"lists">) {
+  const rows = await ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", listId)).take(MAX_ENTRIES);
+  if (rows.length >= MAX_ENTRIES) throw new ConvexError(`A list can hold up to ${MAX_ENTRIES} shows.`);
+}
+
+/** The user's first list, created as "Watchlist" if they have none. */
+export async function defaultListId(ctx: MutationCtx, userId: Id<"users">) {
+  const first = await ctx.db.query("lists").withIndex("by_owner", (q) => q.eq("ownerId", userId)).first();
+  return first?._id ?? createList(ctx, userId, "Watchlist");
 }
 
 /** Where a new entry starts: wherever the user already is with this show, else not started. */
@@ -65,16 +81,18 @@ export async function progressOf(ctx: QueryCtx, userId: Id<"users">, showId: Id<
   return e ? { status: e.status, season: e.season, episode: e.episode, rating: e.rating } : NOT_STARTED;
 }
 
+async function endPlace(ctx: MutationCtx, showId: Id<"shows">, status: Progress["status"] | undefined) {
+  if (status === "want") return { season: 1, episode: 0 };
+  if (status !== "finished") return {};
+  const seasons = (await ctx.db.get(showId))?.seasons;
+  return seasons?.length ? { season: seasons.length, episode: seasons[seasons.length - 1] } : {};
+}
+
 /** Writes progress to every one of the user's entries for the show, so marking it once is enough. */
 export async function setProgress(ctx: MutationCtx, userId: Id<"users">, showId: Id<"shows">, patch: Partial<Progress>) {
   // Finishing a series means every episode is watched: move to the last episode of the last season.
   // Back to "want" means not started: clear the progress.
-  let end = {};
-  if (patch.status === "want") end = { season: 1, episode: 0 };
-  else if (patch.status === "finished") {
-    const seasons = (await ctx.db.get(showId))?.seasons;
-    if (seasons?.length) end = { season: seasons.length, episode: seasons[seasons.length - 1] };
-  }
+  const end = await endPlace(ctx, showId, patch.status);
   const now = Date.now();
   const entries = await ownEntriesForShow(ctx, userId, showId);
   for (const e of entries) await ctx.db.patch(e._id, { ...patch, ...end, updatedAt: now });
@@ -82,7 +100,7 @@ export async function setProgress(ctx: MutationCtx, userId: Id<"users">, showId:
 }
 
 export async function createList(ctx: MutationCtx, ownerId: Id<"users">, name: string) {
-  const existing = await ctx.db.query("lists").withIndex("by_owner", (q) => q.eq("ownerId", ownerId)).collect();
+  const existing = await ctx.db.query("lists").withIndex("by_owner", (q) => q.eq("ownerId", ownerId)).take(MAX_LISTS);
   if (existing.length >= MAX_LISTS) throw new ConvexError(`You can have up to ${MAX_LISTS} lists.`);
   return ctx.db.insert("lists", {
     ownerId,
@@ -101,11 +119,11 @@ export const mine = query({
   handler: async (ctx) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) return null;
-    const lists = await ctx.db.query("lists").withIndex("by_owner", (q) => q.eq("ownerId", userId)).collect();
+    const lists = await ctx.db.query("lists").withIndex("by_owner", (q) => q.eq("ownerId", userId)).take(MAX_LISTS * 2);
     return Promise.all(
       lists.map(async (l) => {
-        const entries = await ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", l._id)).collect();
-        return { ...l, count: entries.length, followers: await liveFollowers(ctx, l._id, l.shareToken) };
+        const entries = await ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", l._id)).take(PER_LIST);
+        return { ...l, count: entries.length, followers: (await liveFollows(ctx, l)).length };
       }),
     );
   },
@@ -119,7 +137,7 @@ export const myEntries = query({
     const userId = await getAuthUserId(ctx);
     if (!userId) return [];
     const all = await allOwnEntries(ctx, userId);
-    return withSharedProgress(all, all);
+    return withSharedProgress(all, bestByShow(all));
   },
 });
 
@@ -128,11 +146,12 @@ export const entries = query({
   args: { listId: v.id("lists"), region: v.optional(v.string()) },
   handler: async (ctx, { listId, region }) => {
     const { userId } = await requireOwnList(ctx, listId);
-    const own = await ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", listId)).collect();
-    const rows = withSharedProgress(own, await allOwnEntries(ctx, userId));
+    const own = await ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", listId)).take(PER_LIST);
+    const rows = withSharedProgress(own, bestByShow(await allOwnEntries(ctx, userId)));
     const slim = (s: Doc<"shows"> | null): Doc<"shows"> | null => {
       if (!s) return null;
-      const { regions, providers: _legacy, ...rest } = s;
+      const rest = lean(s);
+      const regions = s.regions;
       const here = region && regions && Object.hasOwn(regions, region) ? regions[region] : undefined;
       return here ? { ...rest, regions: { [region!]: here } } : rest;
     };
@@ -159,7 +178,7 @@ export const remove = mutation({
   handler: async (ctx, { listId }) => {
     await requireOwnList(ctx, listId);
     for (const table of ["entries", "follows"] as const) {
-      const rows = await ctx.db.query(table).withIndex("by_list", (q) => q.eq("listId", listId)).collect();
+      const rows = await ctx.db.query(table).withIndex("by_list", (q) => q.eq("listId", listId)).take(PER_LIST);
       await Promise.all(rows.map((r) => ctx.db.delete(r._id)));
     }
     await ctx.db.delete(listId);
@@ -171,17 +190,15 @@ export const add = mutation({
   args: { showId: v.id("shows"), listId: v.optional(v.id("lists")) },
   handler: async (ctx, { showId, listId }) => {
     const userId = await requireUser(ctx);
-    if (!(await ctx.db.get(showId))) throw new ConvexError("This show is no longer available. Reload and try again.");
+    await requireShow(ctx, showId);
     if (listId) await requireOwnList(ctx, listId);
-    else {
-      const first = await ctx.db.query("lists").withIndex("by_owner", (q) => q.eq("ownerId", userId)).first();
-      listId = first?._id ?? (await createList(ctx, userId, "Watchlist"));
-    }
+    listId ??= await defaultListId(ctx, userId);
     const existing = await ctx.db
       .query("entries")
       .withIndex("by_list_show", (q) => q.eq("listId", listId).eq("showId", showId))
       .unique();
     if (existing) return existing._id;
+    await requireRoom(ctx, listId);
     return ctx.db.insert("entries", { listId, showId, ...(await progressOf(ctx, userId, showId)), updatedAt: Date.now() });
   },
 });
@@ -285,7 +302,9 @@ export const restore = mutation({
         .query("entries")
         .withIndex("by_list_show", (q) => q.eq("listId", e.listId).eq("showId", e.showId))
         .unique();
-      if (!existing) await ctx.db.insert("entries", { ...e, updatedAt: Date.now() });
+      if (existing) continue;
+      await requireRoom(ctx, e.listId);
+      await ctx.db.insert("entries", { ...e, updatedAt: Date.now() });
     }
   },
 });
@@ -310,7 +329,8 @@ export const resetLink = mutation({
   args: { listId: v.id("lists") },
   handler: async (ctx, { listId }) => {
     await requireOwnList(ctx, listId);
-    const follows = await ctx.db.query("follows").withIndex("by_list", (q) => q.eq("listId", listId)).collect();
+    // Follows past PER_LIST are left behind, which is harmless: the token changes, so they no longer match.
+    const follows = await ctx.db.query("follows").withIndex("by_list", (q) => q.eq("listId", listId)).take(PER_LIST);
     await Promise.all(follows.map((f) => ctx.db.delete(f._id)));
     await ctx.db.patch(listId, { shareToken: makeToken() });
   },

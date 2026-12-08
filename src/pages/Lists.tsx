@@ -9,7 +9,8 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { MorphCheck } from "../components/MorphCheck";
 import { SlidingPill } from "../components/SlidingPill";
 import { SharePanel } from "../components/SharePanel";
-import { cn, errorMessage, img, plural, nextEpisode, showMeta, STATUS_LABEL, watched, type Status } from "../lib/format";
+import { cn, errorMessage, img, plural, nextEpisode, showMeta, STATUS_LABEL, type Status } from "../lib/format";
+import { episodesWatched } from "../../convex/tmdbMap";
 import { providerLink } from "../lib/providers";
 import { useRegion } from "../lib/region";
 import { Link, navigate, setSearchParams, useSearchParam } from "../lib/router";
@@ -249,7 +250,7 @@ function ListView({ list, onDeleted }: { list: List; onDeleted: () => void }) {
   // Searching looks across every status, so a show is found whichever tab it sits in.
   const q = query.trim().toLowerCase();
   const rows = entries?.filter((e) => (q ? e.show?.title.toLowerCase().includes(q) : e.status === active)) ?? [];
-  const episodes = entries?.reduce((n, e) => n + watched(e, e.show?.seasons), 0) ?? 0;
+  const episodes = entries?.reduce((n, e) => n + episodesWatched(e, e.show?.seasons), 0) ?? 0;
 
   const onRename = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -509,7 +510,7 @@ function Row({ entry, onOpen }: { entry: Doc<"entries"> & { show: Doc<"shows"> |
     if (needsSeasons) refresh({ id: show._id }).catch(() => {}); // the row still works, just without episode buttons
   }, [needsSeasons, show._id, refresh]);
   const total = seasons?.reduce((a, b) => a + b, 0) ?? 0;
-  const seen = watched(entry, seasons);
+  const seen = episodesWatched(entry, seasons);
   const finished = entry.status === "finished";
   const next = show.type === "tv" && !finished ? nextEpisode(entry, seasons) : null;
   const pct = finished ? 1 : total ? seen / total : 0;

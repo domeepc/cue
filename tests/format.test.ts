@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { formatDate, nextEpisode, releaseBadge, releaseNote, watched } from "../src/lib/format.ts";
+import { formatDate, nextEpisode, releaseBadge, releaseNote } from "../src/lib/format.ts";
+import { episodesWatched } from "../convex/tmdbMap.ts";
 
 const seasons = [10, 8];
 
-test("watched counts earlier seasons plus current episode", () => {
-  assert.equal(watched({ status: "watching", season: 1, episode: 0 }, seasons), 0);
-  assert.equal(watched({ status: "watching", season: 2, episode: 4 }, seasons), 14);
-  assert.equal(watched({ status: "finished", season: 1, episode: 0 }, seasons), 18);
-  assert.equal(watched({ status: "watching", season: 9, episode: 99 }, seasons), 18);
-  assert.equal(watched({ status: "watching", season: 1, episode: 3 }, undefined), 0);
+test("episodesWatched counts earlier seasons plus current episode", () => {
+  assert.equal(episodesWatched({ status: "watching", season: 1, episode: 0 }, seasons), 0);
+  assert.equal(episodesWatched({ status: "watching", season: 2, episode: 4 }, seasons), 14);
+  assert.equal(episodesWatched({ status: "finished", season: 1, episode: 0 }, seasons), 18);
+  assert.equal(episodesWatched({ status: "watching", season: 9, episode: 99 }, seasons), 18);
+  assert.equal(episodesWatched({ status: "watching", season: 1, episode: 3 }, undefined), 0);
 });
 
 test("nextEpisode rolls into the next season and stops at the end", () => {

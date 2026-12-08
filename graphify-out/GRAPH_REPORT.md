@@ -1,49 +1,49 @@
 # Graph Report - cue  (2026-12-08)
 
 ## Corpus Check
-- 82 files · ~61,410 words
+- 83 files · ~62,738 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 5 file(s) not represented in the graph (top: (none) 3, .webmanifest 1, .jsonc 1)
 
 ## Summary
-- 692 nodes · 1727 edges · 39 communities (31 shown, 8 thin omitted)
-- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 24 edges (avg confidence: 0.81)
+- 712 nodes · 1812 edges · 34 communities (26 shown, 8 thin omitted)
+- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 26 edges (avg confidence: 0.81)
 - Token cost: 169,709 input · 0 output
+
+## Graph Freshness
+- Built from commit: `d806bbe7`
+- Run `git rev-parse HEAD` and compare to check if the graph is stale.
+- Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - Convex Generated API Types
 - Shared UI Components
 - Schema and TMDB Sync
 - Persona and Region Logic
-- Motion and Ratings UI
-- Dialogs and Sharing
-- Header and Search
+- package.json
+- LiquidGlass.tsx
+- Header.tsx
 - Icon Generation Script
 - Animation Plans
-- App Shell and Routing
+- App.tsx
 - Dev Dependencies
-- Account Menu and Avatars
+- @convex-dev/rate-limiter
 - Root TypeScript Config
 - Convex TypeScript Config
-- Data Report and Tests
-- Shared Page and BlurFade
+- dataReport.ts
 - Convex Coding Guidelines
 - Runtime Dependencies
 - Project Docs and Setup
-- Auth and HTTP Router
-- Legal Page
 - Convex Server Context Types
 - Package Scripts
 - Deploy and PWA Shell
 - Convex Actions and Env
 - Vite Build Config
 - Product Features and Sources
-- Dropdown Motion and Icons
 - PR and Security Checklist
 - pnpm Supply Chain Policy
 - Auth Setup Script
 - Favicon Design
-- List Search
 - Shared List Tokens
 - Season Badges
 - Progress Tracking
@@ -52,7 +52,7 @@
 ## God Nodes (most connected - your core abstractions)
 1. `cn()` - 49 edges
 2. `Icon()` - 38 edges
-3. `convex` - 33 edges
+3. `convex` - 35 edges
 4. `Link()` - 29 edges
 5. `react` - 26 edges
 6. `requireUser()` - 23 edges
@@ -62,16 +62,16 @@
 10. `img()` - 19 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Server-side Ownership Checks` --semantically_similar_to--> `Authentication Guidelines (derive identity server-side)`  [INFERRED] [semantically similar]
-  SECURITY.md → convex/_generated/ai/guidelines.md
 - `TMDB Data Validation Before Caching` --semantically_similar_to--> `HTTP Endpoints (httpRouter/httpAction)`  [INFERRED] [semantically similar]
+  SECURITY.md → convex/_generated/ai/guidelines.md
+- `Server-side Ownership Checks` --semantically_similar_to--> `Authentication Guidelines (derive identity server-side)`  [INFERRED] [semantically similar]
   SECURITY.md → convex/_generated/ai/guidelines.md
 - `Cue Stack (Vite, React, TypeScript, Convex)` --references--> `Convex Guidelines`  [EXTRACTED]
   CONTRIBUTING.md → convex/_generated/ai/guidelines.md
 - `Discover()` --calls--> `genreId()`  [EXTRACTED]
   src/pages/Discover.tsx → convex/tmdbMap.ts
-- `title()` --calls--> `persona()`  [EXTRACTED]
-  tests/persona.test.ts → src/lib/persona.ts
+- `ListView()` --calls--> `episodesWatched()`  [EXTRACTED]
+  src/pages/Lists.tsx → convex/tmdbMap.ts
 
 ## Import Cycles
 - 2-file cycle: `src/App.tsx -> src/components/Header.tsx -> src/App.tsx`
@@ -84,35 +84,35 @@
 - **Plans following the motion/react m + useReducedMotion string-transform convention** — plans_002_list_row_exit, plans_003_caught_up_celebration, plans_004_list_button_icon_swap, plans_002_list_row_exit_toast_exemplar [EXTRACTED 1.00]
 - **Sheet dialog animated close flow** — plans_001_sheet_dialog_exit_closesheet, plans_001_sheet_dialog_exit_dialog_out_keyframes, plans_001_sheet_dialog_exit_confirmdialog, plans_001_sheet_dialog_exit_signindialog [EXTRACTED 1.00]
 
-## Communities (39 total, 8 thin omitted)
+## Communities (34 total, 8 thin omitted)
 
 ### Community 0 - "Convex Generated API Types"
-Cohesion: 0.05
-Nodes (86): DataModel, Doc, Id, TableNames, action, env, httpAction, internalAction (+78 more)
+Cohesion: 0.06
+Nodes (93): DataModel, Doc, Id, TableNames, env, httpAction, internalAction, internalMutation (+85 more)
 
 ### Community 1 - "Shared UI Components"
-Cohesion: 0.06
-Nodes (76): useEnsureUser(), confirm(), Dropdown(), onKey(), pick(), show(), DropdownOption, RegionPicker() (+68 more)
+Cohesion: 0.05
+Nodes (94): episodesWatched(), motion, useEnsureUser(), confirm(), Dropdown(), onKey(), pick(), show() (+86 more)
 
 ### Community 2 - "Schema and TMDB Sync"
 Cohesion: 0.07
-Nodes (53): internal, episode, latestSeason, providerSet, showType, status, browse, BROWSE_PATH (+45 more)
+Nodes (54): action, internalQuery, lean(), episode, latestSeason, providerSet, showType, browse (+46 more)
 
 ### Community 3 - "Persona and Region Logic"
 Cohesion: 0.08
-Nodes (39): REGION_OPTIONS, useMediaQuery(), BY_GENRE, MIN_RATED, Persona, persona(), PersonaStats, guess() (+31 more)
+Nodes (39): useMediaQuery(), BY_GENRE, MIN_RATED, Persona, persona(), PersonaStats, guess(), listeners (+31 more)
 
-### Community 4 - "Motion and Ratings UI"
-Cohesion: 0.11
-Nodes (24): react-dom@^19.3.1, motion, react-dom, NumberTicker(), NumberTickerProps, alias(), ALIASES, Composer() (+16 more)
+### Community 4 - "package.json"
+Cohesion: 0.20
+Nodes (9): tailwindcss@^4.3.5, @types/node@^26.6.6, name, packageManager, private, type, version, tailwindcss (+1 more)
 
-### Community 5 - "Dialogs and Sharing"
-Cohesion: 0.15
-Nodes (17): api, components, convex, react, ConfirmDialog(), DeleteAccountDialog(), ACCESS, List (+9 more)
+### Community 5 - "LiquidGlass.tsx"
+Cohesion: 0.60
+Nodes (4): colors, LiquidGlass(), program(), rgba()
 
-### Community 6 - "Header and Search"
-Cohesion: 0.14
-Nodes (21): Header(), onSearch(), NAV, SearchBox(), onKey(), pick(), SearchDrawer(), close() (+13 more)
+### Community 6 - "Header.tsx"
+Cohesion: 0.05
+Nodes (66): useRequireSignIn(), ConfirmDialog(), DeleteAccountDialog(), Account(), AccountMenu(), download(), Header(), onSearch() (+58 more)
 
 ### Community 7 - "Icon Generation Script"
 Cohesion: 0.13
@@ -122,17 +122,17 @@ Nodes (18): AMBER, ARC, arc(), BG, CAP_END, CAP_START, clamp01(), deg() (+10 mor
 Cohesion: 0.11
 Nodes (16): Plan 001: Animate sheet dialogs out, ConfirmDialog component, --ease-out-soft easing token cubic-bezier(0.2,0.8,0.2,1), Search drawer .closing exit pattern (Header.tsx), SignInDialog component, Plan 002: List rows leave and return, LazyMotion strict with m components, ListView rows (src/pages/Lists.tsx) (+8 more)
 
-### Community 9 - "App Shell and Routing"
-Cohesion: 0.15
-Nodes (19): App(), EnsureUserContext, Footer(), Legal, Lists, Shared, SharedLists, Show (+11 more)
+### Community 9 - "App.tsx"
+Cohesion: 0.06
+Nodes (42): crons, api, components, internal, status, react, App(), EnsureUserContext (+34 more)
 
 ### Community 10 - "Dev Dependencies"
-Cohesion: 0.12
-Nodes (22): devDependencies, convex-test@^0.0.75, @edge-runtime/vm@^5.0.0, jose@^5.10.0, tailwindcss@^4.3.5, @types/node@^26.6.6, @types/react@^19.3.0, @types/react-dom@^19.3.0 (+14 more)
+Cohesion: 0.15
+Nodes (13): devDependencies, convex-test@^0.0.75, @edge-runtime/vm@^5.0.0, jose@^5.10.0, @types/react@^19.3.0, @types/react-dom@^19.3.0, typescript@^5.9.3, convex-test (+5 more)
 
-### Community 11 - "Account Menu and Avatars"
-Cohesion: 0.17
-Nodes (21): useRequireSignIn(), Account(), AccountMenu(), download(), Icon(), AvatarCircles(), COLORS, Person (+13 more)
+### Community 11 - "@convex-dev/rate-limiter"
+Cohesion: 0.50
+Nodes (3): app, @convex-dev/rate-limiter@0.4.3, @convex-dev/rate-limiter
 
 ### Community 12 - "Root TypeScript Config"
 Cohesion: 0.12
@@ -142,33 +142,21 @@ Nodes (16): compilerOptions, allowImportingTsExtensions, isolatedModules, jsx, l
 Cohesion: 0.12
 Nodes (15): compilerOptions, allowJs, allowSyntheticDefaultImports, forceConsistentCasingInFileNames, isolatedModules, jsx, lib, module (+7 more)
 
-### Community 14 - "Data Report and Tests"
-Cohesion: 0.17
-Nodes (11): vitest@^5.1.1, vitest, dataReportHtml(), cell(), num(), pill(), table(), day() (+3 more)
-
-### Community 15 - "Shared Page and BlurFade"
-Cohesion: 0.20
-Nodes (11): BlurFade(), BlurFadeProps, MarginType, nextEpisode(), capital(), Entry, names(), SharedCard() (+3 more)
+### Community 14 - "dataReport.ts"
+Cohesion: 0.09
+Nodes (21): auth, isAuthenticated, oauthRedirect(), signIn, signOut, store, http, @auth/core@^0.41.3 (+13 more)
 
 ### Community 16 - "Convex Coding Guidelines"
 Cohesion: 0.22
 Nodes (8): AGENTS.md Convex AI Instructions, npx convex ai-files install, CLAUDE.md Convex AI Instructions, Convex Guidelines, Cron Guidelines, File Storage Guidelines, Pagination (paginationOptsValidator), Convex Validators (convex/values)
 
 ### Community 17 - "Runtime Dependencies"
-Cohesion: 0.18
-Nodes (11): dependencies, boring-avatars@2.0.4, convex@^1.51.0, @convex-dev/auth@0.0.98, @fontsource-variable/inter@^5.3.0, @fontsource-variable/space-grotesk@^5.3.0, motion@^14.14.0, react@^19.3.1 (+3 more)
+Cohesion: 0.15
+Nodes (13): dependencies, boring-avatars@2.0.4, convex@^1.51.0, @convex-dev/auth@0.0.98, @fontsource-variable/inter@^5.3.0, @fontsource-variable/space-grotesk@^5.3.0, motion@^14.14.0, react@^19.3.1 (+5 more)
 
 ### Community 18 - "Project Docs and Setup"
 Cohesion: 0.24
 Nodes (10): Contributing to Cue, Optional Google Sign-in (AUTH_GOOGLE_ID/SECRET), Run Cue Locally, Cue Stack (Vite, React, TypeScript, Convex), VITE_CONVEX_URL, Account and Privacy (guest migration, export, delete), Cue App, MIT License (+2 more)
-
-### Community 19 - "Auth and HTTP Router"
-Cohesion: 0.22
-Nodes (8): auth, isAuthenticated, signIn, signOut, store, http, @auth/core@^0.41.3, @auth/core
-
-### Community 20 - "Legal Page"
-Cohesion: 0.33
-Nodes (9): A(), H2(), H3(), Legal(), Mail(), OPERATOR, P(), SECTIONS (+1 more)
 
 ### Community 21 - "Convex Server Context Types"
 Cohesion: 0.25
@@ -194,10 +182,6 @@ Nodes (6): @tailwindcss/vite@^4.3.5, vite@^8.3.8, @vitejs/plugin-react@^6.3.0, @
 Cohesion: 0.33
 Nodes (5): HTTP Endpoints (httpRouter/httpAction), Anonymous Reviews, JustWatch, Find Something to Watch (search, verdict, streaming), TMDB
 
-### Community 27 - "Dropdown Motion and Icons"
-Cohesion: 0.33
-Nodes (3): usePopMotion(), IconName, ICONS
-
 ### Community 29 - "pnpm Supply Chain Policy"
 Cohesion: 0.40
 Nodes (4): minimumReleaseAge, onlyBuiltDependencies, overrides, ws@>=8.0.0 <8.23.0
@@ -206,29 +190,25 @@ Nodes (4): minimumReleaseAge, onlyBuiltDependencies, overrides, ws@>=8.0.0 <8.23
 Cohesion: 0.67
 Nodes (4): Dark Purple-to-Black Rounded Background, Cue Favicon (64x64 SVG app icon), Cream Play Triangle Glyph, Amber-Orange Progress Arc Ring
 
-### Community 32 - "List Search"
-Cohesion: 0.67
-Nodes (4): Highlight(), ListSearch(), onKey(), pick()
-
 ## Knowledge Gaps
-- **27 isolated node(s):** `VITE_CONVEX_URL`, `wrangler.jsonc SPA fallback`, `Progress Tracking (lists and episodes)`, `New/Upcoming Season Badges`, `Anonymous Reviews` (+22 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 224 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **27 isolated node(s):** `Cron Guidelines`, `File Storage Guidelines`, `Pagination (paginationOptsValidator)`, `VITE_CONVEX_URL`, `Account and Privacy (guest migration, export, delete)` (+22 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 229 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **8 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `convex` connect `Dialogs and Sharing` to `Convex Generated API Types`, `Shared UI Components`, `Schema and TMDB Sync`, `Persona and Region Logic`, `Motion and Ratings UI`, `Header and Search`, `App Shell and Routing`, `Dev Dependencies`, `Account Menu and Avatars`, `Shared Page and BlurFade`, `Runtime Dependencies`, `Auth and HTTP Router`, `Convex Server Context Types`?**
-  _High betweenness centrality (0.203) - this node is a cross-community bridge._
-- **What connects `VITE_CONVEX_URL`, `wrangler.jsonc SPA fallback`, `Progress Tracking (lists and episodes)` to the rest of the system?**
+- **Why does `convex` connect `Convex Generated API Types` to `Shared UI Components`, `Schema and TMDB Sync`, `Persona and Region Logic`, `package.json`, `Header.tsx`, `App.tsx`, `@convex-dev/rate-limiter`, `dataReport.ts`, `Runtime Dependencies`, `Convex Server Context Types`?**
+  _High betweenness centrality (0.195) - this node is a cross-community bridge._
+- **What connects `Cron Guidelines`, `File Storage Guidelines`, `Pagination (paginationOptsValidator)` to the rest of the system?**
   _27 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Convex Generated API Types` be split into smaller, more focused modules?**
-  _Cohesion score 0.05343993267410057 - nodes in this community are weakly interconnected._
-- **Why does `jose` connect `Dev Dependencies` to `Auth Setup Script`?**
-  _High betweenness centrality (0.117) - this node is a cross-community bridge._
+  _Cohesion score 0.05567765567765568 - nodes in this community are weakly interconnected._
+- **Why does `jose` connect `Dev Dependencies` to `package.json`, `Auth Setup Script`?**
+  _High betweenness centrality (0.115) - this node is a cross-community bridge._
 - **Should `Shared UI Components` be split into smaller, more focused modules?**
-  _Cohesion score 0.05733397037744864 - nodes in this community are weakly interconnected._
-- **Why does `react` connect `Dialogs and Sharing` to `Shared UI Components`, `Persona and Region Logic`, `Motion and Ratings UI`, `Header and Search`, `App Shell and Routing`, `Dev Dependencies`, `Shared Page and BlurFade`, `Runtime Dependencies`, `Legal Page`, `Dropdown Motion and Icons`?**
-  _High betweenness centrality (0.067) - this node is a cross-community bridge._
+  _Cohesion score 0.051433251433251434 - nodes in this community are weakly interconnected._
+- **Why does `react` connect `App.tsx` to `Shared UI Components`, `Persona and Region Logic`, `package.json`, `LiquidGlass.tsx`, `Header.tsx`, `Runtime Dependencies`?**
+  _High betweenness centrality (0.064) - this node is a cross-community bridge._
 - **Should `Schema and TMDB Sync` be split into smaller, more focused modules?**
-  _Cohesion score 0.06830601092896176 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.06721311475409836 - nodes in this community are weakly interconnected._

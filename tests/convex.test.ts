@@ -2,6 +2,7 @@
 import { convexTest } from "convex-test";
 import { expect, test } from "vitest";
 import { api, internal } from "../convex/_generated/api";
+import { MAX_ENTRIES } from "../convex/lib";
 import schema from "../convex/schema";
 
 const modules = import.meta.glob("../convex/**/*.*s");
@@ -443,4 +444,61 @@ test("pruneBrowseCache removes only expired rows", async () => {
   await t.mutation(internal.tmdb.pruneBrowseCache, {});
   expect(await t.run((ctx) => ctx.db.get(old))).toBeNull();
   expect(await t.run((ctx) => ctx.db.get(fresh))).not.toBeNull();
+});
+
+test("deleteAccount leaves nothing of the user behind", async () => {
+  const { t, ana, ivo, show, asAna, asIvo } = await setup();
+  const hers = await asAna.mutation(api.lists.create, { name: "Hers" });
+  const entry = await asAna.mutation(api.lists.add, { showId: show });
+  await asAna.mutation(api.lists.update, { entryId: entry, rating: 8 });
+  await asAna.mutation(api.reviews.save, { showId: show, verdict: "love", text: "Great show" });
+  await asAna.mutation(api.stats.share, {});
+  // Ana follows Ivo's shared list, and Ivo follows Ana's.
+  const ivos = await asIvo.mutation(api.lists.create, { name: "Ivo's" });
+  await asIvo.mutation(api.lists.setSharing, { listId: ivos, visibility: "link" });
+  const token = (await t.run((ctx) => ctx.db.get(ivos)))!.shareToken;
+  await asAna.mutation(api.shared.follow, { token });
+  await t.run((ctx) => ctx.db.insert("follows", { listId: hers, userId: ivo, token: "x".repeat(22) }));
+
+  await asAna.mutation(api.users.deleteAccount, {});
+
+  const left = await t.run(async (ctx) => ({
+    user: await ctx.db.get(ana),
+    lists: await ctx.db.query("lists").withIndex("by_owner", (q) => q.eq("ownerId", ana)).collect(),
+    entries: (await ctx.db.query("entries").collect()).length,
+    follows: await ctx.db.query("follows").collect(),
+    reviews: await ctx.db.query("reviews").collect(),
+    links: await ctx.db.query("wrappedLinks").collect(),
+    show: await ctx.db.get(show),
+  }));
+  expect(left.user).toBeNull();
+  expect(left.lists).toEqual([]);
+  expect([left.entries, left.follows.length, left.reviews.length, left.links.length]).toEqual([0, 0, 0, 0]);
+  expect([left.show?.loves ?? 0, left.show?.hates ?? 0]).toEqual([0, 0]);
+});
+
+test("a list holds at most MAX_ENTRIES shows", async () => {
+  const { t, asAna, show } = await setup();
+  const listId = await asAna.mutation(api.lists.create, { name: "Full" });
+  await t.run(async (ctx) => {
+    await ctx.db.insert("entries", { listId, showId: show, status: "want", season: 1, episode: 0, updatedAt: 0 });
+    for (let i = 2; i <= MAX_ENTRIES; i++) {
+      const showId = await ctx.db.insert("shows", { tmdbId: i, type: "movie", title: `Film ${i}`, overview: "", rating: 5, voteCount: 1 });
+      await ctx.db.insert("entries", { listId, showId, status: "want", season: 1, episode: 0, updatedAt: 0 });
+    }
+  });
+  const extra = await t.run((ctx) => ctx.db.insert("shows", { tmdbId: 9999, type: "movie", title: "One more", overview: "", rating: 5, voteCount: 1 }));
+  await expect(asAna.mutation(api.lists.add, { showId: extra, listId })).rejects.toThrow(`A list can hold up to ${MAX_ENTRIES} shows.`);
+  await expect(asAna.mutation(api.lists.add, { showId: show, listId })).resolves.toBeTruthy();
+});
+
+test("pruneTransfers removes only expired rows", async () => {
+  const { t, ana } = await setup();
+  const [old, live] = await t.run(async (ctx) => [
+    await ctx.db.insert("transfers", { token: "old", fromUserId: ana, expiresAt: Date.now() - 1000 }),
+    await ctx.db.insert("transfers", { token: "live", fromUserId: ana, expiresAt: Date.now() + 60_000 }),
+  ]);
+  await t.mutation(internal.users.pruneTransfers, {});
+  expect(await t.run((ctx) => ctx.db.get(old))).toBeNull();
+  expect(await t.run((ctx) => ctx.db.get(live))).not.toBeNull();
 });

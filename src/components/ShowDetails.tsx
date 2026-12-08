@@ -18,9 +18,9 @@ import {
   showMeta,
   STATUS_LABEL,
   timeAgo,
-  watched,
   type Status,
 } from "../lib/format";
+import { episodesWatched } from "../../convex/tmdbMap";
 import { useEntriesByShow } from "../lib/hooks";
 import { providerLink } from "../lib/providers";
 import { regionName, useRegion } from "../lib/region";
@@ -396,7 +396,7 @@ function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }
 
   const seasons = show.seasons ?? [];
   const total = seasons.reduce((a, b) => a + b, 0);
-  const seen = entry ? watched(entry, seasons) : 0;
+  const seen = entry ? episodesWatched(entry, seasons) : 0;
   const next = entry ? nextEpisode(entry, seasons) : null;
 
   return (

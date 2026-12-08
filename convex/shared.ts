@@ -2,16 +2,12 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { requireUser } from "./lib";
-import { createList, furthest, MAX_LISTS, progressOf, setProgress } from "./lists";
-
-const MAX_MEMBERS = 50; // shortcut: watch states are shown for the owner and the first 50 people who joined
-const MAX_SHARED_ENTRIES = 500; // a list people can add to can't be filled without limit
-const PER_LIST = 1000;
+import { isLiveFollow, isToken, liveFollows, MAX_ENTRIES, PER_LIST, requireShow, requireUser } from "./lib";
+import { allOwnEntries, bestByShow, createList, MAX_LISTS, defaultListId, progressOf, requireRoom, setProgress } from "./lists";
 
 /** A shared list is visible only while it is set to "link" and the token is current. */
 async function listByToken(ctx: QueryCtx, token: string) {
-  if (!/^[\w-]{16,64}$/.test(token)) return null;
+  if (!isToken(token)) return null;
   const list = await ctx.db.query("lists").withIndex("by_token", (q) => q.eq("shareToken", token)).unique();
   return list && list.visibility === "link" ? list : null;
 }
@@ -20,26 +16,6 @@ const nameOf = (user: Doc<"users"> | null, fallback: string) => (user && typeof 
 
 async function ownerName(ctx: QueryCtx, ownerId: Id<"users">) {
   return nameOf(await ctx.db.get(ownerId), "A Cue user");
-}
-
-/** The people in a shared list: whoever joined through the current link. */
-async function memberFollows(ctx: QueryCtx, list: Doc<"lists">) {
-  const follows = await ctx.db.query("follows").withIndex("by_list", (q) => q.eq("listId", list._id)).take(MAX_MEMBERS * 2);
-  return follows.filter((f) => f.token === list.shareToken).slice(0, MAX_MEMBERS);
-}
-
-/** A person's progress per show across all their lists (the latest change wins where they disagree). */
-// shortcut: reads all of a member's entries; fine for hand-made lists and small groups.
-async function progressByShow(ctx: QueryCtx, userId: Id<"users">) {
-  const map = new Map<Id<"shows">, Doc<"entries">>();
-  const lists = await ctx.db.query("lists").withIndex("by_owner", (q) => q.eq("ownerId", userId)).take(MAX_LISTS);
-  for (const l of lists) {
-    for (const e of await ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", l._id)).take(PER_LIST)) {
-      const best = furthest([e, ...(map.has(e.showId) ? [map.get(e.showId)!] : [])])!;
-      map.set(e.showId, best);
-    }
-  }
-  return map;
 }
 
 /** Owner, or anyone signed in once the owner lets the link edit. Throws the same message for a dead link. */
@@ -54,7 +30,7 @@ async function requireEditor(ctx: MutationCtx, token: string) {
 /** Joins the list (once), so the person shows up as a member and it appears under "Shared with you". */
 async function join(ctx: MutationCtx, userId: Id<"users">, list: Doc<"lists">) {
   if (list.ownerId === userId) return;
-  const mine = await ctx.db.query("follows").withIndex("by_user", (q) => q.eq("userId", userId)).collect();
+  const mine = await ctx.db.query("follows").withIndex("by_user", (q) => q.eq("userId", userId)).take(PER_LIST);
   if (!mine.some((f) => f.listId === list._id && f.token === list.shareToken)) {
     await ctx.db.insert("follows", { listId: list._id, userId, token: list.shareToken });
   }
@@ -75,7 +51,7 @@ export const view = query({
     const list = await listByToken(ctx, token);
     if (!list) return null;
     const userId = await getAuthUserId(ctx);
-    const follows = await memberFollows(ctx, list);
+    const follows = await liveFollows(ctx, list);
     const people = [
       { userId: list.ownerId, owner: true },
       ...follows.filter((f) => f.userId !== list.ownerId).map((f) => ({ userId: f.userId, owner: false })),
@@ -85,11 +61,11 @@ export const view = query({
         name: nameOf(await ctx.db.get(p.userId), p.owner ? "A Cue user" : "Guest"),
         owner: p.owner,
         you: p.userId === userId,
-        progress: await progressByShow(ctx, p.userId),
+        progress: bestByShow(await allOwnEntries(ctx, p.userId)),
       })),
     );
     const isMember = !!userId && people.some((p) => p.userId === userId);
-    const mine = userId && !isMember ? await progressByShow(ctx, userId) : undefined;
+    const mine = userId && !isMember ? bestByShow(await allOwnEntries(ctx, userId)) : undefined;
 
     const rows = await ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", list._id)).take(PER_LIST);
     const entries = [];
@@ -144,7 +120,7 @@ export const unfollow = mutation({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
     const userId = await requireUser(ctx);
-    const mine = await ctx.db.query("follows").withIndex("by_user", (q) => q.eq("userId", userId)).collect();
+    const mine = await ctx.db.query("follows").withIndex("by_user", (q) => q.eq("userId", userId)).take(PER_LIST);
     await Promise.all(mine.filter((f) => f.token === token).map((f) => ctx.db.delete(f._id)));
   },
 });
@@ -154,12 +130,11 @@ export const addShow = mutation({
   args: { token: v.string(), showId: v.id("shows") },
   handler: async (ctx, { token, showId }) => {
     const { userId, list } = await requireEditor(ctx, token);
-    if (!(await ctx.db.get(showId))) throw new ConvexError("This show is no longer available. Reload and try again.");
+    await requireShow(ctx, showId);
     await join(ctx, userId, list);
     const existing = await ctx.db.query("entries").withIndex("by_list_show", (q) => q.eq("listId", list._id).eq("showId", showId)).unique();
     if (existing) return;
-    const count = (await ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", list._id)).take(MAX_SHARED_ENTRIES)).length;
-    if (count >= MAX_SHARED_ENTRIES) throw new ConvexError(`A list can hold up to ${MAX_SHARED_ENTRIES} shows.`);
+    await requireRoom(ctx, list._id);
     await ctx.db.insert("entries", { listId: list._id, showId, ...(await progressOf(ctx, list.ownerId, showId)), updatedAt: Date.now() });
   },
 });
@@ -190,8 +165,8 @@ export const setWatched = mutation({
     await join(ctx, userId, list);
     const status = watched ? ("finished" as const) : ("want" as const);
     if ((await setProgress(ctx, userId, showId, { status })) > 0 || !watched) return;
-    const first = await ctx.db.query("lists").withIndex("by_owner", (q) => q.eq("ownerId", userId)).first();
-    const listId = first?._id ?? (await createList(ctx, userId, "Watchlist"));
+    const listId = await defaultListId(ctx, userId);
+    await requireRoom(ctx, listId);
     await ctx.db.insert("entries", { listId, showId, status: "want", season: 1, episode: 0, updatedAt: Date.now() });
     await setProgress(ctx, userId, showId, { status }); // fills in the last episode for a series
   },
@@ -203,11 +178,11 @@ export const followed = query({
   handler: async (ctx) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) return [];
-    const mine = await ctx.db.query("follows").withIndex("by_user", (q) => q.eq("userId", userId)).collect();
+    const mine = await ctx.db.query("follows").withIndex("by_user", (q) => q.eq("userId", userId)).take(PER_LIST);
     const out = [];
     for (const f of mine) {
       const list = await ctx.db.get(f.listId);
-      if (list && list.visibility === "link" && list.shareToken === f.token) {
+      if (list && isLiveFollow(f, list)) {
         out.push({ token: f.token, name: list.name, owner: await ownerName(ctx, list.ownerId), access: list.access ?? "view" });
       }
     }
@@ -221,11 +196,11 @@ export const editable = query({
   handler: async (ctx, { showId }) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) return [];
-    const mine = await ctx.db.query("follows").withIndex("by_user", (q) => q.eq("userId", userId)).collect();
+    const mine = await ctx.db.query("follows").withIndex("by_user", (q) => q.eq("userId", userId)).take(PER_LIST);
     const out = [];
     for (const f of mine) {
       const list = await ctx.db.get(f.listId);
-      if (!list || list.visibility !== "link" || list.shareToken !== f.token || list.access !== "edit") continue;
+      if (!list || !isLiveFollow(f, list) || list.access !== "edit") continue;
       const has = await ctx.db.query("entries").withIndex("by_list_show", (q) => q.eq("listId", list._id).eq("showId", showId)).unique();
       out.push({ token: f.token, name: list.name, owner: await ownerName(ctx, list.ownerId), has: !!has });
     }
@@ -241,7 +216,7 @@ export const saveCopy = mutation({
     const list = await listByToken(ctx, token);
     if (!list) throw new ConvexError("This link no longer works.");
     const listId = await createList(ctx, userId, `${list.name.slice(0, 52)} (copy)`);
-    const rows = await ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", list._id)).take(PER_LIST);
+    const rows = await ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", list._id)).take(MAX_ENTRIES);
     const now = Date.now();
     for (const e of rows) {
       if (e.status === "dropped" && !list.includeDropped) continue;
@@ -267,23 +242,23 @@ export const hub = query({
     const own = (await ctx.db.query("lists").withIndex("by_owner", (q) => q.eq("ownerId", userId)).take(MAX_LISTS)).filter(
       (l) => l.visibility === "link",
     );
-    const follows = await ctx.db.query("follows").withIndex("by_user", (q) => q.eq("userId", userId)).collect();
+    const follows = await ctx.db.query("follows").withIndex("by_user", (q) => q.eq("userId", userId)).take(PER_LIST);
     const joined = [];
     for (const f of follows) {
       const l = await ctx.db.get(f.listId);
-      if (l && l.visibility === "link" && l.shareToken === f.token && l.ownerId !== userId) joined.push(l);
+      if (l && isLiveFollow(f, l) && l.ownerId !== userId) joined.push(l);
     }
 
     const users = new Map<Id<"users">, { name: string; progress: Map<Id<"shows">, Doc<"entries">> }>();
     const person = async (id: Id<"users">, fallback: string) => {
-      if (!users.has(id)) users.set(id, { name: nameOf(await ctx.db.get(id), fallback), progress: await progressByShow(ctx, id) });
+      if (!users.has(id)) users.set(id, { name: nameOf(await ctx.db.get(id), fallback), progress: bestByShow(await allOwnEntries(ctx, id)) });
       return users.get(id)!;
     };
     const since = Date.now() - FEED_DAYS * 86_400_000;
     type Activity = { uid: Id<"users">; who: string; showId: Id<"shows">; list: string; token: string; at: number; status: "watching" | "finished"; season?: number; episode?: number };
     const activity: Activity[] = [];
     const card = async (list: Doc<"lists">) => {
-      const others = (await memberFollows(ctx, list)).map((f) => f.userId).filter((id) => id !== list.ownerId);
+      const others = (await liveFollows(ctx, list)).map((f) => f.userId).filter((id) => id !== list.ownerId);
       const people = [list.ownerId, ...others];
       const members = await Promise.all(people.map((id) => person(id, id === list.ownerId ? "A Cue user" : "Guest")));
       const rows = await ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", list._id)).take(PER_LIST);
