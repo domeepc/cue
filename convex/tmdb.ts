@@ -1,5 +1,6 @@
 import { ConvexError, v } from "convex/values";
-import { api, internal } from "./_generated/api";
+import { MINUTE, RateLimiter } from "@convex-dev/rate-limiter";
+import { api, components, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery, query } from "./_generated/server";
 import { episode, latestSeason, providerSet, showType } from "./schema";
@@ -24,6 +25,10 @@ import {
 const lean = ({ regions: _r, providers: _p, ...show }: Doc<"shows">): Doc<"shows"> => show;
 
 const BROWSE_TTL = 60 * 60 * 1000; // 1 h
+// One global budget for TMDB lookups; cached results never spend it.
+const rateLimiter = new RateLimiter(components.rateLimiter, {
+  tmdbBrowse: { kind: "token bucket", rate: 120, period: MINUTE, capacity: 60 },
+});
 const DETAILS_TTL = 24 * 60 * 60 * 1000; // plan: refresh providers after 24 h
 
 const mode = v.union(v.literal("trending"), v.literal("series"), v.literal("films"));
@@ -92,6 +97,8 @@ export const browse = action({
         : `browse:${args.mode}`;
     const cached = await ctx.runQuery(internal.tmdb.cached, { key, since: Date.now() - BROWSE_TTL });
     if (cached) return cached;
+    const { ok } = await rateLimiter.limit(ctx, "tmdbBrowse");
+    if (!ok) throw new ConvexError("Show data is busy right now. Try again in a moment.");
 
     const results = (json: any, type?: ShowType) =>
       (Array.isArray(json?.results) ? json.results : [])
@@ -122,6 +129,16 @@ export const browse = action({
       )
     ).filter((c) => c !== null);
     return await ctx.runMutation(internal.tmdb.store, { key, items, checks });
+  },
+});
+
+/** Daily cleanup: cache rows past their hour are never served again. */
+export const pruneBrowseCache = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const old = await ctx.db.query("browseCache").withIndex("by_fetchedAt", (q) => q.lt("fetchedAt", Date.now() - BROWSE_TTL)).take(500);
+    for (const row of old) await ctx.db.delete(row._id);
+    if (old.length === 500) await ctx.scheduler.runAfter(0, internal.tmdb.pruneBrowseCache, {});
   },
 });
 

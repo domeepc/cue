@@ -7,7 +7,7 @@ import { SignInDialog } from "./components/SignInDialog";
 import { Toaster } from "./components/Toast";
 import { useOnline } from "./lib/hooks";
 import { Link, usePathname } from "./lib/router";
-import { takeTransfer } from "./lib/transfer";
+import { clearTransfer, peekTransfer } from "./lib/transfer";
 import { Discover } from "./pages/Discover";
 
 // Secondary routes load on demand so the Discover screen ships the least JS.
@@ -44,10 +44,16 @@ function useAnonymousSessions() {
   // Once a real account is signed in, pull in the lists from the anonymous session it replaced.
   const viewer = useQuery(api.users.viewer);
   const claim = useMutation(api.users.claimTransfer);
+  const claiming = useRef(false);
   useEffect(() => {
     if (!viewer || viewer.anonymous) return;
-    const token = takeTransfer();
-    if (token) claim({ token }).catch((e) => console.warn("Couldn't move your lists over:", e));
+    const token = peekTransfer();
+    if (!token || claiming.current) return;
+    claiming.current = true;
+    // Cleared only once the server answered; a failed claim is retried on the next load.
+    claim({ token })
+      .then(clearTransfer, (e) => console.warn("Couldn't move your lists over:", e))
+      .finally(() => (claiming.current = false));
   }, [viewer, claim]);
 
   return useCallback(() => {

@@ -31,7 +31,8 @@ export function SignInDialog({ ref, reason }: { ref: Ref<HTMLDialogElement>; rea
     setError(undefined);
     try {
       await handOverLists();
-      await signIn("google"); // navigates away to Google; the page reloads signed in
+      // Navigates away to Google, then back to this page signed in. Same origin matters: www and the bare domain keep separate storage.
+      await signIn("google", { redirectTo: location.href });
     } catch {
       setError("Couldn't reach Google. Try again, or use your email instead.");
       setBusy(false);

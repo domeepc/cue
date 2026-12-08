@@ -3,7 +3,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { makeToken, requireUser } from "./lib";
-import { MAX_LISTS } from "./lists";
+import { furthest, MAX_LISTS } from "./lists";
 import { genreLabel } from "./tmdbMap";
 
 // Used when TMDB has no length: a typical drama episode, a typical feature film.
@@ -94,8 +94,7 @@ async function computeWrapped(ctx: QueryCtx, userId: Id<"users">, region: string
     for (const list of lists) {
       for (const e of await ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", list._id)).take(PER_LIST)) {
         const prev = best.get(e.showId);
-        const rank = (x: Doc<"entries">) => (x.status === "finished" ? Infinity : x.season * 10_000 + x.episode);
-        if (!prev || rank(e) > rank(prev) || (rank(e) === rank(prev) && (e.rating ?? 0) > (prev.rating ?? 0))) best.set(e.showId, e);
+        best.set(e.showId, furthest([e, ...(prev ? [prev] : [])])!);
       }
     }
 

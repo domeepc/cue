@@ -10,12 +10,18 @@ export function saveTransfer(token: string) {
   }
 }
 
-export function takeTransfer(): string | null {
+export function peekTransfer(): string | null {
   try {
-    const token = localStorage.getItem(KEY);
-    localStorage.removeItem(KEY);
-    return token;
+    return localStorage.getItem(KEY);
   } catch {
     return null;
+  }
+}
+
+export function clearTransfer() {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // storage blocked: nothing was saved either
   }
 }

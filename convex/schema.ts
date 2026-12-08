@@ -88,7 +88,7 @@ export default defineSchema({
     key: v.string(),
     showIds: v.array(v.id("shows")),
     fetchedAt: v.number(),
-  }).index("by_key", ["key"]),
+  }).index("by_key", ["key"]).index("by_fetchedAt", ["fetchedAt"]),
 
   lists: defineTable({
     ownerId: v.id("users"),
