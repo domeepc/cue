@@ -32,4 +32,16 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
       },
     }),
   ],
+  callbacks: {
+    // OAuth may return to the website (default rule) or the mobile app. Expo Go's exp:// links are
+    // only allowed where AUTH_ALLOW_EXPO_GO=true (dev), since any Expo project can claim that scheme.
+    async redirect({ redirectTo }) {
+      if (redirectTo.startsWith("cue://")) return redirectTo;
+      if (redirectTo.startsWith("exp://") && process.env.AUTH_ALLOW_EXPO_GO === "true") return redirectTo;
+      const site = process.env.SITE_URL!.replace(/\/$/, "");
+      if (redirectTo.startsWith("?") || redirectTo.startsWith("/")) return `${site}${redirectTo}`;
+      if (redirectTo === site || redirectTo.startsWith(`${site}/`) || redirectTo.startsWith(`${site}?`)) return redirectTo;
+      throw new Error(`Invalid redirectTo ${redirectTo}`);
+    },
+  },
 });
