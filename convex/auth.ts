@@ -4,6 +4,20 @@ import { Password } from "@convex-dev/auth/providers/Password";
 import { convexAuth } from "@convex-dev/auth/server";
 import { ConvexError } from "convex/values";
 
+// OAuth may return to the website (default rule) or the mobile app. Expo Go's exp:// links are
+// only allowed where AUTH_ALLOW_EXPO_GO=true (dev), since any Expo project can claim that scheme.
+export async function oauthRedirect({ redirectTo }: { redirectTo: string }) {
+  if (redirectTo.startsWith("cue://")) return redirectTo;
+  if (redirectTo.startsWith("exp://") && process.env.AUTH_ALLOW_EXPO_GO === "true") return redirectTo;
+  const site = process.env.SITE_URL!.replace(/\/$/, "");
+  if (redirectTo.startsWith("?") || redirectTo.startsWith("/")) return `${site}${redirectTo}`;
+  // The bare domain serves the app too; OAuth must return to the origin it started on, whose storage holds the verifier.
+  for (const s of new Set([site, site.replace("://www.", "://")])) {
+    if (redirectTo === s || redirectTo.startsWith(`${s}/`) || redirectTo.startsWith(`${s}?`)) return redirectTo;
+  }
+  throw new Error(`Invalid redirectTo ${redirectTo}`);
+}
+
 export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
   providers: [
     // Lets people keep lists without signing up; convex/users.ts moves them over when they do.
@@ -33,15 +47,6 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
     }),
   ],
   callbacks: {
-    // OAuth may return to the website (default rule) or the mobile app. Expo Go's exp:// links are
-    // only allowed where AUTH_ALLOW_EXPO_GO=true (dev), since any Expo project can claim that scheme.
-    async redirect({ redirectTo }) {
-      if (redirectTo.startsWith("cue://")) return redirectTo;
-      if (redirectTo.startsWith("exp://") && process.env.AUTH_ALLOW_EXPO_GO === "true") return redirectTo;
-      const site = process.env.SITE_URL!.replace(/\/$/, "");
-      if (redirectTo.startsWith("?") || redirectTo.startsWith("/")) return `${site}${redirectTo}`;
-      if (redirectTo === site || redirectTo.startsWith(`${site}/`) || redirectTo.startsWith(`${site}?`)) return redirectTo;
-      throw new Error(`Invalid redirectTo ${redirectTo}`);
-    },
+    redirect: oauthRedirect,
   },
 });

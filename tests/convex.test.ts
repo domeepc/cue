@@ -433,3 +433,14 @@ test("a shared list shows the owner's episode from their real progress, not a st
   const view = (await asIvo.query(api.shared.view, { token }))!;
   expect(view.entries[0]).toMatchObject({ season: 2, episode: 5, myRating: 9 });
 });
+
+test("pruneBrowseCache removes only expired rows", async () => {
+  const { t } = await setup();
+  const [old, fresh] = await t.run(async (ctx) => [
+    await ctx.db.insert("browseCache", { key: "old", showIds: [], fetchedAt: Date.now() - 2 * 60 * 60 * 1000 }),
+    await ctx.db.insert("browseCache", { key: "fresh", showIds: [], fetchedAt: Date.now() }),
+  ]);
+  await t.mutation(internal.tmdb.pruneBrowseCache, {});
+  expect(await t.run((ctx) => ctx.db.get(old))).toBeNull();
+  expect(await t.run((ctx) => ctx.db.get(fresh))).not.toBeNull();
+});

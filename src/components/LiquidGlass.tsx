@@ -2,8 +2,8 @@ import { useEffect, useRef } from "react";
 
 /*
  * Liquid glass for buttons over the show page artwork. A page can't read its own HTML as pixels, but it can read
- * the artwork image, so this draws that image (with the same dimming the page puts over it) bent through a
- * rounded glass lip. The image must be an <img data-glass-scene="cover|dim" crossOrigin="anonymous"> in the same
+ * the artwork image, so this draws that image (dimmed as the wide header dims it, on every screen) bent through a
+ * rounded glass lip. The image must be an <img data-glass-scene crossOrigin="anonymous"> in the same
  * <section>. Without WebGL2 or the image, nothing is drawn and the button's frosted class shows instead.
  */
 
@@ -18,7 +18,6 @@ uniform float u_scale; // displayed / layout size, for the press transform
 uniform vec4 u_img;   // viewport rect of the artwork <img>
 uniform vec2 u_nat;   // the image's natural size
 uniform float u_posY; // object-position y: 0 top, 0.5 centre
-uniform float u_mode; // 0: phone header (full image, fades down its box), 1: wide header (dimmed, gradient over the section)
 uniform float u_dpr;
 uniform vec4 u_tint;  // the button's own background colour
 uniform vec2 u_ptr;   // pointer, button px
@@ -41,13 +40,8 @@ vec3 scene(vec2 q) {
   vec2 off = vec2((u_img.z - d.x) * .5, (u_img.w - d.y) * u_posY);
   vec3 c = texture(u_tex, clamp((rel - off) / d, 0., 1.)).rgb;
   float y = rel.y / u_img.w;
-  if (u_mode < .5) {
-    // transparent to 28%, 0.7 at 55%, page colour at 100%; page colour outside the image
-    float a = y < .28 ? 0. : y < .55 ? .7 * (y - .28) / .27 : .7 + .3 * (y - .55) / .45;
-    if (y < 0. || y > 1. || rel.x < 0. || rel.x > u_img.z) a = 1.;
-    return mix(c, BG, clamp(a, 0., 1.));
-  }
-  // image at 45% over the page, then bg-gradient-to-t from-bg via-bg/80 to-bg/30
+  // The wide header's look on every screen: image at 45% over the page, then bg-gradient-to-t from-bg via-bg/80
+  // to-bg/30. Phones show their artwork undimmed, but the glass stays the same dark glass as on desktop.
   c = mix(BG, c, .45);
   float a = y < .5 ? mix(.3, .8, y / .5) : mix(.8, 1., (y - .5) / .5);
   return mix(c, BG, clamp(a, 0., 1.));
@@ -68,13 +62,13 @@ void main() {
   vec3 n = normalize(vec3(g * pow(1. - t, 2.) * 2.2 + dp / 30. * bump * .35, 1.));
 
   vec3 ray = refract(vec3(0., 0., -1.), n, 1. / 1.46);
-  vec2 offsetPx = (10. + 8. * bump) * ray.xy / max(-ray.z, .15);
+  vec2 offsetPx = (4. + 8. * bump) * ray.xy / max(-ray.z, .15);
   vec2 world = u_btn.xy + p * u_scale;
   vec3 col = mix(scene(world + offsetPx), u_tint.rgb, u_tint.a);
 
-  // Reflection: the surroundings farther out along the rim normal, stronger toward grazing angles.
+  // Reflection: the surroundings farther out along the rim normal, blended in (not added, which rings bright on bare artwork).
   float fres = pow(max(1. - n.z, 0.), 1.2) * (.5 + .3 * bump);
-  col += scene(world + g * (18. + 12. * bump)) * fres;
+  col = mix(col, scene(world + g * (18. + 12. * bump)), min(fres, .35));
   // Lit lip, brightest along the top edge, in the button's own hue.
   vec3 rim = mix(vec3(1.), u_tint.rgb * 3., .45);
   float lip = smoothstep(1.6, 0., -d) * (.22 + .4 * max(-g.y, 0.));
@@ -160,14 +154,21 @@ export function LiquidGlass() {
       gl.clear(gl.COLOR_BUFFER_BIT);
     };
 
+    // Draws on demand: one frame per kick, and more only while something is still moving or loading.
+    const kick = () => {
+      raf ||= requestAnimationFrame(frame);
+    };
+
     const frame = () => {
-      raf = requestAnimationFrame(frame);
+      raf = 0;
       if (!visible) return;
       // Phones and wide screens show different <img>s; use whichever is displayed.
-      const scene = [...(host.closest("section")?.querySelectorAll<HTMLImageElement>("img[data-glass-scene]") ?? [])].find(
-        (i) => i.offsetParent && i.complete && i.naturalWidth,
-      );
-      if (!scene) return off();
+      const scenes = [...(host.closest("section")?.querySelectorAll<HTMLImageElement>("img[data-glass-scene]") ?? [])];
+      const scene = scenes.find((i) => i.offsetParent && i.complete && i.naturalWidth);
+      if (!scene) {
+        if (scenes.some((i) => !i.complete)) kick(); // still loading: look again next frame
+        return off();
+      }
       if (scene !== img) {
         try {
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, scene);
@@ -183,6 +184,7 @@ export function LiquidGlass() {
       const r = img.getBoundingClientRect();
       const w = host.offsetWidth;
       const h = host.offsetHeight;
+      if (Math.abs(target - hover) > 0.001 || b.width !== w) kick(); // hover easing, or the press scale in progress
       const tint = rgba(getComputedStyle(host).backgroundColor);
       const key = [b.x, b.y, b.width, r.x, r.y, r.width, r.height, w, h, tint, hover.toFixed(3), ptr].join();
       if (key === last) return; // nothing moved: keep the last frame
@@ -199,7 +201,6 @@ export function LiquidGlass() {
       gl.uniform4f(u("u_img"), r.x, r.y, r.width, r.height);
       gl.uniform2f(u("u_nat"), img.naturalWidth, img.naturalHeight);
       gl.uniform1f(u("u_posY"), getComputedStyle(img).objectPosition.endsWith(" 0%") ? 0 : 0.5);
-      gl.uniform1f(u("u_mode"), img.dataset.glassScene === "dim" ? 1 : 0);
       gl.uniform1f(u("u_dpr"), dpr);
       gl.uniform4fv(u("u_tint"), tint);
       gl.uniform2f(u("u_ptr"), ptr[0], ptr[1]);
@@ -213,19 +214,36 @@ export function LiquidGlass() {
       const b = host.getBoundingClientRect();
       ptr = [((e.clientX - b.x) * host.offsetWidth) / b.width, ((e.clientY - b.y) * host.offsetHeight) / b.height];
       target = 1;
+      kick();
     };
-    const onLeave = () => (target = 0);
-    host.addEventListener("pointermove", onMove);
-    host.addEventListener("pointerleave", onLeave);
-    const io = new IntersectionObserver(([e]) => (visible = e.isIntersecting));
+    const onLeave = () => {
+      target = 0;
+      kick();
+    };
+    const io = new IntersectionObserver(([e]) => {
+      visible = e.isIntersecting;
+      kick();
+    });
+    const ro = new ResizeObserver(kick);
+    // Capture, so inner scrollers count too.
+    const listen = [
+      [host, "pointermove", onMove],
+      [host, "pointerleave", onLeave],
+      [host, "pointerdown", kick],
+      [host, "pointerup", kick],
+      [window, "scroll", kick, { passive: true, capture: true }],
+      [window, "resize", kick],
+    ] as const;
+    for (const [el, type, fn, opts] of listen) el.addEventListener(type, fn as EventListener, opts);
     io.observe(host);
-    raf = requestAnimationFrame(frame);
+    ro.observe(host);
+    kick();
 
     return () => {
       cancelAnimationFrame(raf);
       io.disconnect();
-      host.removeEventListener("pointermove", onMove);
-      host.removeEventListener("pointerleave", onLeave);
+      ro.disconnect();
+      for (const [el, type, fn, opts] of listen) el.removeEventListener(type, fn as EventListener, opts);
       delete host.dataset.liquid;
       // No loseContext(): React remounts in dev on the same canvas, which would then only ever get a dead context.
     };

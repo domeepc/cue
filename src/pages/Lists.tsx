@@ -12,7 +12,7 @@ import { SharePanel } from "../components/SharePanel";
 import { cn, errorMessage, img, plural, nextEpisode, showMeta, STATUS_LABEL, watched, type Status } from "../lib/format";
 import { providerLink } from "../lib/providers";
 import { useRegion } from "../lib/region";
-import { Link, navigate, useSearchParam } from "../lib/router";
+import { Link, navigate, setSearchParams, useSearchParam } from "../lib/router";
 
 const TABS: Status[] = ["watching", "want", "finished", "dropped"];
 type List = NonNullable<ReturnType<typeof useQuery<typeof api.lists.mine>>>[number];
@@ -25,7 +25,8 @@ export function Lists() {
   const [starting, setStarting] = useState(false);
   const lists = useQuery(api.lists.mine);
   const followed = useQuery(api.shared.followed);
-  const [listId, setListId] = useState<Id<"lists">>();
+  // The picked list and tab live in the URL, so coming back from a show page reopens them.
+  const listId = useSearchParam("list");
   const fromLink = useSearchParam("l"); // /lists?l=<share token> opens that list, e.g. from a shared link's "Manage it"
   const list = lists?.find((l) => l._id === listId) ?? lists?.find((l) => l.shareToken === fromLink) ?? lists?.[0];
 
@@ -93,9 +94,9 @@ export function Lists() {
         </div>
       )}
     <main id="main" className="mx-auto flex max-w-[1360px] flex-col gap-8 gutter pb-20 pt-8 lg:flex-row lg:items-start lg:pt-10">
-      <Sidebar lists={lists ?? []} activeId={list?._id} onPick={setListId} followed={followed ?? []} />
+      <Sidebar lists={lists ?? []} activeId={list?._id} onPick={(id) => setSearchParams({ list: id, tab: undefined })} followed={followed ?? []} />
       {list ? (
-        <ListView key={list._id} list={list} onDeleted={() => setListId(undefined)} />
+        <ListView key={list._id} list={list} onDeleted={() => setSearchParams({ list: undefined, tab: undefined })} />
       ) : (
         <section className="flex-1 rounded-3xl border border-line bg-surface p-8">
           <h1 className="font-display text-3xl font-semibold tracking-[-0.03em]">No lists yet</h1>
@@ -230,7 +231,9 @@ function ListView({ list, onDeleted }: { list: List; onDeleted: () => void }) {
   const rename = useMutation(api.lists.rename);
   const remove = useMutation(api.lists.remove);
   const setSharing = useMutation(api.lists.setSharing);
-  const [tab, setTab] = useState<Status>();
+  const tabParam = useSearchParam("tab") as Status;
+  const tab = TABS.includes(tabParam) ? tabParam : undefined;
+  const setTab = (s: Status) => setSearchParams({ tab: s });
   const [query, setQuery] = useState("");
   const [panel, setPanel] = useState<"share">();
   const [editing, setEditing] = useState(false);
