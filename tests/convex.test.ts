@@ -363,7 +363,7 @@ test("lists that disagree about a show all show the progress furthest along", as
   });
   const mine = await asAna.query(api.lists.myEntries, {});
   expect(mine.map((e) => e.status)).toEqual(["finished", "finished"]);
-  expect((await asAna.query(api.lists.entries, { listId: other }))[0]).toMatchObject({ status: "finished", season: 2, episode: 8 });
+  expect(mine.find((e) => e._id === b)).toMatchObject({ status: "finished", season: 2, episode: 8 });
 });
 
 test("un-ticking a show takes it off all of your lists, and only yours", async () => {

@@ -136,20 +136,19 @@ export const myEntries = query({
   },
 });
 
-/** One owned list with its shows, for the My lists screen. Shows carry only `region`'s services, not all ~100 countries. */
+/** One owned list with its shows, for the My lists screen. Progress is the stored row's; the client merges the shared progress from `myEntries`. Shows carry only `region`'s services, not all ~100 countries. */
 export const entries = query({
   args: { listId: v.id("lists"), region: v.optional(v.string()) },
   handler: async (ctx, { listId, region }) => {
-    const { userId } = await requireOwnList(ctx, listId);
+    await requireOwnList(ctx, listId);
     const own = await ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", listId)).take(PER_LIST);
-    const rows = withSharedProgress(own, bestByShow(await allOwnEntries(ctx, userId)));
     const slim = async (s: Doc<"shows"> | null): Promise<Doc<"shows"> | null> => {
       if (!s) return null;
       const rest = lean(s);
       const here = region ? await regionOf(ctx, s._id, region) : undefined;
       return here ? { ...rest, regions: { [region!]: here } } : rest;
     };
-    const withShows = await Promise.all(rows.map(async (e) => ({ ...e, show: await slim(await ctx.db.get(e.showId)) })));
+    const withShows = await Promise.all(own.map(async (e) => ({ ...e, show: await slim(await ctx.db.get(e.showId)) })));
     return withShows.filter((e) => e.show !== null).sort((a, b) => b.updatedAt - a.updatedAt);
   },
 });

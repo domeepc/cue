@@ -12,6 +12,7 @@ import { SharePanel } from "../components/SharePanel";
 import { cn, errorMessage, img, plural, nextEpisode, showMeta, STATUS_LABEL, type Status } from "../lib/format";
 import { episodesWatched } from "../../convex/tmdbMap";
 import { providerLink } from "../lib/providers";
+import { useEntriesByShow } from "../lib/hooks";
 import { useRegion } from "../lib/region";
 import { Link, navigate, setSearchParams, useSearchParam } from "../lib/router";
 
@@ -235,7 +236,20 @@ function Sidebar({
 }
 
 function ListView({ list, onDeleted }: { list: List; onDeleted: () => void }) {
-  const entries = useQuery(api.lists.entries, { listId: list._id, region: useRegion() });
+  const own = useQuery(api.lists.entries, { listId: list._id, region: useRegion() });
+  const loaded = useQuery(api.lists.myEntries) !== undefined; // useEntriesByShow is empty until it arrives
+  const byShow = useEntriesByShow();
+  // The list's own rows carry stored progress; overlay the user's one shared progress per show.
+  const entries = useMemo(
+    () =>
+      loaded
+        ? own?.map((e) => {
+            const p = byShow.get(e.showId)?.[0];
+            return p ? { ...e, status: p.status, season: p.season, episode: p.episode, rating: p.rating } : e;
+          })
+        : undefined,
+    [own, loaded, byShow],
+  );
   const rename = useMutation(api.lists.rename);
   const remove = useMutation(api.lists.remove);
   const setSharing = useMutation(api.lists.setSharing);
