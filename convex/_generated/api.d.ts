@@ -13,12 +13,14 @@ import type * as crons from "../crons.js";
 import type * as http from "../http.js";
 import type * as lib from "../lib.js";
 import type * as lists from "../lists.js";
+import type * as notify from "../notify.js";
 import type * as reviews from "../reviews.js";
 import type * as shared from "../shared.js";
 import type * as stats from "../stats.js";
 import type * as tmdb from "../tmdb.js";
 import type * as tmdbMap from "../tmdbMap.js";
 import type * as users from "../users.js";
+import type * as webpush from "../webpush.js";
 
 import type {
   ApiFromModules,
@@ -32,12 +34,14 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   lib: typeof lib;
   lists: typeof lists;
+  notify: typeof notify;
   reviews: typeof reviews;
   shared: typeof shared;
   stats: typeof stats;
   tmdb: typeof tmdb;
   tmdbMap: typeof tmdbMap;
   users: typeof users;
+  webpush: typeof webpush;
 }>;
 
 /**

@@ -15,7 +15,17 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
   window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
 }
 
-const loadFeatures = () => import("./lib/motion-features").then((m) => m.default);
+// A lazy page from an older deploy is gone from the server; without this the import fails and the app goes blank.
+// Reload once for the new build; the 10s guard stops a reload loop when the file truly can't load (offline, outage).
+window.addEventListener("vite:preloadError", (e) => {
+  const last = Number(sessionStorage.getItem("chunk-reload") ?? 0);
+  if (Date.now() - last < 10_000) return;
+  sessionStorage.setItem("chunk-reload", String(Date.now()));
+  e.preventDefault();
+  location.reload();
+});
+
+const loadFeatures =() => import("./lib/motion-features").then((m) => m.default);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

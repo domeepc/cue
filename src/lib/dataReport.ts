@@ -107,7 +107,8 @@ ${table(
 <h2>Account</h2>
 <dl><dt>Name</dt><dd>${esc(d.account.name ?? "—")}</dd><dt>Email</dt><dd>${esc(d.account.email ?? "—")}</dd>
 <dt>Member since</dt><dd>${esc(day(d.account.createdAt))}</dd><dt>Signs in with</dt><dd>${esc(d.account.signInMethods.map((m) => (m === "password" ? "Email and password" : m[0].toUpperCase() + m.slice(1))).join(", ") || "—")}</dd>
-<dt>Public Wrapped link</dt><dd>${d.wrappedLinkOn ? "On" : "Off"}</dd></dl>
+<dt>Public Wrapped link</dt><dd>${d.wrappedLinkOn ? "On" : "Off"}</dd>
+<dt>Devices with notifications</dt><dd>${d.notificationDevices}</dd></dl>
 <h2>Your lists <small>${esc(plural(d.lists.length, "list"))} · ${esc(plural(shows, "title"))}</small></h2>${lists || `<p class="none">Nothing here.</p>`}
 <h2>Lists you follow <small>${esc(plural(d.followedLists.length, "list"))}</small></h2>${table(["List", "Owner", "Followed"], d.followedLists.map((f) => [f.name, f.owner ?? "—", num(day(f.followedAt))]))}
 <h2>Your reviews <small>${esc(plural(d.reviews.length, "review"))}</small></h2>${table(["Title", "Verdict", "Review", "Updated"], d.reviews.map((r) => [r.title, pill(r.verdict, r.verdict === "love" ? "Loved it" : "Hated it"), r.text, num(day(r.updatedAt))]))}

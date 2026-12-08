@@ -94,7 +94,7 @@ export const claimTransfer = mutation({
   },
 });
 
-/** Deletes the signed-in account and everything it owns: lists (with their entries and members), follows, reviews, Wrapped link. */
+/** Deletes the signed-in account and everything it owns: lists (with their entries and members), follows, reviews, Wrapped link, notification devices. */
 export const deleteAccount = mutation({
   args: {},
   handler: async (ctx) => {
@@ -106,6 +106,7 @@ export const deleteAccount = mutation({
       await ctx.db.delete(list._id);
     }
     for (const f of await ctx.db.query("follows").withIndex("by_user", (q) => q.eq("userId", me)).take(BATCH)) await ctx.db.delete(f._id);
+    for (const p of await ctx.db.query("pushSubs").withIndex("by_user", (q) => q.eq("userId", me)).take(BATCH)) await ctx.db.delete(p._id);
     for (const r of await ctx.db.query("reviews").withIndex("by_user", (q) => q.eq("userId", me)).take(BATCH)) {
       await ctx.db.delete(r._id);
       await bump(ctx, r.showId, r.verdict, -1);
@@ -175,6 +176,7 @@ export const exportData = query({
         reviews.map(async (r) => ({ ...(await title(r.showId)), verdict: r.verdict, text: r.text, updatedAt: iso(r.updatedAt) })),
       ),
       wrappedLinkOn: !!(await ctx.db.query("wrappedLinks").withIndex("by_user", (q) => q.eq("userId", me)).unique()),
+      notificationDevices: (await ctx.db.query("pushSubs").withIndex("by_user", (q) => q.eq("userId", me)).take(BATCH)).length,
     };
   },
 });

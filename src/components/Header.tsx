@@ -8,6 +8,7 @@ import { useRequireSignIn } from "../App";
 import { cn, errorMessage, img } from "../lib/format";
 import { useDebounced } from "../lib/hooks";
 import { Link, navigate, usePathname, useSearchParam } from "../lib/router";
+import { usePush } from "../lib/push";
 import { REGIONS, regionName, setRegion, useRegion } from "../lib/region";
 import { AvatarCircles } from "./magicui/avatar-circles";
 import { DeleteAccountDialog } from "./DeleteAccount";
@@ -483,7 +484,7 @@ function Account() {
   );
 }
 
-/** Avatar button with a small menu: sign out, delete account. A disclosure, not role="menu", so Tab works normally. */
+/** Avatar button with a small menu: sign out, notifications, data copy, delete account. A disclosure, not role="menu", so Tab works normally. */
 function AccountMenu({ name }: { name: string }) {
   const pop = usePopMotion();
   const { signOut } = useAuthActions();
@@ -526,6 +527,7 @@ function AccountMenu({ name }: { name: string }) {
     }
   };
 
+  const push = usePush();
   const item = "press flex h-10 w-full items-center gap-2.5 rounded-[calc(16px-6px-1px)] px-3 text-sm hover:bg-hover";
   return (
     <div ref={root} className="relative">
@@ -550,6 +552,10 @@ function AccountMenu({ name }: { name: string }) {
           <button type="button" onClick={() => void signOut()} className={cn(item, "text-ink")}>
             <Icon name="logout" size={18} />
             Sign out
+          </button>
+          <button type="button" onClick={() => void push.toggle()} disabled={push.busy} aria-pressed={push.on} className={cn(item, "text-ink disabled:opacity-60")}>
+            <Icon name="bell" size={18} />
+            {push.on ? "Notifications on" : "Notifications off"}
           </button>
           <button type="button" onClick={() => void download()} disabled={exporting === "busy"} className={cn(item, "text-ink disabled:opacity-60")}>
             <Icon name="download" size={18} />

@@ -1,0 +1,47 @@
+/// <reference types="vite/client" />
+import { convexTest } from "convex-test";
+import { expect, test } from "vitest";
+import { api, internal } from "../convex/_generated/api";
+import type { Doc } from "../convex/_generated/dataModel";
+import { notice } from "../convex/notify";
+import schema from "../convex/schema";
+
+const today = "2026-12-08";
+const tv = { type: "tv", title: "Overclock", seasons: [10, 8], latestSeason: { n: 2, airDate: "2026-01-01" } } as Doc<"shows">;
+const at = (status: Doc<"entries">["status"], season = 1, episode = 0) => ({ status, season, episode });
+
+test("notice picks release, then season premiere, then a new episode with where to resume", () => {
+  expect(notice({ ...tv, type: "movie", releaseDate: today }, at("want"), undefined, today)).toBe("Out today.");
+  expect(notice({ ...tv, type: "movie", releaseDate: today }, at("finished"), undefined, today)).toBeNull();
+  expect(notice({ ...tv, releaseDate: today }, at("want"), undefined, today)).toBe("Premieres today.");
+  expect(notice({ ...tv, latestSeason: { n: 2, airDate: today } }, at("finished"), undefined, today)).toBe("Season 2 starts today.");
+  expect(notice({ ...tv, latestSeason: { n: 2, airDate: today } }, at("dropped"), undefined, today)).toBeNull();
+
+  const eps = [{ n: 4, name: "", overview: "", airDate: today }];
+  expect(notice(tv, at("watching", 1, 3), eps, today)).toBe("New episode S2E4 is out. Continue where you left off: S1E4.");
+  expect(notice(tv, at("watching", 2, 3), eps, today)).toBe("New episode S2E4 is out."); // caught up: it is the next one
+  expect(notice(tv, at("want"), eps, today)).toBeNull();
+  expect(notice(tv, at("watching", 1, 3), [{ ...eps[0], airDate: "2026-12-01" }], today)).toBeNull();
+});
+
+test("subscriptions: only real push services, one per device, removed with the account, and due finds them", async () => {
+  const t = convexTest(schema, import.meta.glob("../convex/**/*.*s"));
+  const ana = await t.run((ctx) => ctx.db.insert("users", { name: "Ana" }));
+  const show = await t.run((ctx) =>
+    ctx.db.insert("shows", { tmdbId: 1, type: "movie", title: "Dune", overview: "", rating: 8, voteCount: 5, releaseDate: today }),
+  );
+  const asAna = t.withIdentity({ subject: `${ana}|s1` });
+  const sub = { endpoint: "https://web.push.apple.com/abc", p256dh: "k", auth: "a" };
+
+  await expect(t.mutation(api.notify.subscribe, sub)).rejects.toThrow(/Sign in/);
+  await expect(asAna.mutation(api.notify.subscribe, { ...sub, endpoint: "https://169.254.169.254/x" })).rejects.toThrow(/isn't supported/);
+  await asAna.mutation(api.notify.subscribe, sub);
+  await asAna.mutation(api.notify.subscribe, sub);
+  await asAna.mutation(api.lists.add, { showId: show });
+
+  const due = await t.query(internal.notify.due, { today });
+  expect(due.map((d) => [d.endpoint, JSON.parse(d.payload).body])).toEqual([[sub.endpoint, "Out today."]]);
+
+  await asAna.mutation(api.users.deleteAccount, {});
+  expect(await t.run((ctx) => ctx.db.query("pushSubs").collect())).toEqual([]);
+});

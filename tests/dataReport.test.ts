@@ -10,6 +10,7 @@ test("the data report escapes everything people typed, including other people's 
     followedLists: [{ name: "<img src=x onerror=alert(1)>", owner: "Ivo", followedAt: "2026-02-01T00:00:00.000Z" }],
     reviews: [{ title: "Overclock", type: "tv", tmdbId: 1, verdict: "love", text: "a & b", updatedAt: "2026-03-01T00:00:00.000Z" }],
     wrappedLinkOn: false,
+    notificationDevices: 0,
   });
   assert.ok(!html.includes("<img"));
   assert.ok(html.includes("&lt;img src=x onerror=alert(1)&gt;"));
