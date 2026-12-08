@@ -2,7 +2,8 @@ import { ConvexError, v } from "convex/values";
 import { MINUTE, RateLimiter } from "@convex-dev/rate-limiter";
 import { api, components, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { action, internalMutation, internalQuery, query } from "./_generated/server";
+import { action, internalMutation, internalQuery, query, type ActionCtx } from "./_generated/server";
+import { lean, PER_LIST } from "./lib";
 import { episode, latestSeason, providerSet, showType } from "./schema";
 import {
   discoverParams,
@@ -21,13 +22,10 @@ import {
   type ShowType,
 } from "./tmdbMap";
 
-// The Discover grid needs card fields only; every country's services would add ~40 KB per show.
-const lean = ({ regions: _r, providers: _p, ...show }: Doc<"shows">): Doc<"shows"> => show;
-
 const BROWSE_TTL = 60 * 60 * 1000; // 1 h
-// One global budget for TMDB lookups; cached results never spend it.
 const rateLimiter = new RateLimiter(components.rateLimiter, {
-  tmdbBrowse: { kind: "token bucket", rate: 120, period: MINUTE, capacity: 60 },
+  // One shared budget for every TMDB request, kept under TMDB's ~50 requests/s. Cached results never spend it.
+  tmdb: { kind: "token bucket", rate: 1800, period: MINUTE, capacity: 120 },
 });
 const DETAILS_TTL = 24 * 60 * 60 * 1000; // plan: refresh providers after 24 h
 
@@ -58,7 +56,9 @@ const showFields = v.object({
 const seasonCheck = v.object({ tmdbId: v.number(), latestSeason: v.optional(latestSeason) });
 
 /** The API key never leaves the server: it lives in Convex env vars and only actions read it. */
-async function tmdb(path: string, params: Record<string, string> = {}) {
+async function tmdb(ctx: ActionCtx, path: string, params: Record<string, string> = {}) {
+  const { ok } = await rateLimiter.limit(ctx, "tmdb");
+  if (!ok) throw new ConvexError("Show data is busy right now. Try again in a moment.");
   const token = process.env.TMDB_READ_TOKEN;
   if (!token) throw new ConvexError("Show data is unavailable right now. Try again in a moment.");
   const url = new URL(`https://api.themoviedb.org/3${path}`);
@@ -97,8 +97,6 @@ export const browse = action({
         : `browse:${args.mode}`;
     const cached = await ctx.runQuery(internal.tmdb.cached, { key, since: Date.now() - BROWSE_TTL });
     if (cached) return cached;
-    const { ok } = await rateLimiter.limit(ctx, "tmdbBrowse");
-    if (!ok) throw new ConvexError("Show data is busy right now. Try again in a moment.");
 
     const results = (json: any, type?: ShowType) =>
       (Array.isArray(json?.results) ? json.results : [])
@@ -107,10 +105,10 @@ export const browse = action({
     // shortcut: mixed lists alternate series and films instead of a true merged ranking; fine for 20 items.
     const items: ShowFields[] = (
       searching
-        ? results(await tmdb("/search/multi", { query: q, include_adult: "false" }))
+        ? results(await tmdb(ctx, "/search/multi", { query: q, include_adult: "false" }))
         : discover.length
-          ? interleave(await Promise.all(discover.map(async (d) => results(await tmdb(`/discover/${d.type}`, d.params), d.type))))
-          : results(await tmdb(BROWSE_PATH[args.mode]), want)
+          ? interleave(await Promise.all(discover.map(async (d) => results(await tmdb(ctx, `/discover/${d.type}`, d.params), d.type))))
+          : results(await tmdb(ctx, BROWSE_PATH[args.mode]), want)
     ).slice(0, 20);
     // Lists don't say when a series' newest season airs: look it up for series not checked in the last day.
     // A failed lookup only costs the badge, never the grid.
@@ -121,7 +119,7 @@ export const browse = action({
         tvIds
           .filter((id) => !fresh.has(id))
           .map((tmdbId) =>
-            tmdb(`/tv/${tmdbId}`).then(
+            tmdb(ctx, `/tv/${tmdbId}`).then(
               (raw) => ({ tmdbId, latestSeason: mapLatestSeason(raw) }),
               () => null,
             ),
@@ -179,10 +177,10 @@ export const store = internalMutation({
       if (existing) {
         await ctx.db.patch(existing._id, item);
         docs.push({ ...existing, ...item });
-      } else {
-        const id = await ctx.db.insert("shows", item);
-        docs.push((await ctx.db.get(id))!);
+        continue;
       }
+      const id = await ctx.db.insert("shows", item);
+      docs.push((await ctx.db.get(id))!);
     }
     const showIds = docs.map((d) => d._id);
     const hit = await ctx.db.query("browseCache").withIndex("by_key", (q) => q.eq("key", key)).unique();
@@ -209,13 +207,13 @@ export const refresh = action({
     if (!show) return;
     if (show.credits && show.regions && show.providersFetchedAt && show.providersFetchedAt > Date.now() - DETAILS_TTL) return;
     const extra = show.type === "movie" ? "credits" : "episode_groups";
-    const raw = await tmdb(`/${show.type}/${show.tmdbId}`, { append_to_response: `watch/providers,${extra}` });
+    const raw = await tmdb(ctx, `/${show.type}/${show.tmdbId}`, { append_to_response: `watch/providers,${extra}` });
     const d = mapDetails(raw, show.type);
     let seasons = d.seasons;
     const episodeGroup = show.type === "tv" ? pickEpisodeGroup(raw) : undefined;
     if (episodeGroup) {
       // One call has every season's episodes: keep them, so the episode list needs no more requests today.
-      const bySeason = mapGroupSeasons(await tmdb(`/tv/episode_group/${episodeGroup}`));
+      const bySeason = mapGroupSeasons(await tmdb(ctx, `/tv/episode_group/${episodeGroup}`));
       seasons = bySeason.map((s) => s.length);
       await ctx.runMutation(internal.tmdb.storeSeasons, { id, seasons: bySeason.map((episodes, i) => ({ season: i + 1, episodes })) });
     }
@@ -252,10 +250,10 @@ export const loadSeason = action({
     const hit = await ctx.runQuery(api.tmdb.season, { id, season });
     if (hit && hit.fetchedAt > Date.now() - DETAILS_TTL) return;
     if (show.episodeGroup) {
-      const bySeason = mapGroupSeasons(await tmdb(`/tv/episode_group/${show.episodeGroup}`));
+      const bySeason = mapGroupSeasons(await tmdb(ctx, `/tv/episode_group/${show.episodeGroup}`));
       await ctx.runMutation(internal.tmdb.storeSeasons, { id, seasons: bySeason.map((episodes, i) => ({ season: i + 1, episodes })) });
     } else {
-      const episodes: Episode[] = mapSeason(await tmdb(`/tv/${show.tmdbId}/season/${season}`));
+      const episodes: Episode[] = mapSeason(await tmdb(ctx, `/tv/${show.tmdbId}/season/${season}`));
       await ctx.runMutation(internal.tmdb.storeSeasons, { id, seasons: [{ season, episodes }] });
     }
   },
@@ -298,10 +296,11 @@ export const storeDetails = internalMutation({
     const from = show.seasons;
     const to = fields.seasons;
     if (from?.length && to?.length && show.episodeGroup !== fields.episodeGroup) {
+      // shortcut: patches every entry of the show in one mutation; batch with the scheduler if a show passes a few thousand entries.
       for (const e of await ctx.db.query("entries").withIndex("by_show", (q) => q.eq("showId", id)).collect()) {
         await ctx.db.patch(e._id, remapPlace(e, from, to));
       }
-      for (const c of await ctx.db.query("seasonCache").withIndex("by_show_season", (q) => q.eq("showId", id)).collect()) {
+      for (const c of await ctx.db.query("seasonCache").withIndex("by_show_season", (q) => q.eq("showId", id)).take(PER_LIST)) {
         if (!fields.episodeGroup) await ctx.db.delete(c._id); // group episodes cached by refresh stay; stale numbering goes
       }
     }

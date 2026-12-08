@@ -130,7 +130,9 @@ export default defineSchema({
     token: v.string(),
     fromUserId: v.id("users"),
     expiresAt: v.number(),
-  }).index("by_token", ["token"]),
+  })
+    .index("by_token", ["token"])
+    .index("by_expiresAt", ["expiresAt"]),
 
   // A follow (a member of a shared list) holds the token it was made with, so resetting the link revokes it.
   follows: defineTable({

@@ -1,7 +1,8 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
-import { mutation, query, type MutationCtx } from "./_generated/server";
+import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
+import { internal } from "./_generated/api";
 import { makeToken, requireUser } from "./lib";
 import { MAX_LISTS } from "./lists";
 import { bump } from "./reviews";
@@ -28,6 +29,16 @@ export const startTransfer = mutation({
     const token = makeToken();
     await ctx.db.insert("transfers", { token, fromUserId: userId, expiresAt: Date.now() + TRANSFER_TTL });
     return token;
+  },
+});
+
+/** Daily cleanup: transfers past their hour are never accepted, so unclaimed ones would pile up. */
+export const pruneTransfers = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const old = await ctx.db.query("transfers").withIndex("by_expiresAt", (q) => q.lt("expiresAt", Date.now())).take(500);
+    for (const row of old) await ctx.db.delete(row._id);
+    if (old.length === 500) await ctx.scheduler.runAfter(0, internal.users.pruneTransfers, {});
   },
 });
 

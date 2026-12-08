@@ -15,17 +15,6 @@ export const STATUS_LABEL: Record<Status, string> = {
   dropped: "Dropped",
 };
 
-type Progressable = { status: Status; season: number; episode: number };
-
-/** Episodes watched so far, from season/episode and the season episode counts. */
-export function watched(e: Progressable, seasons: number[] | undefined): number {
-  if (!seasons?.length) return 0;
-  const total = seasons.reduce((a, b) => a + b, 0);
-  if (e.status === "finished") return total;
-  const before = seasons.slice(0, Math.max(0, e.season - 1)).reduce((a, b) => a + b, 0);
-  return Math.min(total, before + e.episode);
-}
-
 /** The next episode after the current one, rolling into the next season. Null when done. */
 export function nextEpisode(e: { season: number; episode: number }, seasons: number[] | undefined) {
   if (!seasons?.length) return null;

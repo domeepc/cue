@@ -7,3 +7,6 @@ dist
 .DS_Store
 .convex
 *.tsbuildinfo
+graphify-out/cache/
+graphify-out/.graphify_*
+graphify-out/cost.json

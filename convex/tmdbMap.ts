@@ -264,3 +264,12 @@ export function remapPlace(place: { season: number; episode: number }, from: num
   }
   return { season: to.length, episode: to[to.length - 1] };
 }
+
+/** Episodes watched, from the entry's place and the season sizes. Finished means all of them. */
+export function episodesWatched(e: { status: string; season: number; episode: number }, seasons: number[] | undefined) {
+  if (!seasons?.length) return 0;
+  const total = seasons.reduce((a, b) => a + b, 0);
+  if (e.status === "finished") return total;
+  const before = seasons.slice(0, Math.max(0, e.season - 1)).reduce((a, b) => a + b, 0);
+  return Math.min(total, before + e.episode);
+}
