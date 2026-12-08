@@ -134,6 +134,16 @@ export default defineSchema({
     .index("by_token", ["token"])
     .index("by_expiresAt", ["expiresAt"]),
 
+  // One device's Web Push subscription (the browser's endpoint and keys), for release and new-episode alerts.
+  pushSubs: defineTable({
+    userId: v.id("users"),
+    endpoint: v.string(),
+    p256dh: v.string(),
+    auth: v.string(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_endpoint", ["endpoint"]),
+
   // A follow (a member of a shared list) holds the token it was made with, so resetting the link revokes it.
   follows: defineTable({
     listId: v.id("lists"),

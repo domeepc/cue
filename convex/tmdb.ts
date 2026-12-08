@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { MINUTE, RateLimiter } from "@convex-dev/rate-limiter";
 import { api, components, internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery, query, type ActionCtx } from "./_generated/server";
 import { lean, PER_LIST } from "./lib";
 import { episode, latestSeason, providerSet, showType } from "./schema";
@@ -202,35 +202,38 @@ export const show = query({
 /** Fetches seasons, credits and every country's providers when missing or older than 24 h. */
 export const refresh = action({
   args: { id: v.id("shows") },
-  handler: async (ctx, { id }) => {
-    const show = await ctx.runQuery(internal.tmdb.getShow, { id });
-    if (!show) return;
-    if (show.credits && show.regions && show.providersFetchedAt && show.providersFetchedAt > Date.now() - DETAILS_TTL) return;
-    const extra = show.type === "movie" ? "credits" : "episode_groups";
-    const raw = await tmdb(ctx, `/${show.type}/${show.tmdbId}`, { append_to_response: `watch/providers,${extra}` });
-    const d = mapDetails(raw, show.type);
-    let seasons = d.seasons;
-    const episodeGroup = show.type === "tv" ? pickEpisodeGroup(raw) : undefined;
-    if (episodeGroup) {
-      // One call has every season's episodes: keep them, so the episode list needs no more requests today.
-      const bySeason = mapGroupSeasons(await tmdb(ctx, `/tv/episode_group/${episodeGroup}`));
-      seasons = bySeason.map((s) => s.length);
-      await ctx.runMutation(internal.tmdb.storeSeasons, { id, seasons: bySeason.map((episodes, i) => ({ season: i + 1, episodes })) });
-    }
-    await ctx.runMutation(internal.tmdb.storeDetails, {
-      id,
-      overview: d.overview ?? show.overview,
-      seasons,
-      episodeGroup,
-      runtime: d.runtime,
-      genres: d.genres,
-      releaseDate: d.releaseDate,
-      latestSeason: d.latestSeason,
-      credits: mapCredits(raw, show.type),
-      regions: d.regions,
-    });
-  },
+  handler: (ctx, { id }) => refreshShow(ctx, id),
 });
+
+/** refresh's work, shared with the daily notification check. */
+export async function refreshShow(ctx: ActionCtx, id: Id<"shows">) {
+  const show = await ctx.runQuery(internal.tmdb.getShow, { id });
+  if (!show) return;
+  if (show.credits && show.regions && show.providersFetchedAt && show.providersFetchedAt > Date.now() - DETAILS_TTL) return;
+  const extra = show.type === "movie" ? "credits" : "episode_groups";
+  const raw = await tmdb(ctx, `/${show.type}/${show.tmdbId}`, { append_to_response: `watch/providers,${extra}` });
+  const d = mapDetails(raw, show.type);
+  let seasons = d.seasons;
+  const episodeGroup = show.type === "tv" ? pickEpisodeGroup(raw) : undefined;
+  if (episodeGroup) {
+    // One call has every season's episodes: keep them, so the episode list needs no more requests today.
+    const bySeason = mapGroupSeasons(await tmdb(ctx, `/tv/episode_group/${episodeGroup}`));
+    seasons = bySeason.map((s) => s.length);
+    await ctx.runMutation(internal.tmdb.storeSeasons, { id, seasons: bySeason.map((episodes, i) => ({ season: i + 1, episodes })) });
+  }
+  await ctx.runMutation(internal.tmdb.storeDetails, {
+    id,
+    overview: d.overview ?? show.overview,
+    seasons,
+    episodeGroup,
+    runtime: d.runtime,
+    genres: d.genres,
+    releaseDate: d.releaseDate,
+    latestSeason: d.latestSeason,
+    credits: mapCredits(raw, show.type),
+    regions: d.regions,
+  });
+}
 
 /** A season's episodes for the show page, once loadSeason has cached them. */
 export const season = query({
@@ -244,20 +247,23 @@ export const season = query({
 /** Fetches a season's episodes from TMDB unless they were fetched in the last 24 h. */
 export const loadSeason = action({
   args: { id: v.id("shows"), season: v.number() },
-  handler: async (ctx, { id, season }) => {
-    const show = await ctx.runQuery(internal.tmdb.getShow, { id });
-    if (!show || show.type !== "tv" || !Number.isInteger(season) || season < 1 || season > (show.seasons?.length ?? 0)) return;
-    const hit = await ctx.runQuery(api.tmdb.season, { id, season });
-    if (hit && hit.fetchedAt > Date.now() - DETAILS_TTL) return;
-    if (show.episodeGroup) {
-      const bySeason = mapGroupSeasons(await tmdb(ctx, `/tv/episode_group/${show.episodeGroup}`));
-      await ctx.runMutation(internal.tmdb.storeSeasons, { id, seasons: bySeason.map((episodes, i) => ({ season: i + 1, episodes })) });
-    } else {
-      const episodes: Episode[] = mapSeason(await tmdb(ctx, `/tv/${show.tmdbId}/season/${season}`));
-      await ctx.runMutation(internal.tmdb.storeSeasons, { id, seasons: [{ season, episodes }] });
-    }
-  },
+  handler: (ctx, { id, season }) => loadSeasonEpisodes(ctx, id, season),
 });
+
+/** loadSeason's work, shared with the daily notification check. */
+export async function loadSeasonEpisodes(ctx: ActionCtx, id: Id<"shows">, season: number) {
+  const show = await ctx.runQuery(internal.tmdb.getShow, { id });
+  if (!show || show.type !== "tv" || !Number.isInteger(season) || season < 1 || season > (show.seasons?.length ?? 0)) return;
+  const hit = await ctx.runQuery(api.tmdb.season, { id, season });
+  if (hit && hit.fetchedAt > Date.now() - DETAILS_TTL) return;
+  if (show.episodeGroup) {
+    const bySeason = mapGroupSeasons(await tmdb(ctx, `/tv/episode_group/${show.episodeGroup}`));
+    await ctx.runMutation(internal.tmdb.storeSeasons, { id, seasons: bySeason.map((episodes, i) => ({ season: i + 1, episodes })) });
+  } else {
+    const episodes: Episode[] = mapSeason(await tmdb(ctx, `/tv/${show.tmdbId}/season/${season}`));
+    await ctx.runMutation(internal.tmdb.storeSeasons, { id, seasons: [{ season, episodes }] });
+  }
+}
 
 export const storeSeasons = internalMutation({
   args: { id: v.id("shows"), seasons: v.array(v.object({ season: v.number(), episodes: v.array(episode) })) },
