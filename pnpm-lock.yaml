@@ -15,8 +15,8 @@ importers:
         specifier: ^0.41.3
         version: 0.41.3
       '@convex-dev/auth':
-        specifier: 0.0.98
-        version: 0.0.98(@auth/core@0.41.3)(convex@1.51.0(react@19.3.1))(react@19.3.1)
+        specifier: 0.0.100
+        version: 0.0.100(@auth/core@0.41.3)(convex@1.51.0(react@19.3.1))(react@19.3.1)
       '@convex-dev/rate-limiter':
         specifier: 0.4.3
         version: 0.4.3(convex@1.51.0(react@19.3.1))(prettier@3.10.1)(react@19.3.1)(typescript@5.9.3)
@@ -101,8 +101,8 @@ packages:
       nodemailer:
         optional: true
 
-  '@convex-dev/auth@0.0.98':
-    resolution: {integrity: sha512-lcgZ0V7z6bcvqTFsXjFa/ZsZclanmltGBaJMJtcdp+x7VeFv7h3+CWE+JGv402C+71itMBkQXONZxBaMe/7ocQ==}
+  '@convex-dev/auth@0.0.100':
+    resolution: {integrity: sha512-QNZcSLvu0h2lSJhr00NsZF+7Kj49JPYT/uh7rl4d7tY+2o1FTUTNcMKs04ZVsG6W/9MXP5/lOtRpvxRxlm0fCg==}
     hasBin: true
     peerDependencies:
       '@auth/core': ^0.41.1
@@ -1114,7 +1114,7 @@ snapshots:
       preact: 10.24.3
       preact-render-to-string: 6.5.11(preact@10.24.3)
 
-  '@convex-dev/auth@0.0.98(@auth/core@0.41.3)(convex@1.51.0(react@19.3.1))(react@19.3.1)':
+  '@convex-dev/auth@0.0.100(@auth/core@0.41.3)(convex@1.51.0(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@auth/core': 0.41.3
       '@oslojs/crypto': 1.0.1
