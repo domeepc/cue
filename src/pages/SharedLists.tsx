@@ -1,6 +1,6 @@
 import { useConvexAuth, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
-import { useRequireSignIn } from "../App";
+import { useRequireSignIn } from "../lib/session";
 import { Icon } from "../components/icons";
 import { AvatarCircles } from "../components/magicui/avatar-circles";
 import { img, plural, timeAgo } from "../lib/format";

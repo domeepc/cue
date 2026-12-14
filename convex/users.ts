@@ -4,7 +4,7 @@ import type { Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { makeToken, requireUser } from "./lib";
-import { MAX_LISTS } from "./lists";
+import { MAX_LISTS } from "./listHelpers";
 import { bump } from "./reviews";
 
 const TRANSFER_TTL = 60 * 60 * 1000; // 1 h: enough to finish signing up

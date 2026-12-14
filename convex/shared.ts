@@ -3,7 +3,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { isLiveFollow, isToken, liveFollows, MAX_ENTRIES, PER_LIST, requireShow, requireUser } from "./lib";
-import { allOwnEntries, bestByShow, createList, MAX_LISTS, defaultListId, progressOf, requireRoom, setProgress } from "./lists";
+import { allOwnEntries, bestByShow, createList, MAX_LISTS, defaultListId, progressOf, requireRoom, setProgress } from "./listHelpers";
 
 /** A shared list is visible only while it is set to "link" and the token is current. */
 async function listByToken(ctx: QueryCtx, token: string) {

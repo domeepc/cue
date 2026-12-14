@@ -3,7 +3,7 @@ import { m, useInView } from "motion/react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc } from "../../convex/_generated/dataModel";
-import { useRequireSignIn } from "../App";
+import { useRequireSignIn } from "../lib/session";
 import { cn, compact, errorMessage, plural, scoreColor, timeAgo } from "../lib/format";
 import { Icon } from "./icons";
 import { toast } from "./Toast";

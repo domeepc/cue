@@ -4,7 +4,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery, mutation, query, type QueryCtx } from "./_generated/server";
 import { requireUser } from "./lib";
-import { MAX_LISTS } from "./lists";
+import { MAX_LISTS } from "./listHelpers";
 import { loadSeasonEpisodes, refreshShow } from "./tmdb";
 import type { Episode } from "./tmdbMap";
 
