@@ -43,3 +43,11 @@ const onConnectivity = (cb: () => void) => {
 };
 /** False while the device has no connection. */
 export const useOnline = () => useSyncExternalStore(onConnectivity, () => navigator.onLine);
+
+/** Which list this show is being tracked in (the picked one, else the first that has it, else the first list). */
+export function useListEntry(show: Doc<"shows">, listId?: Id<"lists">) {
+  const lists = useQuery(api.lists.mine);
+  const mine = useEntriesByShow().get(show._id) ?? [];
+  const activeList = listId ?? mine[0]?.listId ?? lists?.[0]?._id;
+  return { lists, mine, activeList, entry: mine.find((e) => e.listId === activeList) };
+}

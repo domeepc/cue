@@ -3,7 +3,7 @@ import { m } from "motion/react";
 import { useState, type PointerEvent } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc } from "../../convex/_generated/dataModel";
-import { useEnsureUser } from "../App";
+import { useEnsureUser } from "../lib/session";
 import { cn, localToday, posterSrcSet, releaseBadge, scoreColor } from "../lib/format";
 import { Link } from "../lib/router";
 import { toast } from "./Toast";

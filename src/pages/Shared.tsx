@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../convex/_generated/api";
-import { useEnsureUser } from "../App";
+import { useEnsureUser } from "../lib/session";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Icon } from "../components/icons";
 import { AvatarCircles } from "../components/magicui/avatar-circles";

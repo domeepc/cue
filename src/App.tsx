@@ -1,11 +1,12 @@
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
-import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../convex/_generated/api";
 import { Header } from "./components/Header";
 import { SignInDialog } from "./components/SignInDialog";
 import { Toaster } from "./components/Toast";
 import { useOnline } from "./lib/hooks";
+import { EnsureUserContext, SignInContext } from "./lib/session";
 import { Link, usePathname } from "./lib/router";
 import { clearTransfer, peekTransfer } from "./lib/transfer";
 import { Discover } from "./pages/Discover";
@@ -17,17 +18,6 @@ const SharedLists = lazy(() => import("./pages/SharedLists").then((m) => ({ defa
 const Wrapped = lazy(() => import("./pages/Wrapped").then((m) => ({ default: m.Wrapped })));
 const Legal = lazy(() => import("./pages/Legal").then((m) => ({ default: m.Legal })));
 const Show = lazy(() => import("./components/ShowDetails").then((m) => ({ default: m.ShowDetails })));
-
-const SignInContext = createContext<(reason?: string) => void>(() => {});
-/** Opens the sign-in dialog, for things that need a real account (reviews, keeping lists across devices). */
-export const useRequireSignIn = () => useContext(SignInContext);
-
-const EnsureUserContext = createContext<() => Promise<void>>(async () => {});
-/**
- * Makes sure there is a session, signing in anonymously if needed, so lists work without an account.
- * Resolves once the server has accepted the session, so the next mutation runs as that user.
- */
-export const useEnsureUser = () => useContext(EnsureUserContext);
 
 function useAnonymousSessions() {
   const { signIn } = useAuthActions();

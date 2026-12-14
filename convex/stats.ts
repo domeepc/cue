@@ -3,7 +3,7 @@ import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { isToken, makeToken, PER_LIST, regionOf, requireUser } from "./lib";
-import { allOwnEntries, bestByShow } from "./lists";
+import { allOwnEntries, bestByShow } from "./listHelpers";
 import { episodesWatched, genreLabel } from "./tmdbMap";
 
 // Used when TMDB has no length: a typical drama episode, a typical feature film.
