@@ -12,6 +12,7 @@ import type * as auth from "../auth.js";
 import type * as crons from "../crons.js";
 import type * as http from "../http.js";
 import type * as lib from "../lib.js";
+import type * as listHelpers from "../listHelpers.js";
 import type * as lists from "../lists.js";
 import type * as migrations from "../migrations.js";
 import type * as notify from "../notify.js";
@@ -34,6 +35,7 @@ declare const fullApi: ApiFromModules<{
   crons: typeof crons;
   http: typeof http;
   lib: typeof lib;
+  listHelpers: typeof listHelpers;
   lists: typeof lists;
   migrations: typeof migrations;
   notify: typeof notify;
