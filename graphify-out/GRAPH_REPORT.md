@@ -1,17 +1,17 @@
 # Graph Report - cue  (2026-12-14)
 
 ## Corpus Check
-- 103 files · ~73,472 words
+- 103 files · ~73,482 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 5 file(s) not represented in the graph (top: (none) 3, .webmanifest 1, .jsonc 1)
 
 ## Summary
-- 765 nodes · 2134 edges · 45 communities (37 shown, 8 thin omitted)
+- 765 nodes · 2135 edges · 45 communities (37 shown, 8 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 26 edges (avg confidence: 0.81)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `d20c0ca9`
+- Built from commit: `c0b7ad15`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -79,10 +79,10 @@
   SECURITY.md → convex/_generated/ai/guidelines.md
 - `Cue Stack (Vite, React, TypeScript, Convex)` --references--> `Convex Guidelines`  [EXTRACTED]
   CONTRIBUTING.md → convex/_generated/ai/guidelines.md
-- `ListView()` --calls--> `episodesWatched()`  [EXTRACTED]
-  src/pages/ListView.tsx → convex/tmdbMap.ts
 - `notice()` --calls--> `nextEpisode()`  [EXTRACTED]
   convex/notify.ts → src/lib/format.ts
+- `Discover()` --calls--> `genreId()`  [EXTRACTED]
+  src/pages/Discover.tsx → convex/tmdbMap.ts
 
 ## Import Cycles
 - None detected.
@@ -166,7 +166,7 @@ Nodes (8): AGENTS.md Convex AI Instructions, npx convex ai-files install, CLAUDE
 
 ### Community 17 - "dependencies"
 Cohesion: 0.17
-Nodes (12): dependencies, boring-avatars@2.0.4, convex@^1.51.0, @convex-dev/auth@0.0.98, @fontsource-variable/inter@^5.3.0, @fontsource-variable/space-grotesk@^5.3.0, react@^19.3.1, web-push@3.6.7 (+4 more)
+Nodes (12): dependencies, boring-avatars@2.0.4, convex@^1.51.0, @convex-dev/auth@0.0.100, @fontsource-variable/inter@^5.3.0, @fontsource-variable/space-grotesk@^5.3.0, react@^19.3.1, web-push@3.6.7 (+4 more)
 
 ### Community 18 - "Contributing to Cue"
 Cohesion: 0.24
@@ -221,12 +221,12 @@ Cohesion: 0.09
 Nodes (28): DropdownOption, REGION_OPTIONS, RegionPicker(), Args, calls, Shows, guess(), listeners (+20 more)
 
 ### Community 39 - "lib.ts"
-Cohesion: 0.18
-Nodes (11): DataModel, Doc, Id, TableNames, MAX_ENTRIES, MAX_MEMBERS, PER_LIST, forShow (+3 more)
+Cohesion: 0.13
+Nodes (18): DataModel, Doc, Id, TableNames, MAX_ENTRIES, MAX_MEMBERS, PER_LIST, endPlace() (+10 more)
 
 ### Community 40 - "listHelpers.ts"
-Cohesion: 0.17
-Nodes (19): isToken(), regionOf(), allOwnEntries(), bestByShow(), endPlace(), furthest(), NOT_STARTED, Progress (+11 more)
+Cohesion: 0.28
+Nodes (12): isToken(), regionOf(), allOwnEntries(), bestByShow(), myEntries, hub, computeWrapped(), myLink (+4 more)
 
 ### Community 41 - "usePush"
 Cohesion: 0.60
