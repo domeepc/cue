@@ -24,8 +24,8 @@ export function ListActions({ show, listId, onPick }: { show: Doc<"shows">; list
   const listName = lists?.find((l) => l._id === activeList)?.name ?? "Watchlist";
 
   return (
-    <div className="flex shrink-0 flex-col items-end gap-1.5">
-      <div className="flex flex-wrap items-center justify-end gap-2">
+    <div className="flex max-w-full flex-col gap-1.5 sm:items-end">
+      <div className="flex max-w-full flex-wrap items-center gap-2 sm:justify-end">
         <button
           type="button"
           // No account needed: an anonymous one is made on first use.
@@ -38,13 +38,15 @@ export function ListActions({ show, listId, onPick }: { show: Doc<"shows">; list
             );
           }}
           className={cn(
-            "press relative isolate inline-flex h-10 items-center gap-2 rounded-full pl-3 pr-4 text-sm font-semibold",
+            "press relative isolate inline-flex h-10 max-w-full items-center gap-2 rounded-full pl-3 pr-4 text-sm font-semibold",
             entry ? "frosted-danger text-danger hover:bg-danger/25" : "frosted-accent text-accent hover:bg-accent/25",
           )}
         >
           <LiquidGlass />
-          <Icon name={entry ? "minus" : "add"} size={18} />
-          {entry ? "Remove from" : "Add to"} {listName}
+          <Icon name={entry ? "minus" : "add"} size={18} className="shrink-0" />
+          <span className="truncate">
+            {entry ? "Remove from" : "Add to"} {listName}
+          </span>
         </button>
         {lists && lists.length > 1 && (
           <Dropdown

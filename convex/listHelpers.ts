@@ -14,7 +14,7 @@ const NOT_STARTED: Progress = { status: "want", season: 1, episode: 0 };
  * status, place and rating. These are the user's own entries for one show, across all their lists.
  */
 export async function ownEntriesForShow(ctx: QueryCtx, userId: Id<"users">, showId: Id<"shows">) {
-  const lists = await ctx.db.query("lists").withIndex("by_owner", (q) => q.eq("ownerId", userId)).take(MAX_LISTS);
+  const lists = await ctx.db.query("lists").withIndex("by_owner", (q) => q.eq("ownerId", userId)).take(MAX_LISTS * 2); // merged accounts can exceed MAX_LISTS
   const out: Doc<"entries">[] = [];
   for (const l of lists) {
     const e = await ctx.db.query("entries").withIndex("by_list_show", (q) => q.eq("listId", l._id).eq("showId", showId)).unique();
@@ -75,9 +75,12 @@ export async function defaultListId(ctx: MutationCtx, userId: Id<"users">) {
 
 /** Where a new entry starts: wherever the user already is with this show, else not started. */
 export async function progressOf(ctx: QueryCtx, userId: Id<"users">, showId: Id<"shows">): Promise<Progress> {
-  const e = furthest(await ownEntriesForShow(ctx, userId, showId));
-  return e ? { status: e.status, season: e.season, episode: e.episode, rating: e.rating } : NOT_STARTED;
+  return progressFrom(furthest(await ownEntriesForShow(ctx, userId, showId)));
 }
+
+/** The progress to copy from an entry; not started when there is none. */
+export const progressFrom = (e: Doc<"entries"> | undefined): Progress =>
+  e ? { status: e.status, season: e.season, episode: e.episode, rating: e.rating } : NOT_STARTED;
 
 async function endPlace(ctx: MutationCtx, showId: Id<"shows">, status: Progress["status"] | undefined) {
   if (status === "want") return { season: 1, episode: 0 };

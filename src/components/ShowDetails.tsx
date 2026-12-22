@@ -8,6 +8,7 @@ import { goBack, Link } from "../lib/router";
 import { Icon } from "./icons";
 import { Episodes } from "./Episodes";
 import { ListActions } from "./ListActions";
+import { ShowExtras } from "./ShowExtras";
 import { Progress } from "./ShowProgress";
 import { Providers } from "./ShowProviders";
 import { RatingDial, Reviews } from "./Ratings";
@@ -144,6 +145,8 @@ export function ShowDetails({ id }: { id: string }) {
       </div>
 
       {show.type === "tv" && !!show.seasons?.length && <Episodes show={show} listId={listId} />}
+
+      <ShowExtras show={show} />
 
       <Reviews show={show} />
     </main>

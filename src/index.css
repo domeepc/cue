@@ -297,9 +297,12 @@
   background: linear-gradient(180deg, #ffe7ad, #f6bd4f 45%, #ea7a30) padding-box;
 }
 @supports not selector(::-webkit-scrollbar) {
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: color-mix(in srgb, var(--color-accent) 70%, transparent) transparent;
+  /* In a layer, so a row's [scrollbar-width:none] can still hide its bar. */
+  @layer base {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in srgb, var(--color-accent) 70%, transparent) transparent;
+    }
   }
 }
 

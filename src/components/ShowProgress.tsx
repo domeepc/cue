@@ -32,7 +32,7 @@ export function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"li
   const seasons = show.seasons ?? [];
   const total = seasons.reduce((a, b) => a + b, 0);
   const seen = entry ? episodesWatched(entry, seasons) : 0;
-  const next = entry ? nextEpisode(entry, seasons) : null;
+  const next = entry && entry.status !== "finished" ? nextEpisode(entry, seasons) : null;
 
   return (
     <section aria-labelledby="progress-title" className="flex flex-col gap-3.5">
@@ -49,10 +49,10 @@ export function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"li
             type="button"
             onClick={() => run(ensureUser().then(() => add({ showId: show._id, listId: activeList })))}
             // Secondary: the amber "Add to" next to the title is this view's primary action.
-            className="press inline-flex h-10 items-center gap-2 rounded-full border border-transparent pl-3 pr-4 text-sm font-semibold text-ink-2 ring-1 ring-inset ring-line-2 hover:bg-hover hover:text-ink"
+            className="press inline-flex h-10 max-w-full items-center gap-2 rounded-full border border-transparent pl-3 pr-4 text-sm font-semibold text-ink-2 ring-1 ring-inset ring-line-2 hover:bg-hover hover:text-ink"
           >
-            <Icon name="add" size={18} />
-            Add to {lists?.find((l) => l._id === activeList)?.name ?? "Watchlist"}
+            <Icon name="add" size={18} className="shrink-0" />
+            <span className="truncate">Add to {lists?.find((l) => l._id === activeList)?.name ?? "Watchlist"}</span>
           </button>
         </div>
       ) : (
@@ -75,7 +75,7 @@ export function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"li
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
-                      onClick={() => run(update({ entryId: entry._id, ...next, ...(entry.status === "want" ? { status: "watching" as const } : {}) }))}
+                      onClick={() => run(update({ entryId: entry._id, ...next }))}
                       className="press flex h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-[11px] bg-accent px-4 text-[0.9375rem] font-semibold text-bg hover:brightness-110"
                     >
                       <Icon name="check" size={18} />

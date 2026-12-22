@@ -18,6 +18,8 @@ export const episode = v.object({
   rating: v.optional(v.number()),
 });
 
+export const castMember = v.object({ id: v.number(), name: v.string(), character: v.optional(v.string()), photoPath: v.optional(v.string()) });
+
 export const latestSeason = v.object({ n: v.number(), airDate: v.optional(v.string()) });
 
 export const showType = v.union(v.literal("tv"), v.literal("movie"));
@@ -69,6 +71,13 @@ export default defineSchema({
     region: v.string(), // country code, e.g. "HR"
     set: providerSet,
   }).index("by_show_region", ["showId", "region"]),
+
+  // The show page's actors and "You may like" titles, refreshed with the details. Kept off `shows` so list reads stay small.
+  extras: defineTable({
+    showId: v.id("shows"),
+    cast: v.array(castMember),
+    similar: v.array(v.id("shows")),
+  }).index("by_show", ["showId"]),
 
   // Review totals per show, kept in step by convex/reviews.ts (Convex has no count operator). Off `shows` so a review
   // doesn't re-run every query that read the show.

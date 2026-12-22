@@ -113,6 +113,8 @@ export function mapDetails(raw: any, type: ShowType) {
           .sort((a: any, b: any) => a.season_number - b.season_number)
           .map((s: any) => num(s.episode_count))
       : undefined;
+  // An announced season is listed with 0 episodes until TMDB has them: there's nothing in it to watch yet.
+  while (seasons?.at(-1) === 0) seasons.pop();
   return {
     ...mapItem(raw, type),
     seasons,
@@ -204,6 +206,24 @@ export function mapCredits(raw: any, type: ShowType) {
   const studio = (type === "tv" ? names(raw?.networks)[0] : undefined) ?? names(raw?.production_companies)[0];
   return { makers: [...new Set(makers)].slice(0, 3).map((n) => n.slice(0, 80)), ...(studio ? { studio: studio.slice(0, 80) } : {}) };
 }
+
+/** Top-billed actors. Series use aggregate_credits, which covers every season (credits has only the latest one's cast). */
+export function mapCast(raw: any, type: ShowType) {
+  const cast: any[] = (type === "movie" ? raw?.credits : raw?.aggregate_credits)?.cast ?? [];
+  return cast
+    .filter((c) => Number.isInteger(c?.id) && str(c.name))
+    .sort((a, b) => num(a.order) - num(b.order))
+    .slice(0, 15)
+    .map((c) => ({ id: c.id as number, name: c.name.slice(0, 80) as string, character: str(c.character ?? c.roles?.[0]?.character)?.slice(0, 80), photoPath: imgPath(c.profile_path) }));
+}
+
+/** TMDB's recommendations for a title, best match first. */
+export const mapSimilar = (raw: any, type: ShowType): ShowFields[] =>
+  (Array.isArray(raw?.recommendations?.results) ? raw.recommendations.results : [])
+    .filter((r: any) => !r?.adult)
+    .map((r: unknown) => mapItem(r, type))
+    .filter((s: ShowFields | null) => s !== null)
+    .slice(0, 12);
 
 // Episode group types that order a show by seasons: 1 original air date, 4 digital (e.g. Netflix "Parts"), 6 production, 7 TV.
 const SEASON_GROUP_TYPES = new Set([1, 4, 6, 7]);

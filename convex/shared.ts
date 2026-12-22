@@ -3,7 +3,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { isLiveFollow, isToken, liveFollows, MAX_ENTRIES, PER_LIST, requireShow, requireUser } from "./lib";
-import { allOwnEntries, bestByShow, createList, MAX_LISTS, defaultListId, progressOf, requireRoom, setProgress } from "./listHelpers";
+import { allOwnEntries, bestByShow, createList, MAX_LISTS, defaultListId, progressFrom, progressOf, requireRoom, setProgress } from "./listHelpers";
 
 /** A shared list is visible only while it is set to "link" and the token is current. */
 async function listByToken(ctx: QueryCtx, token: string) {
@@ -215,12 +215,13 @@ export const saveCopy = mutation({
     const userId = await requireUser(ctx);
     const list = await listByToken(ctx, token);
     if (!list) throw new ConvexError("This link no longer works.");
+    const mine = bestByShow(await allOwnEntries(ctx, userId)); // read once: a lookup per show runs into Convex's query limit
     const listId = await createList(ctx, userId, `${list.name.slice(0, 52)} (copy)`);
     const rows = await ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", list._id)).take(MAX_ENTRIES);
     const now = Date.now();
     for (const e of rows) {
       if (e.status === "dropped" && !list.includeDropped) continue;
-      await ctx.db.insert("entries", { listId, showId: e.showId, ...(await progressOf(ctx, userId, e.showId)), updatedAt: now });
+      await ctx.db.insert("entries", { listId, showId: e.showId, ...progressFrom(mine.get(e.showId)), updatedAt: now });
     }
     return listId;
   },
@@ -239,7 +240,7 @@ export const hub = query({
   handler: async (ctx) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) return null;
-    const own = (await ctx.db.query("lists").withIndex("by_owner", (q) => q.eq("ownerId", userId)).take(MAX_LISTS)).filter(
+    const own = (await ctx.db.query("lists").withIndex("by_owner", (q) => q.eq("ownerId", userId)).take(MAX_LISTS * 2)).filter(
       (l) => l.visibility === "link",
     );
     const follows = await ctx.db.query("follows").withIndex("by_user", (q) => q.eq("userId", userId)).take(PER_LIST);
@@ -261,9 +262,9 @@ export const hub = query({
       const others = (await liveFollows(ctx, list)).map((f) => f.userId).filter((id) => id !== list.ownerId);
       const people = [list.ownerId, ...others];
       const members = await Promise.all(people.map((id) => person(id, id === list.ownerId ? "A Cue user" : "Guest")));
-      const rows = await ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", list._id)).take(PER_LIST);
+      const all = await ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", list._id)).take(PER_LIST);
+      const rows = all.filter((e) => e.status !== "dropped" || list.includeDropped); // as the shared view shows them
       for (const e of rows) {
-        if (e.status === "dropped" && !list.includeDropped) continue;
         people.forEach((id, i) => {
           if (id === userId) return;
           const p = members[i].progress.get(e.showId);

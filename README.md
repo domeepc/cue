@@ -21,7 +21,8 @@ Cue is a free web app for shows and movies. Search any title, see its rating and
 - **Search and browse.** Search any show or movie, or browse trending series and films. Filter by genre, decade and minimum rating, and sort by popularity, rating or newest.
 - **A verdict at a glance.** Every title gets a rating pill and a plain verdict like "Must-watch" or "Mixed bag".
 - **Where to watch, in your country.** Streaming, rent and buy options for your region, with links straight to the service. Pick your country from the region picker.
-- **Full details.** Overview, runtime, genres, directors or creators, the network or studio, and a guide to every season with each episode's rating.
+- **Full details.** Overview, runtime, genres, actors, directors or creators, the network or studio, and a guide to every season with each episode's rating.
+- **You may like.** Every title suggests similar shows and movies, ready to add to your list.
 
 ### Track
 - **Four lists by status:** Want to watch, Watching, Finished and Dropped.

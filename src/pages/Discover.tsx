@@ -1,6 +1,6 @@
 import { useAction } from "convex/react";
 import { m, useMotionValue, useReducedMotion, useSpring, useTransform, type MotionValue } from "motion/react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useState, type PointerEvent } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc } from "../../convex/_generated/dataModel";
 import { Dropdown, type DropdownOption } from "../components/Dropdown";
@@ -10,7 +10,7 @@ import { BlurFade } from "../components/magicui/blur-fade";
 import { PosterCard, RatingPill } from "../components/PosterCard";
 import { sharedBrowse } from "../lib/browse";
 import { cn, errorMessage, img, plural } from "../lib/format";
-import { useDebounced, useEntriesByShow, useMediaQuery } from "../lib/hooks";
+import { useDebounced, useEntriesByShow, useMediaQuery, useRowScroll } from "../lib/hooks";
 import { regionName, useRegion } from "../lib/region";
 import { navigate, setSearchParams, useSearchParam } from "../lib/router";
 import { genreId, GENRES } from "../../convex/tmdbMap";
@@ -179,7 +179,7 @@ export function Discover() {
         ) : (
           <Grid>
             {shows.map((s, i) => (
-              <BlurFade key={s._id} delay={Math.min(i * 0.03, 0.3)} blur="0px" offset={10} direction="up" inView>
+              <BlurFade key={s._id} delay={Math.min(i * 0.03, 0.3)}>
                 <PosterCard show={s} inList={byShow.has(s._id)} eager={i < 6} />
               </BlurFade>
             ))}
@@ -192,27 +192,13 @@ export function Discover() {
 
 /** One line of chips that scrolls sideways: faded edges show there's more, arrows help mouse users. */
 function ChipRow({ label, children }: { label: string; children: React.ReactNode }) {
-  const row = useRef<HTMLDivElement>(null);
-  const [left, setLeft] = useState(false);
-  const [right, setRight] = useState(false);
-  const update = useCallback(() => {
-    const el = row.current;
-    if (!el) return;
-    setLeft(el.scrollLeft > 4);
-    setRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
-  }, []);
-  useLayoutEffect(update); // chips change with the type tab; booleans make repeat calls free
+  const { row, left, right, update, scroll, maskImage } = useRowScroll<HTMLDivElement>();
   useEffect(() => {
     const el = row.current;
-    if (!el) return;
     // Start with the selected chip in view, e.g. after a reload on ?genre=western.
-    const on = el.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (on) el.scrollLeft = on.offsetLeft - el.clientWidth / 3;
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [update]);
-  const scroll = (dir: 1 | -1) => row.current?.scrollBy({ left: dir * row.current.clientWidth * 0.6, behavior: "smooth" });
+    const on = el?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (el && on) el.scrollLeft = on.offsetLeft - el.clientWidth / 3;
+  }, [row]);
   // Centred on the chips, not the box: 4px top padding + half a 32px chip = 20px.
   const arrow = "absolute top-5 hidden size-8 -translate-y-1/2 items-center justify-center rounded-full border border-line-2 bg-raised text-ink-2 shadow-lg hover:text-ink sm:flex hover:border-accent/40";
 
@@ -225,9 +211,7 @@ function ChipRow({ label, children }: { label: string; children: React.ReactNode
         aria-label={label}
         // Room on every side for the picked chip's glow (a scroller clips it), taken back with negative margins.
         className="relative -mt-2 flex gap-1.5 overflow-x-auto px-4 pb-3 pt-3 [scrollbar-width:none] sm:-mx-3 sm:px-3 [&::-webkit-scrollbar]:hidden"
-        style={{
-          maskImage: `linear-gradient(to right, ${left ? "transparent" : "black"}, black 56px, black calc(100% - 56px), ${right ? "transparent" : "black"})`,
-        }}
+        style={{ maskImage }}
       >
         {children}
       </div>

@@ -65,11 +65,11 @@ function Section({ title, cards, empty, mine = false }: { title: string; cards: 
       {cards.length === 0 ? (
         <p className="rounded-[22px] border border-dashed border-line-2 p-5 text-sm text-ink-2">{empty}</p>
       ) : (
-        <ul className="grid gap-2.5 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           {cards.map((c) => (
             <li key={c.token}>
               <Link
-                to={mine ? `/lists?l=${c.token}` : `/l/${c.token}`}
+                to={`/l/${c.token}`}
                 className="press flex h-full flex-col gap-3 rounded-[22px] border border-line bg-surface p-4 transition-colors hover:border-line-2 hover:bg-raised"
               >
                 <span className="flex items-start justify-between gap-3">
