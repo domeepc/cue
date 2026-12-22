@@ -46,7 +46,8 @@ export function Header() {
     const p = new URLSearchParams(path === "/" ? location.search : "");
     v.trim() ? p.set("q", v) : p.delete("q");
     const s = p.toString();
-    navigate(`/${s ? `?${s}` : ""}`, { replace: path === "/" });
+    // Typing on another page opens Discover; the cursor has to stay in the box.
+    navigate(`/${s ? `?${s}` : ""}`, { replace: path === "/", keepFocus: true });
   };
 
   return (
