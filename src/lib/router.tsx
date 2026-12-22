@@ -34,7 +34,7 @@ addEventListener("popstate", () => {
 // The person scrolling takes over from a restore still waiting for the page to load.
 for (const e of ["wheel", "touchstart", "keydown"]) addEventListener(e, stopRestoring, { passive: true });
 
-export function navigate(to: string, { replace = false } = {}) {
+export function navigate(to: string, { replace = false, keepFocus = false } = {}) {
   const url = new URL(to, location.href);
   const samePath = url.pathname === location.pathname;
   if (!replace) history.replaceState({ ...history.state, scroll: scrollY }, "");
@@ -44,6 +44,7 @@ export function navigate(to: string, { replace = false } = {}) {
   if (url.hash) requestAnimationFrame(() => document.getElementById(decodeURIComponent(url.hash.slice(1)))?.scrollIntoView());
   else if (!samePath) {
     window.scrollTo(0, 0);
+    if (keepFocus) return;
     // Tell keyboard and screen-reader users the page changed: focus the new page's <main>.
     // shortcut: a lazy page still loading after one frame isn't focused; upgrade by focusing from the page on mount.
     requestAnimationFrame(() => {
