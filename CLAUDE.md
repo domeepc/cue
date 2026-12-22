@@ -14,24 +14,28 @@ Convex agent skills for common tasks can be installed by running
 
 ## Model roles
 
-Split work across three models. Use the Agent tool's `model` parameter for each role.
+Work directly by default. A subagent has to re-read what it needs and you then
+read its report, so use one only for a large piece of work that separates
+cleanly, such as a wide multi-file investigation or an independent module. Keep
+planning, small edits and review in the main session.
 
-1. **Haiku: map connections.** Before changing code, a Haiku agent looks up how
-   the affected files relate, using the knowledge graph in `graphify-out/`.
-   It reports which files, functions and edges are involved, and changes no code.
+When you do delegate, choose the model with the Agent tool's `model` parameter:
+
+- **Haiku** for wide, read-only mapping of how files and functions relate.
+- **Sonnet** for implementing a settled plan, with its tests, types and docs. If
+  the plan doesn't fit the code, it reports back and doesn't redesign.
+
+Before a change that spans several files, look up how they relate in the
+knowledge graph in `graphify-out/`:
+
    - `graphify query "<question>"` for broad context around a topic
    - `graphify path "A" "B"` for how two symbols or files connect
    - `graphify explain "X"` for a node and its neighbours
-   - `grep` on `graphify-out/graph.json` for exact node ids, `source_file` and edges
+   - `grep -o` with a short, bounded pattern on `graphify-out/graph.json` for exact
+     node ids, `source_file` and edges (the file is a single line of over 700 KB, so
+     plain `grep` prints all of it)
    - `graphify-out/GRAPH_REPORT.md` for communities, god nodes and bridges
    If the graph is stale after code changes, run `graphify update .` (no LLM needed).
-2. **Opus: advise.** Opus reads Haiku's map and decides the approach: what to
-   change, where, and why, including edge cases and the risks it sees.
-   Opus plans and reviews. It does not write the implementation.
-3. **Sonnet: implement.** Sonnet writes the code Opus planned, plus the
-   supporting work: comments, tests, types and doc updates. If the plan doesn't
-   fit what Sonnet finds in the code, it reports back to Opus and doesn't make
-   up its own design.
 
 ## Code style
 
