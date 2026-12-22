@@ -26,12 +26,14 @@ export function Toaster() {
   // reducedMotion="user" only skips the shorthands, so reduced motion is handled here: only the fade stays.
   const reduce = useReducedMotion();
   const tf = (v: string) => (reduce ? "none" : v);
-  const [paused, setPaused] = useState(false); // held open while hovered or focused, so Undo can't vanish mid-reach
+  // The toast held open while hovered or focused, so Undo can't vanish mid-reach. By id, so a replaced one can't hold the next.
+  const [pausedId, setPausedId] = useState<number>();
+  const paused = pausedId === t?.id;
 
   useEffect(() => {
-    // A toast with Undo stays until dismissed (WCAG 2.2.1): keyboard and screen-reader users need time to reach it.
-    if (!t || t.undo || paused) return;
-    const timer = setTimeout(() => current?.id === t.id && set(null), 6000);
+    if (!t || paused) return;
+    // Longer with Undo: keyboard and screen-reader users need time to reach it.
+    const timer = setTimeout(() => current?.id === t.id && set(null), t.undo ? 10_000 : 6000);
     return () => clearTimeout(timer);
   }, [t, paused]);
 
@@ -48,10 +50,10 @@ export function Toaster() {
             initial={{ opacity: 0, transform: tf("translateY(16px) scale(0.96)") }}
             animate={{ opacity: 1, transform: tf("translateY(0px) scale(1)") }}
             exit={{ opacity: 0, transform: tf("translateY(8px) scale(0.98)"), transition: { duration: 0.15 } }}
-            onPointerEnter={() => setPaused(true)}
-            onPointerLeave={() => setPaused(false)}
-            onFocus={() => setPaused(true)}
-            onBlur={() => setPaused(false)}
+            onPointerEnter={() => setPausedId(t.id)}
+            onPointerLeave={() => setPausedId(undefined)}
+            onFocus={() => setPausedId(t.id)}
+            onBlur={() => setPausedId(undefined)}
             className="panel pointer-events-auto flex max-w-md items-center gap-3 rounded-2xl border border-line-2 py-2 pl-4 pr-2 text-sm shadow-2xl"
           >
             <span className="min-w-0 py-1.5">{t.message}</span>
@@ -61,7 +63,6 @@ export function Toaster() {
                 onClick={() => {
                   const undo = t.undo!;
                   set(null);
-                  setPaused(false);
                   undo().catch((e) => toast(errorMessage(e)));
                 }}
                 className="press h-9 shrink-0 rounded-xl px-3 font-semibold text-accent hover:bg-hover"
@@ -72,10 +73,7 @@ export function Toaster() {
             {t.undo && (
               <button
                 type="button"
-                onClick={() => {
-                  set(null);
-                  setPaused(false);
-                }}
+                onClick={() => set(null)}
                 className="press h-9 shrink-0 rounded-xl px-3 font-semibold text-ink-2 hover:bg-hover hover:text-ink"
               >
                 Dismiss
