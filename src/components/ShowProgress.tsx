@@ -4,7 +4,7 @@ import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { useEnsureUser } from "../lib/session";
 import { toast } from "./Toast";
-import { cn, errorMessage, nextEpisode, STATUS_LABEL, type Status } from "../lib/format";
+import { cn, errorMessage, formatDate, localToday, nextEpisode, STATUS_LABEL, type Status, unaired } from "../lib/format";
 import { episodesWatched } from "../../convex/tmdbMap";
 import { useListEntry } from "../lib/hooks";
 import { Dropdown } from "./Dropdown";
@@ -33,6 +33,7 @@ export function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"li
   const total = seasons.reduce((a, b) => a + b, 0);
   const seen = entry ? episodesWatched(entry, seasons) : 0;
   const next = entry && entry.status !== "finished" ? nextEpisode(entry, seasons) : null;
+  const airs = next && unaired(next, show, localToday());
 
   return (
     <section aria-labelledby="progress-title" className="flex flex-col gap-3.5">
@@ -64,13 +65,13 @@ export function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"li
               <>
                 <div className="px-1 pt-1">
                   <p className={cn("text-xs font-semibold uppercase tracking-[0.08em]", next ? "text-accent" : "text-done")}>
-                    {!next ? "All caught up" : seen === 0 ? "Start watching" : "Up next"}
+                    {!next ? "All caught up" : airs ? `Airs ${formatDate(airs.airDate)}` : seen === 0 ? "Start watching" : "Up next"}
                   </p>
                   <p className="mt-1 font-display text-2xl font-semibold tracking-[-0.02em]">
-                    {next ? `Season ${next.season} · Episode ${next.episode}` : "Every episode watched"}
+                    {next ? `Season ${next.season} · Episode ${next.episode}` : seen < total ? "Every episode so far watched" : "Every episode watched"}
                   </p>
                 </div>
-                {next && (
+                {next && !airs && (
                   // Two ways to log it: the next episode, or the whole series at once.
                   <div className="flex flex-wrap gap-2">
                     <button

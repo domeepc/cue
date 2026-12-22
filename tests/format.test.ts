@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { formatDate, nextEpisode, releaseBadge, releaseNote } from "../src/lib/format.ts";
+import { formatDate, lastAired, nextEpisode, releaseBadge, releaseNote, unaired } from "../src/lib/format.ts";
 import { episodesWatched } from "../convex/tmdbMap.ts";
 
 const seasons = [10, 8];
@@ -51,4 +51,17 @@ test("releaseNote writes the badge out with its date", () => {
   assert.equal(note({ type: "tv", releaseDate: "2019-01-01", latestSeason: { n: 3, airDate: "2027-02-01" } }), "Season 3 premieres <date>");
   assert.equal(note({ type: "tv", releaseDate: "2019-01-01", latestSeason: { n: 3 } }), "Season 3 coming soon");
   assert.equal(note({ type: "tv", releaseDate: "2019-01-01", latestSeason: { n: 2, airDate: "2026-11-25" } }), "Season 2 premiered <date>");
+});
+
+test("episodes from the next one to air on can't be watched yet, and finishing stops before them", () => {
+  const today = "2026-12-22";
+  const show = (season: number, episode: number, airDate = "2026-12-24") => ({ seasons, nextAir: { season, episode, airDate } });
+  assert.equal(unaired({ season: 2, episode: 4 }, show(2, 5), today), undefined);
+  assert.ok(unaired({ season: 2, episode: 5 }, show(2, 5), today));
+  assert.ok(unaired({ season: 2, episode: 0 }, show(1, 9), today));
+  assert.equal(unaired({ season: 2, episode: 5 }, show(2, 5, today), today), undefined); // out today
+  assert.deepEqual(lastAired(show(2, 5), today), { season: 2, episode: 4 });
+  assert.deepEqual(lastAired(show(2, 1), today), { season: 1, episode: 10 });
+  assert.deepEqual(lastAired(show(3, 1), today), { season: 2, episode: 8 }); // not listed in seasons yet
+  assert.deepEqual(lastAired(show(1, 1), today), { season: 1, episode: 0 });
 });

@@ -37,7 +37,7 @@ export function Episodes({ show, listId }: { show: Doc<"shows">; listId?: Id<"li
   useEffect(() => {
     setError(undefined);
     loadSeason({ id: show._id, season }).catch((e) => setError(errorMessage(e)));
-  }, [show._id, season, loadSeason, attempt]);
+  }, [show._id, show.episodeGroup, season, loadSeason, attempt]); // a new grouping renumbers the seasons and drops the cached ones
 
   const today = localToday();
   const isWatched = (n: number) =>

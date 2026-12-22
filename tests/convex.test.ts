@@ -667,3 +667,41 @@ test("a show's page gets its actors and similar titles, even if its details were
     vi.unstubAllEnvs();
   }
 });
+
+test("dropping an episode group clears it, and episodes fetched under the old numbering aren't kept", async () => {
+  const { t, show } = await setup();
+  await t.run((ctx) => ctx.db.patch(show, { seasons: [14, 13], episodeGroup: "split" }));
+  const eps = (n: number) => Array.from({ length: n }, (_, i) => ({ n: i + 1, name: `E${i + 1}`, overview: "" }));
+  await t.mutation(internal.tmdb.storeSeasons, { id: show, episodeGroup: "split", seasons: [{ season: 1, episodes: eps(14) }] });
+  await t.mutation(internal.tmdb.storeDetails, { id: show, overview: "", rating: 8, voteCount: 5, credits: { makers: [] }, regions: {}, seasons: [27] });
+  expect(await t.run((ctx) => ctx.db.get(show))).not.toHaveProperty("episodeGroup");
+  expect(await t.query(api.tmdb.season, { id: show, season: 1 })).toBeNull();
+  // A request that started before the switch lands late.
+  await t.mutation(internal.tmdb.storeSeasons, { id: show, episodeGroup: "split", seasons: [{ season: 1, episodes: eps(14) }] });
+  expect(await t.query(api.tmdb.season, { id: show, season: 1 })).toBeNull();
+  await t.mutation(internal.tmdb.storeSeasons, { id: show, seasons: [{ season: 1, episodes: eps(27) }] });
+  expect((await t.query(api.tmdb.season, { id: show, season: 1 }))!.episodes).toHaveLength(27);
+});
+
+test("an episode that hasn't aired can't be marked watched; finishing stops at the last one that has", async () => {
+  const { t, asAna, show } = await setup(); // seasons [10, 8]
+  const store = (airDate?: string) =>
+    t.mutation(internal.tmdb.storeDetails, {
+      id: show, overview: "", rating: 8, voteCount: 5, credits: { makers: [] }, regions: {}, seasons: [10, 8], latestSeason: { n: 2, airDate: "2020-01-01" },
+      ...(airDate ? { nextAir: { season: 2, episode: 8, airDate } } : {}),
+    });
+  await store("2999-01-01");
+  const entryId = await asAna.mutation(api.lists.add, { showId: show });
+  const entry = () => t.run((ctx) => ctx.db.get(entryId));
+  await expect(asAna.mutation(api.lists.update, { entryId, season: 2, episode: 8 })).rejects.toThrow(/isn't out until/);
+  await asAna.mutation(api.lists.update, { entryId, season: 2, episode: 7 });
+  expect(await entry()).toMatchObject({ status: "watching", episode: 7 });
+  await asAna.mutation(api.lists.update, { entryId, status: "finished" });
+  expect(await entry()).toMatchObject({ status: "finished", season: 2, episode: 7 });
+  await store("2999-01-01");
+  expect(await entry()).toMatchObject({ status: "finished" }); // the next one still isn't out
+  await store();
+  expect(await entry()).toMatchObject({ status: "watching", season: 2, episode: 7 });
+  await t.run((ctx) => ctx.db.patch(show, { nextAir: { season: 1, episode: 1, airDate: "2999-01-01" } }));
+  await expect(asAna.mutation(api.lists.update, { entryId, status: "finished" })).rejects.toThrow(/isn't out until/);
+});

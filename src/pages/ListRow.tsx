@@ -5,7 +5,7 @@ import type { Doc } from "../../convex/_generated/dataModel";
 import { Icon } from "../components/icons";
 import { MorphCheck } from "../components/MorphCheck";
 import { toast } from "../components/Toast";
-import { cn, errorMessage, img, nextEpisode, showMeta, STATUS_LABEL } from "../lib/format";
+import { cn, errorMessage, formatDate, img, lastAired, localToday, nextEpisode, showMeta, STATUS_LABEL, unaired } from "../lib/format";
 import { episodesWatched } from "../../convex/tmdbMap";
 import { providerLink } from "../lib/providers";
 import { useRegion } from "../lib/region";
@@ -31,6 +31,9 @@ export function Row({ entry, onOpen }: { entry: Doc<"entries"> & { show: Doc<"sh
   const seen = episodesWatched(entry, seasons);
   const finished = entry.status === "finished";
   const next = show.type === "tv" && !finished ? nextEpisode(entry, seasons) : null;
+  const today = localToday();
+  const airs = next && unaired(next, show, today);
+  const end = seasons?.length ? lastAired({ ...show, seasons }, today) : null;
   const pct = finished ? 1 : total ? seen / total : 0;
   const region = useRegion(); // outside the ?. below: optional chaining would skip the hook call
   const here = show.regions?.[region];
@@ -39,9 +42,11 @@ export function Row({ entry, onOpen }: { entry: Doc<"entries"> & { show: Doc<"sh
 
   const [eyebrow, tone] = finished
     ? [`Finished${entry.rating ? ` · you rated it ${entry.rating}` : ""}`, "text-done"]
-    : next
-      ? [seen === 0 ? `Start with S${next.season} E${next.episode}` : `Up next · S${next.season} E${next.episode}`, "text-accent"]
-      : [STATUS_LABEL[entry.status], "text-ink-3"];
+    : next && airs
+      ? [`S${next.season} E${next.episode} airs ${formatDate(airs.airDate)}`, "text-accent"]
+      : next
+        ? [seen === 0 ? `Start with S${next.season} E${next.episode}` : `Up next · S${next.season} E${next.episode}`, "text-accent"]
+        : [STATUS_LABEL[entry.status], "text-ink-3"];
   const detail = show.type === "tv" && total ? `${seen} of ${total} episodes · ${show.year ?? ""}`.replace(/ · $/, "") : showMeta(show);
 
   return (
@@ -95,15 +100,15 @@ export function Row({ entry, onOpen }: { entry: Doc<"entries"> & { show: Doc<"sh
           // Un-finishing a series steps back one episode; a film goes back to "Want".
           onClick={() =>
             save(
-              show.type === "tv" && seasons?.length
-                ? { status: "watching", season: seasons.length, episode: Math.max(0, seasons[seasons.length - 1] - 1) }
+              show.type === "tv" && end
+                ? { status: "watching", season: end.season, episode: Math.max(0, end.episode - 1) }
                 : { status: "want" },
             )
           }
         >
           <Icon name="check" size={18} />
         </ProgressRing>
-      ) : next ? (
+      ) : next && !airs ? (
         <ProgressRing
           pct={pct}
           label={`Mark S${next.season} E${next.episode} of ${show.title} as watched (${seen} of ${total} watched)`}
@@ -117,7 +122,7 @@ export function Row({ entry, onOpen }: { entry: Doc<"entries"> & { show: Doc<"sh
           <Icon name="check" size={18} />
         </ProgressRing>
       ) : (
-        <ProgressRing pct={0} label={`Where to watch ${show.title}`} onClick={onOpen}>
+        <ProgressRing pct={pct} label={`Where to watch ${show.title}`} onClick={onOpen}>
           <Icon name="open" size={16} />
         </ProgressRing>
       )}

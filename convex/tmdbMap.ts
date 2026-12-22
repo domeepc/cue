@@ -104,6 +104,23 @@ export function mapLatestSeason(raw: any): LatestSeason | undefined {
   return airDate ? { n: last.season_number, airDate } : { n: last.season_number };
 }
 
+export type NextAir = { season: number; episode: number; airDate: string };
+
+/** The next episode to air, from a /tv/{id} response. */
+function mapNextAir(raw: any): NextAir | undefined {
+  const next = raw?.next_episode_to_air;
+  const airDate = isoDate(next?.air_date);
+  return airDate && num(next.season_number) > 0 && num(next.episode_number) > 0 ? { season: next.season_number, episode: next.episode_number, airDate } : undefined;
+}
+
+/** The first episode after `today`, from an episode group's seasons (numbered differently from next_episode_to_air). */
+export function groupNextAir(bySeason: Episode[][], today: string): NextAir | undefined {
+  for (const [i, episodes] of bySeason.entries()) {
+    const ep = episodes.find((e) => e.airDate && e.airDate > today);
+    if (ep) return { season: i + 1, episode: ep.n, airDate: ep.airDate! };
+  }
+}
+
 /** Details response (with append_to_response=watch/providers) → fields to patch onto the cached show. */
 export function mapDetails(raw: any, type: ShowType) {
   const seasons =
@@ -119,6 +136,7 @@ export function mapDetails(raw: any, type: ShowType) {
     ...mapItem(raw, type),
     seasons,
     latestSeason: type === "tv" ? mapLatestSeason(raw) : undefined,
+    nextAir: type === "tv" ? mapNextAir(raw) : undefined,
     // Films: their length. Series: one episode's (TMDB's episode_run_time is often empty now, so fall back to the latest episode).
     runtime:
       type === "movie"
@@ -285,11 +303,11 @@ export function remapPlace(place: { season: number; episode: number }, from: num
   return { season: to.length, episode: to[to.length - 1] };
 }
 
-/** Episodes watched, from the entry's place and the season sizes. Finished means all of them. */
+/** Episodes watched, from the entry's place and the season sizes. Finished with no place (S1 E0) means all of them. */
 export function episodesWatched(e: { status: string; season: number; episode: number }, seasons: number[] | undefined) {
   if (!seasons?.length) return 0;
   const total = seasons.reduce((a, b) => a + b, 0);
-  if (e.status === "finished") return total;
+  if (e.status === "finished" && e.season === 1 && e.episode === 0) return total;
   const before = seasons.slice(0, Math.max(0, e.season - 1)).reduce((a, b) => a + b, 0);
   return Math.min(total, before + e.episode);
 }

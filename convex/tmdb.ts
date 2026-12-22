@@ -4,12 +4,13 @@ import { MINUTE, RateLimiter } from "@convex-dev/rate-limiter";
 import { api, components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { action, internalMutation, internalQuery, query, type ActionCtx, type MutationCtx } from "./_generated/server";
-import { nextEpisode } from "../src/lib/format";
+import { nextEpisode, unaired } from "../src/lib/format";
 import { lean, PER_LIST, regionOf, writeRegions } from "./lib";
-import { castMember, episode, latestSeason, providerSet, showType } from "./schema";
+import { castMember, episode, latestSeason, nextAir, providerSet, showType } from "./schema";
 import {
   discoverParams,
   genreId,
+  groupNextAir,
   interleave,
   mapCast,
   mapCredits,
@@ -268,13 +269,13 @@ export async function refreshShow(ctx: ActionCtx, caller: Caller, id: Id<"shows"
   const extra = show.type === "movie" ? "credits,recommendations" : "episode_groups,aggregate_credits,recommendations";
   const raw = await tmdb(ctx, caller, `/${show.type}/${show.tmdbId}`, { append_to_response: `watch/providers,${extra}` });
   const d = mapDetails(raw, show.type);
-  let seasons = d.seasons;
+  let { seasons, nextAir } = d;
+  let bySeason: Episode[][] = [];
   const episodeGroup = show.type === "tv" ? pickEpisodeGroup(raw) : undefined;
   if (episodeGroup) {
-    // One call has every season's episodes: keep them, so the episode list needs no more requests today.
-    const bySeason = mapGroupSeasons(await tmdb(ctx, caller, `/tv/episode_group/${episodeGroup}`));
+    bySeason = mapGroupSeasons(await tmdb(ctx, caller, `/tv/episode_group/${episodeGroup}`));
     seasons = bySeason.map((s) => s.length);
-    await ctx.runMutation(internal.tmdb.storeSeasons, { id, seasons: bySeason.map((episodes, i) => ({ season: i + 1, episodes })) });
+    nextAir = groupNextAir(bySeason, new Date().toISOString().slice(0, 10));
   }
   await ctx.runMutation(internal.tmdb.storeDetails, {
     id,
@@ -285,6 +286,7 @@ export async function refreshShow(ctx: ActionCtx, caller: Caller, id: Id<"shows"
     backdropPath: d.backdropPath ?? show.backdropPath,
     seasons,
     episodeGroup,
+    nextAir,
     runtime: d.runtime,
     genres: d.genres,
     releaseDate: d.releaseDate,
@@ -292,6 +294,10 @@ export async function refreshShow(ctx: ActionCtx, caller: Caller, id: Id<"shows"
     credits: mapCredits(raw, show.type),
     regions: d.regions,
   });
+  // The group call had every season's episodes: keep them, so the episode list needs no more requests today.
+  if (episodeGroup) {
+    await ctx.runMutation(internal.tmdb.storeSeasons, { id, episodeGroup, seasons: bySeason.map((episodes, i) => ({ season: i + 1, episodes })) });
+  }
   await ctx.runMutation(internal.tmdb.storeExtras, { id, cast: mapCast(raw, show.type), similar: mapSimilar(raw, show.type) });
 }
 
@@ -318,7 +324,7 @@ export async function loadSeasonEpisodes(ctx: ActionCtx, caller: Caller, id: Id<
   if (hit && hit.fetchedAt > Date.now() - DETAILS_TTL) return;
   if (show.episodeGroup) {
     const bySeason = mapGroupSeasons(await tmdb(ctx, caller, `/tv/episode_group/${show.episodeGroup}`));
-    await ctx.runMutation(internal.tmdb.storeSeasons, { id, seasons: bySeason.map((episodes, i) => ({ season: i + 1, episodes })) });
+    await ctx.runMutation(internal.tmdb.storeSeasons, { id, episodeGroup: show.episodeGroup, seasons: bySeason.map((episodes, i) => ({ season: i + 1, episodes })) });
   } else {
     const episodes: Episode[] = mapSeason(await tmdb(ctx, caller, `/tv/${show.tmdbId}/season/${season}`));
     await ctx.runMutation(internal.tmdb.storeSeasons, { id, seasons: [{ season, episodes }] });
@@ -326,8 +332,10 @@ export async function loadSeasonEpisodes(ctx: ActionCtx, caller: Caller, id: Id<
 }
 
 export const storeSeasons = internalMutation({
-  args: { id: v.id("shows"), seasons: v.array(v.object({ season: v.number(), episodes: v.array(episode) })) },
-  handler: async (ctx, { id, seasons }) => {
+  args: { id: v.id("shows"), episodeGroup: v.optional(v.string()), seasons: v.array(v.object({ season: v.number(), episodes: v.array(episode) })) },
+  handler: async (ctx, { id, episodeGroup, seasons }) => {
+    // Fetched under another numbering, while a refresh switched it: these would be the wrong episodes.
+    if ((await ctx.db.get(id))?.episodeGroup !== episodeGroup) return;
     const fetchedAt = Date.now();
     for (const { season, episodes } of seasons) {
       const hit = await ctx.db.query("seasonCache").withIndex("by_show_season", (q) => q.eq("showId", id).eq("season", season)).unique();
@@ -356,6 +364,7 @@ export const storeDetails = internalMutation({
     genres: v.optional(v.array(v.number())),
     releaseDate: v.optional(v.string()),
     latestSeason: v.optional(latestSeason),
+    nextAir: v.optional(nextAir),
     credits: v.object({ makers: v.array(v.string()), studio: v.optional(v.string()) }),
     regions: v.record(v.string(), providerSet),
   },
@@ -368,27 +377,29 @@ export const storeDetails = internalMutation({
     const to = fields.seasons;
     const renumbered = !!from?.length && !!to?.length && show.episodeGroup !== fields.episodeGroup;
     const airDate = fields.latestSeason?.airDate;
-    const aired = !!airDate && airDate <= new Date(now).toISOString().slice(0, 10);
+    const today = new Date(now).toISOString().slice(0, 10);
+    const aired = !!airDate && airDate <= today;
     if (to?.length && (renumbered || aired)) {
       // shortcut: reads every entry of the show in one mutation; batch with the scheduler if a show passes a few thousand entries.
       for (const e of await ctx.db.query("entries").withIndex("by_show", (q) => q.eq("showId", id)).collect()) {
         const place = renumbered ? remapPlace(e, from!, to) : { season: e.season, episode: e.episode };
         // Finished, then more episodes came out: back to watching, at the first new one. S1 E0 means it was finished
         // before its seasons were known, so there's no place to go back to.
-        const reopen = aired && e.status === "finished" && (place.season > 1 || place.episode > 0) && nextEpisode(place, to);
+        const next = nextEpisode(place, to);
+        const reopen = aired && e.status === "finished" && (place.season > 1 || place.episode > 0) && next && !unaired(next, fields, today);
         if (renumbered || reopen) await ctx.db.patch(e._id, { ...place, ...(reopen ? { status: "watching" as const } : {}) });
       }
     }
     if (renumbered) {
       for (const c of await ctx.db.query("seasonCache").withIndex("by_show_season", (q) => q.eq("showId", id)).take(PER_LIST)) {
-        if (!fields.episodeGroup) await ctx.db.delete(c._id); // group episodes cached by refresh stay; stale numbering goes
+        await ctx.db.delete(c._id); // cached under the old numbering
       }
     }
     await writeRegions(ctx, id, regions);
     await ctx.db.patch(id, {
       ...fields,
-      // Series: always written, so a season TMDB dropped is cleared too.
-      ...(show.type === "tv" ? { latestSeason: fields.latestSeason, latestSeasonAt: now } : {}),
+      // Series: always written, so what TMDB dropped is cleared too. (Convex leaves undefined arguments out of `fields`.)
+      ...(show.type === "tv" ? { latestSeason: fields.latestSeason, latestSeasonAt: now, episodeGroup: fields.episodeGroup, nextAir: fields.nextAir } : {}),
       regions: undefined, // clears legacy data
       providers: undefined,
       detailsFetchedAt: now,
