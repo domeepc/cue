@@ -77,6 +77,11 @@ function AccountMenu({ name }: { name: string }) {
   };
 
   const push = usePush();
+  // This device's alerts are about this account's shows: stop them before someone else uses it.
+  const leave = async () => {
+    if (push.on) await push.turnOff().catch((e) => console.warn("Couldn't turn off notifications:", e));
+    await signOut();
+  };
   const item = "press flex h-10 w-full items-center gap-2.5 rounded-[calc(16px-6px-1px)] px-3 text-sm hover:bg-hover";
   return (
     <div ref={root} className="relative">
@@ -98,7 +103,7 @@ function AccountMenu({ name }: { name: string }) {
           className="panel absolute right-0 top-full z-30 mt-2 w-56 rounded-2xl border border-line p-1.5 shadow-[0_24px_60px_rgba(0,0,0,0.5)]"
         >
           <p className="truncate px-3 pb-1.5 pt-1 text-xs text-ink-3">{name}</p>
-          <button type="button" onClick={() => void signOut()} className={cn(item, "text-ink")}>
+          <button type="button" onClick={() => void leave()} className={cn(item, "text-ink")}>
             <Icon name="logout" size={18} />
             Sign out
           </button>

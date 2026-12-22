@@ -83,7 +83,7 @@ Cue is a hosted web app. Only the live site and the latest commit on `main` get 
 **Data handling**
 
 - The TMDB token lives only in Convex environment variables and is read only by server actions.
-- Calls to TMDB share one rate limit, so no user can exhaust it for everyone.
+- Calls to TMDB share one rate limit, and each account can use only a part of it, so one account can't exhaust it for everyone. Signed-out visitors share one part.
 - Data from TMDB is validated before it's cached: image paths must look like `/file.jpg`, and outbound links must be `https://`.
 - Push subscriptions are accepted only for real browser push services (Apple, Google, Mozilla, Microsoft), so the server can't be made to call arbitrary URLs.
 - People can export all their data or delete their account and everything in it at any time.

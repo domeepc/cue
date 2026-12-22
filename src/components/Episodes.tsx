@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { toast } from "./Toast";
-import { cn, errorMessage, formatDate, img, nextEpisode, scoreColor } from "../lib/format";
+import { cn, errorMessage, formatDate, img, localToday, nextEpisode, scoreColor } from "../lib/format";
 import { useListEntry } from "../lib/hooks";
 import { Dropdown } from "./Dropdown";
 import { MorphCheck } from "./MorphCheck";
@@ -39,7 +39,7 @@ export function Episodes({ show, listId }: { show: Doc<"shows">; listId?: Id<"li
     loadSeason({ id: show._id, season }).catch((e) => setError(errorMessage(e)));
   }, [show._id, season, loadSeason, attempt]);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localToday();
   const isWatched = (n: number) =>
     !!entry && (entry.status === "finished" || season < entry.season || (season === entry.season && n <= entry.episode));
   const mark = (n: number, done: boolean) => {

@@ -4,7 +4,8 @@ import { api } from "../../convex/_generated/api";
 import type { Doc } from "../../convex/_generated/dataModel";
 import { Icon } from "../components/icons";
 import { MorphCheck } from "../components/MorphCheck";
-import { cn, img, nextEpisode, showMeta, STATUS_LABEL } from "../lib/format";
+import { toast } from "../components/Toast";
+import { cn, errorMessage, img, nextEpisode, showMeta, STATUS_LABEL } from "../lib/format";
 import { episodesWatched } from "../../convex/tmdbMap";
 import { providerLink } from "../lib/providers";
 import { useRegion } from "../lib/region";
@@ -16,6 +17,7 @@ import { useRegion } from "../lib/region";
  */
 export function Row({ entry, onOpen }: { entry: Doc<"entries"> & { show: Doc<"shows"> | null }; onOpen: () => void }) {
   const update = useMutation(api.lists.update);
+  const save = (patch: Omit<Parameters<typeof update>[0], "entryId">) => update({ entryId: entry._id, ...patch }).catch((e) => toast(errorMessage(e)));
   const refresh = useAction(api.tmdb.refresh);
   const show = entry.show!;
   const seasons = show.seasons;
@@ -75,7 +77,7 @@ export function Row({ entry, onOpen }: { entry: Doc<"entries"> & { show: Doc<"sh
       {show.type === "tv" && !finished && total > 0 && (
         <button
           type="button"
-          onClick={() => update({ entryId: entry._id, status: "finished" })}
+          onClick={() => save({ status: "finished" })}
           aria-label={`Mark ${show.title} as watched`}
           title="Mark series as watched"
           // Same 48px round shape as the progress ring next to it.
@@ -92,10 +94,10 @@ export function Row({ entry, onOpen }: { entry: Doc<"entries"> & { show: Doc<"sh
           label={`${show.title}: finished. Unmark`}
           // Un-finishing a series steps back one episode; a film goes back to "Want".
           onClick={() =>
-            update(
+            save(
               show.type === "tv" && seasons?.length
-                ? { entryId: entry._id, status: "watching", season: seasons.length, episode: Math.max(0, seasons[seasons.length - 1] - 1) }
-                : { entryId: entry._id, status: "want" },
+                ? { status: "watching", season: seasons.length, episode: Math.max(0, seasons[seasons.length - 1] - 1) }
+                : { status: "want" },
             )
           }
         >
@@ -106,12 +108,12 @@ export function Row({ entry, onOpen }: { entry: Doc<"entries"> & { show: Doc<"sh
           pct={pct}
           label={`Mark S${next.season} E${next.episode} of ${show.title} as watched (${seen} of ${total} watched)`}
           // Ticking the last episode finishes the series, as on the show page.
-          onClick={() => update({ entryId: entry._id, ...next, status: nextEpisode(next, seasons) ? "watching" : "finished" })}
+          onClick={() => save({ ...next, status: nextEpisode(next, seasons) ? "watching" : "finished" })}
         >
           <Icon name="check" size={18} />
         </ProgressRing>
       ) : show.type === "movie" ? (
-        <ProgressRing pct={0} label={`Mark ${show.title} as watched`} onClick={() => update({ entryId: entry._id, status: "finished" })}>
+        <ProgressRing pct={0} label={`Mark ${show.title} as watched`} onClick={() => save({ status: "finished" })}>
           <Icon name="check" size={18} />
         </ProgressRing>
       ) : (

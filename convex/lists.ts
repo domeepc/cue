@@ -1,6 +1,7 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
+import { nextEpisode } from "../src/lib/format";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import { cleanName, lean, liveFollows, makeToken, PER_LIST, regionOf, requireOwnList, requireShow, requireUser } from "./lib";
 import { status } from "./schema";
@@ -113,9 +114,14 @@ export const update = mutation({
     const entry = await requireOwnEntry(ctx, entryId);
     if (patch.season !== undefined) int(patch.season, 1, 200, "Season");
     if (patch.episode !== undefined) int(patch.episode, 0, 5000, "Episode");
-    // Moving past the very start of a show you only wanted to watch means you've started it.
-    const moved = (patch.season ?? entry.season) > 1 || (patch.episode ?? entry.episode) > 0;
-    if (!patch.status && (patch.season !== undefined || patch.episode !== undefined) && entry.status === "want" && moved) patch.status = "watching";
+    // A new place sets the status too: the last episode finishes the show, any other means you're watching it.
+    // Only a show you want to watch, still at its very start, stays as it is.
+    const place = { season: patch.season ?? entry.season, episode: patch.episode ?? entry.episode };
+    const moved = place.season > 1 || place.episode > 0;
+    if (!patch.status && (patch.season !== undefined || patch.episode !== undefined) && (entry.status !== "want" || moved)) {
+      const seasons = (await ctx.db.get(entry.showId))?.seasons;
+      patch.status = seasons?.length && !nextEpisode(place, seasons) ? "finished" : "watching";
+    }
     // The change applies to the show on all of the user's lists, not just this one.
     const list = (await ctx.db.get(entry.listId))!;
     await setProgress(ctx, list.ownerId, entry.showId, {
@@ -138,7 +144,9 @@ export const cueRating = query({
     const byOwner = new Map<Id<"users">, number>();
     for (const e of rows) {
       const list = await ctx.db.get(e.listId);
-      if (list) byOwner.set(list.ownerId, Math.max(byOwner.get(list.ownerId) ?? 0, e.rating!));
+      const owner = list && (await ctx.db.get(list.ownerId));
+      // Anonymous sessions cost nothing to make, so (as with reviews) only real accounts count.
+      if (owner && !owner.isAnonymous) byOwner.set(list.ownerId, Math.max(byOwner.get(list.ownerId) ?? 0, e.rating!));
     }
     if (byOwner.size < MIN_CUE_RATINGS) return null;
     const sum = [...byOwner.values()].reduce((a, b) => a + b, 0);

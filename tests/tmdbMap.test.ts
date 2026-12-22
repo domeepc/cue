@@ -38,6 +38,8 @@ test("mapDetails orders seasons and skips specials", () => {
     "tv",
   );
   assert.deepEqual(d.seasons, [10, 8]);
+  // An announced season with no episodes yet isn't one to watch.
+  assert.deepEqual(mapDetails({ id: 1, name: "S", seasons: [{ season_number: 1, episode_count: 10 }, { season_number: 2, episode_count: 0 }] }, "tv").seasons, [10]);
   assert.equal(mapDetails({ id: 1, title: "F", runtime: 104 }, "movie").runtime, 104);
 });
 

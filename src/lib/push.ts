@@ -36,20 +36,22 @@ export function usePush() {
       });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** Stops alerts on this device. Doesn't wait for the server, so signing out offline can't hang: it drops a dead device on the next send. */
+  const turnOff = async () => {
+    const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+    if (sub) {
+      void convex.mutation(api.notify.unsubscribe, { endpoint: sub.endpoint }).catch(() => {});
+      await sub.unsubscribe();
+    }
+    setOn(false);
+  };
+
   const toggle = async () => {
     if (!supported()) return toast("On iPhone: tap Share → Add to Home Screen, open Cue from there, then turn on notifications.");
     if (!key) return toast("Notifications aren't set up yet.");
     setBusy(true);
     try {
-      if (on) {
-        const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
-        if (sub) {
-          await convex.mutation(api.notify.unsubscribe, { endpoint: sub.endpoint });
-          await sub.unsubscribe();
-        }
-        setOn(false);
-        return;
-      }
+      if (on) return await turnOff();
       // Ask first, while still inside the tap: iOS refuses the prompt once the gesture is gone.
       if ((await Notification.requestPermission()) !== "granted") return toast("Notifications are blocked. Allow them for Cue in Settings.");
       const reg = await navigator.serviceWorker.ready;
@@ -63,5 +65,5 @@ export function usePush() {
     }
   };
 
-  return { on, busy, toggle };
+  return { on, busy, toggle, turnOff };
 }

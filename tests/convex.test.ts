@@ -1,8 +1,10 @@
 /// <reference types="vite/client" />
+import rateLimiter from "@convex-dev/rate-limiter/test";
 import { convexTest } from "convex-test";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { api, internal } from "../convex/_generated/api";
 import { MAX_ENTRIES } from "../convex/lib";
+import { MAX_LISTS } from "../convex/listHelpers";
 import schema from "../convex/schema";
 
 const modules = import.meta.glob("../convex/**/*.*s");
@@ -112,14 +114,25 @@ test("resetting the link revokes the old token and follows", async () => {
 });
 
 test("save a copy creates the viewer's own list", async () => {
-  const { asAna, asIvo, show } = await setup();
+  const { t, asAna, asIvo, show } = await setup();
   await asAna.mutation(api.lists.add, { showId: show });
   const [list] = (await asAna.query(api.lists.mine, {}))!;
   await asAna.mutation(api.lists.setSharing, { listId: list._id, visibility: "link" });
   await asIvo.mutation(api.shared.saveCopy, { token: list.shareToken });
   const ivoLists = await asIvo.query(api.lists.mine, {});
   expect(ivoLists?.map((l) => l.name)).toEqual(["Watchlist (copy)"]);
-  expect(await asIvo.query(api.lists.myEntries, {})).toHaveLength(1);
+  const [copied] = await asIvo.query(api.lists.myEntries, {});
+  await asIvo.mutation(api.lists.update, { entryId: copied._id, season: 2, episode: 3, rating: 7 });
+  await asIvo.mutation(api.shared.saveCopy, { token: list.shareToken }); // a copy starts where you already are
+  const rows = await t.run((ctx) => ctx.db.query("entries").withIndex("by_show", (q) => q.eq("showId", show)).collect());
+  expect(rows.at(-1)).toMatchObject({ status: "watching", season: 2, episode: 3, rating: 7 });
+
+  // A dropped show the owner hides isn't in the card's count either.
+  const [entry] = await asAna.query(api.lists.myEntries, {});
+  await asAna.mutation(api.lists.update, { entryId: entry._id, status: "dropped" });
+  expect((await asAna.query(api.shared.hub, {}))!.byYou[0].count).toBe(0);
+  await asAna.mutation(api.lists.setSharing, { listId: list._id, includeDropped: true });
+  expect((await asAna.query(api.shared.hub, {}))!.byYou[0].count).toBe(1);
 });
 
 test("reviews are anonymous, one per user, and keep love/hate totals in step", async () => {
@@ -343,7 +356,7 @@ test("switching a show to an episode group keeps everyone on the same episode", 
   await t.run((ctx) => ctx.db.patch(show, { seasons: [15, 16, 10] }));
   const entry = await asAna.mutation(api.lists.add, { showId: show });
   await asAna.mutation(api.lists.update, { entryId: entry, status: "watching", season: 2, episode: 3 }); // episode 18
-  const details = { id: show, overview: "", credits: { makers: [] }, regions: {} };
+  const details = { id: show, overview: "", rating: 8.9, voteCount: 5, credits: { makers: [] }, regions: {} };
   await t.mutation(internal.tmdb.storeDetails, { ...details, seasons: [9, 6, 8, 8, 10], episodeGroup: "parts" });
   expect(await t.run((ctx) => ctx.db.get(entry))).toMatchObject({ season: 3, episode: 3 });
   // A later refresh with the same group (new episodes aired) leaves the place alone.
@@ -391,6 +404,12 @@ test("the Cue rating averages one rating per person, and stays hidden until thre
   await asIvo.mutation(api.lists.update, { entryId: i, rating: 6 });
   expect(await asAna.query(api.lists.cueRating, { showId: show })).toBeNull();
 
+  const guest = await t.run((ctx) => ctx.db.insert("users", { isAnonymous: true }));
+  const asGuest = t.withIdentity({ subject: `${guest}|s4` });
+  const g = await asGuest.mutation(api.lists.add, { showId: show });
+  await asGuest.mutation(api.lists.update, { entryId: g, rating: 10 });
+  expect(await asAna.query(api.lists.cueRating, { showId: show })).toBeNull(); // guests don't count
+
   const m = await asMia.mutation(api.lists.add, { showId: show });
   await asMia.mutation(api.lists.update, { entryId: m, rating: 7 });
   expect(await asAna.query(api.lists.cueRating, { showId: show })).toEqual({ rating: 7.3, count: 3 });
@@ -404,6 +423,39 @@ test("jumping to a later season of a show you only wanted to watch switches it t
   expect(await status()).toBe("want"); // still at the very start
   await asAna.mutation(api.lists.update, { entryId, season: 2, episode: 0 });
   expect(await status()).toBe("watching");
+  await asAna.mutation(api.lists.update, { entryId, season: 2, episode: 8 });
+  expect(await status()).toBe("finished"); // the last episode
+  await asAna.mutation(api.lists.update, { entryId, season: 1, episode: 0 });
+  expect(await status()).toBe("watching"); // jumped back from finished
+});
+
+test("a refresh saves the new score, and reopens a finished show once its next season is out", async () => {
+  const { t, asAna, show } = await setup(); // seasons [10, 8]
+  const entryId = await asAna.mutation(api.lists.add, { showId: show });
+  await asAna.mutation(api.lists.update, { entryId, status: "finished" });
+  const refresh = (airDate: string) =>
+    t.mutation(internal.tmdb.storeDetails, {
+      id: show, overview: "", rating: 7.2, voteCount: 900, posterPath: "/new.jpg", credits: { makers: [] }, regions: {}, seasons: [10, 8, 6], latestSeason: { n: 3, airDate },
+    });
+  await refresh("2999-01-01");
+  expect(await t.run((ctx) => ctx.db.get(entryId))).toMatchObject({ status: "finished" }); // announced, not out
+  await refresh("2020-01-01");
+  expect(await t.run((ctx) => ctx.db.get(entryId))).toMatchObject({ status: "watching", season: 2, episode: 8 });
+  expect(await t.run((ctx) => ctx.db.get(show))).toMatchObject({ rating: 7.2, voteCount: 900, posterPath: "/new.jpg" });
+});
+
+test("merging a guest's list at sign-in keeps whichever progress is furthest, and any rating", async () => {
+  const { t, show, asAna } = await setup();
+  const guest = await t.run((ctx) => ctx.db.insert("users", { isAnonymous: true }));
+  const asGuest = t.withIdentity({ subject: `${guest}|s3` });
+  const own = await asAna.mutation(api.lists.add, { showId: show });
+  await asAna.mutation(api.lists.update, { entryId: own, rating: 9 });
+  const entryId = await asGuest.mutation(api.lists.add, { showId: show });
+  await asGuest.mutation(api.lists.update, { entryId, season: 2, episode: 5 });
+  await asAna.mutation(api.users.claimTransfer, { token: (await asGuest.mutation(api.users.startTransfer, {}))! });
+  const mine = await asAna.query(api.lists.myEntries, {});
+  expect(mine).toHaveLength(1);
+  expect(mine[0]).toMatchObject({ status: "watching", season: 2, episode: 5, rating: 9 });
 });
 
 test("a data export has the person's lists, ratings and reviews, and no link tokens", async () => {
@@ -521,7 +573,7 @@ test("providers live in a row per country and moveShowData migrates legacy data"
   expect(await t.run((ctx) => ctx.db.query("reviewCounts").collect())).toMatchObject([{ showId: show, loves: 2, hates: 1 }]);
 
   // A refresh replaces the rows: DE is added, HR changes, and a region TMDB dropped is deleted.
-  const details = { id: show, overview: "", credits: { makers: [] } };
+  const details = { id: show, overview: "", rating: 8.9, voteCount: 5, credits: { makers: [] } };
   await t.mutation(internal.tmdb.storeDetails, { ...details, regions: { HR: hr, DE: de } });
   await t.mutation(internal.tmdb.storeDetails, { ...details, regions: { DE: de, US: hr } });
   const rows = await t.run((ctx) => ctx.db.query("providers").collect());
@@ -548,4 +600,70 @@ test("cueRating ignores entries without a rating", async () => {
     }
   });
   expect(await t.query(api.lists.cueRating, { showId: show })).toEqual({ rating: 6, count: 3 });
+});
+
+test("one account can't use up the TMDB budget for the others", async () => {
+  const { t, asAna, asIvo } = await setup();
+  rateLimiter.register(t);
+  vi.stubEnv("TMDB_READ_TOKEN", "x");
+  const fetched = vi.fn(async (_url: URL) => Response.json({ results: Array.from({ length: 20 }, (_, i) => ({ id: i + 1, media_type: "tv", name: `S${i}` })) }));
+  vi.stubGlobal("fetch", fetched);
+  try {
+    await asAna.action(api.tmdb.browse, { mode: "trending", query: "first" });
+    expect(fetched).toHaveBeenCalledTimes(6); // the search and its top five season checks
+    const searches = await Promise.allSettled(Array.from({ length: 80 }, (_, i) => asAna.action(api.tmdb.browse, { mode: "trending", query: `query ${i}` })));
+    expect(searches.some((s) => s.status === "rejected")).toBe(true);
+    await expect(asIvo.action(api.tmdb.browse, { mode: "trending", query: "ivo" })).resolves.toHaveLength(20);
+    await expect(t.action(api.tmdb.browse, { mode: "trending", query: "visitor" })).resolves.toHaveLength(20);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
+});
+
+test("a merged account's lists past MAX_LISTS keep their progress in step too", async () => {
+  const { t, ana, show, asAna } = await setup();
+  const entryId = await t.run(async (ctx) => {
+    let listId;
+    for (let i = 0; i <= MAX_LISTS; i++) {
+      listId = await ctx.db.insert("lists", { ownerId: ana, name: `L${i}`, visibility: "private", shareToken: `t${i}`, showProgress: true, showRatings: true, includeDropped: false });
+    }
+    return ctx.db.insert("entries", { listId: listId!, showId: show, status: "want", season: 1, episode: 0, updatedAt: 0 });
+  });
+  await asAna.mutation(api.lists.update, { entryId, status: "finished" });
+  expect(await t.run((ctx) => ctx.db.get(entryId))).toMatchObject({ status: "finished", season: 2, episode: 8 });
+});
+
+test("a show's page gets its actors and similar titles, even if its details were fetched before those existed", async () => {
+  const { t, show } = await setup();
+  rateLimiter.register(t);
+  await t.run((ctx) => ctx.db.patch(show, { credits: { makers: [] }, providersFetchedAt: Date.now() }));
+  vi.stubEnv("TMDB_READ_TOKEN", "x");
+  const fetched = vi.fn(async (_url: URL) =>
+    Response.json({
+      id: 1,
+      name: "Overclock",
+      aggregate_credits: {
+        cast: [
+          { id: 8, name: "Second", order: 1, profile_path: "javascript:x", roles: [] },
+          { id: 7, name: "Lead", order: 0, profile_path: "/a.jpg", roles: [{ character: "Hero" }] },
+          { id: 9, order: 2 },
+        ],
+      },
+      recommendations: { results: [{ id: 2, media_type: "tv", name: "Alike" }, { id: 3, media_type: "tv", name: "Adult", adult: true }, { id: 4, media_type: "person", name: "X" }] },
+    }),
+  );
+  vi.stubGlobal("fetch", fetched);
+  try {
+    expect(await t.query(api.tmdb.extras, { id: show })).toBeNull();
+    await t.action(api.tmdb.refresh, { id: show });
+    await t.action(api.tmdb.refresh, { id: show }); // fresh now: no second request
+    expect(fetched).toHaveBeenCalledTimes(1);
+    const extras = (await t.query(api.tmdb.extras, { id: show }))!;
+    expect(extras.cast).toEqual([{ id: 7, name: "Lead", character: "Hero", photoPath: "/a.jpg" }, { id: 8, name: "Second" }]);
+    expect(extras.similar.map((s) => s.title)).toEqual(["Alike"]);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
 });

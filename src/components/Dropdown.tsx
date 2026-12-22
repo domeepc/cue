@@ -114,7 +114,7 @@ export function Dropdown({
   };
 
   return (
-    <div ref={root} className="relative">
+    <div ref={root} className="relative max-w-full">
       <span id={`${id}-label`} className="sr-only">
         {label}
       </span>
@@ -129,7 +129,7 @@ export function Dropdown({
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={onKey}
         className={cn(
-          "press flex h-10 items-center gap-1.5 rounded-full border pl-4 pr-3 text-sm font-medium",
+          "press flex h-10 max-w-full items-center gap-1.5 rounded-full border pl-4 pr-3 text-sm font-medium",
           glass
             ? "frosted-dark border-transparent text-ink hover:bg-black/75"
             : tinted
@@ -139,8 +139,8 @@ export function Dropdown({
         )}
       >
         {icon?.(String(options[selected][0]))}
-        {text ?? options[selected][1]}
-        <Icon name="chevronDown" size={16} className={cn("transition-transform duration-200", open && "rotate-180")} />
+        <span className="truncate">{text ?? options[selected][1]}</span>
+        <Icon name="chevronDown" size={16} className={cn("shrink-0 transition-transform duration-200", open && "rotate-180")} />
       </button>
 
       <AnimatePresence>
@@ -171,11 +171,11 @@ export function Dropdown({
                   i === active ? "bg-hover text-ink" : "text-ink-2",
                 )}
               >
-                <span className="flex items-center gap-2.5">
+                <span className="flex min-w-0 items-center gap-2.5">
                   {icon?.(String(v))}
-                  {l}
+                  <span className="truncate">{l}</span>
                 </span>
-                {i === selected && <Icon name="check" size={16} className="text-accent" />}
+                {i === selected && <Icon name="check" size={16} className="shrink-0 text-accent" />}
               </li>
             ))}
           </m.ul>

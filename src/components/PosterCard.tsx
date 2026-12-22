@@ -4,7 +4,7 @@ import { useState, type PointerEvent } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc } from "../../convex/_generated/dataModel";
 import { useEnsureUser } from "../lib/session";
-import { cn, localToday, posterSrcSet, releaseBadge, scoreColor } from "../lib/format";
+import { cn, errorMessage, localToday, posterSrcSet, releaseBadge, scoreColor } from "../lib/format";
 import { Link } from "../lib/router";
 import { toast } from "./Toast";
 
@@ -76,7 +76,7 @@ export function PosterCard({
         await add({ showId: show._id });
       }
     } catch (e) {
-      console.warn(inList ? "Couldn't remove from your lists:" : "Couldn't add to Watchlist:", e);
+      toast(errorMessage(e));
     } finally {
       setPending(false);
     }

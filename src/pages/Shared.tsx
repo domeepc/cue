@@ -1,12 +1,15 @@
 import { useMutation, useQuery } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../convex/_generated/api";
+import type { Doc } from "../../convex/_generated/dataModel";
 import { useEnsureUser } from "../lib/session";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Icon } from "../components/icons";
 import { AvatarCircles } from "../components/magicui/avatar-circles";
 import { BlurFade } from "../components/magicui/blur-fade";
+import { toast } from "../components/Toast";
 import { cn, errorMessage, nextEpisode, plural, posterSrcSet } from "../lib/format";
+import { useEntriesByShow } from "../lib/hooks";
 import { Link, navigate } from "../lib/router";
 
 type View = NonNullable<ReturnType<typeof useQuery<typeof api.shared.view>>>;
@@ -33,6 +36,7 @@ function watchedLine(ws: Watcher[]) {
 /** What a friend sees when opening a shared link. Works without an account. */
 export function Shared({ token }: { token: string }) {
   const data = useQuery(api.shared.view, { token });
+  const byShow = useEntriesByShow();
   const ensureUser = useEnsureUser();
   const follow = useMutation(api.shared.follow);
   const unfollow = useMutation(api.shared.unfollow);
@@ -138,8 +142,7 @@ export function Shared({ token }: { token: string }) {
                   act(async () => {
                     setSaving(true);
                     try {
-                      await saveCopy({ token });
-                      navigate("/lists");
+                      navigate(`/lists?list=${await saveCopy({ token })}`);
                     } finally {
                       setSaving(false);
                     }
@@ -173,8 +176,8 @@ export function Shared({ token }: { token: string }) {
         <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-[repeat(auto-fill,minmax(168px,1fr))] sm:gap-x-5">
           {data.entries.map((e, i) => (
             <li key={e.key}>
-              <BlurFade delay={Math.min(i * 0.03, 0.3)} blur="0px" offset={10} direction="up" inView>
-                <SharedCard token={token} entry={e} index={i} canEdit={data.canEdit} ownerName={data.owner} act={act} />
+              <BlurFade delay={Math.min(i * 0.03, 0.3)}>
+                <SharedCard token={token} entry={e} mine={byShow.get(e.key)?.[0]} index={i} canEdit={data.canEdit} ownerName={data.owner} act={act} />
               </BlurFade>
             </li>
           ))}
@@ -187,6 +190,7 @@ export function Shared({ token }: { token: string }) {
 function SharedCard({
   token,
   entry: e,
+  mine,
   index,
   canEdit,
   ownerName,
@@ -194,13 +198,17 @@ function SharedCard({
 }: {
   token: string;
   entry: Entry;
+  /** The viewer's own progress on the show, if they track it. */
+  mine?: Doc<"entries">;
   index: number;
   canEdit: boolean;
   ownerName: string;
   act: (fn: () => Promise<unknown>) => Promise<void>;
 }) {
   const setWatched = useMutation(api.shared.setWatched);
+  const update = useMutation(api.lists.update);
   const removeShow = useMutation(api.shared.removeShow);
+  const before = useRef<Doc<"entries">>(undefined); // your place when you ticked it, so un-ticking a mis-tap brings it back
   const [busy, setBusy] = useState(false);
   const confirmRemove = useRef<HTMLDialogElement>(null);
   const href = `/show/${e.key}`;
@@ -218,6 +226,19 @@ function SharedCard({
   const run = (fn: () => Promise<unknown>) => {
     setBusy(true);
     void act(fn).finally(() => setBusy(false));
+  };
+
+  const toggleWatched = async () => {
+    if (!seen) {
+      await setWatched({ token, showId: e.key, watched: true });
+      before.current = mine;
+      return;
+    }
+    const was = before.current;
+    before.current = undefined;
+    if (was) return update({ entryId: was._id, status: was.status, season: was.season, episode: was.episode });
+    await setWatched({ token, showId: e.key, watched: false });
+    if (mine) toast(`Marked ${e.show.title} as not watched`, () => update({ entryId: mine._id, status: "finished" }));
   };
 
   return (
@@ -276,7 +297,7 @@ function SharedCard({
           aria-pressed={seen}
           aria-label={seen ? `You watched ${e.show.title}. Mark as not watched` : `Mark ${e.show.title} as watched`}
           title={seen ? "Watched" : "Mark as watched"}
-          onClick={() => run(() => setWatched({ token, showId: e.key, watched: !seen }))}
+          onClick={() => run(toggleWatched)}
           // 36px circle 6px from the corner; ::before widens the tap area to 44px.
           className={cn(
             "press absolute right-1.5 top-1.5 flex size-9 items-center justify-center rounded-full before:absolute before:-inset-1 before:content-[''] disabled:opacity-60",

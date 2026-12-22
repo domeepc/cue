@@ -63,12 +63,12 @@ export function Lists() {
     <>
       {viewer?.anonymous && (
         <div className="mx-auto max-w-[1360px] gutter pt-6">
-          <p className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/30 bg-accent/10 py-2 pl-4 pr-2 text-sm text-ink-2">
+          <p className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/30 bg-accent/10 p-4 text-sm text-ink-2">
             <span>These lists are saved in this browser only. Create a free account to keep them on every device.</span>
             <button
               type="button"
               onClick={() => requireSignIn("Create an account or sign in. The lists you've made so far come with you.")}
-              className="press h-9 rounded-[calc(16px-8px-1px)] bg-accent px-3.5 text-[0.8125rem] font-semibold text-bg"
+              className="press h-9 rounded-lg bg-accent px-3.5 text-[0.8125rem] font-semibold text-bg"
             >
               Keep my lists
             </button>

@@ -4,7 +4,7 @@ import type { Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { makeToken, requireUser } from "./lib";
-import { MAX_LISTS } from "./listHelpers";
+import { furthest, MAX_LISTS } from "./listHelpers";
 import { bump } from "./reviews";
 
 const TRANSFER_TTL = 60 * 60 * 1000; // 1 h: enough to finish signing up
@@ -71,8 +71,11 @@ export const claimTransfer = mutation({
           .query("entries")
           .withIndex("by_list_show", (q) => q.eq("listId", same._id).eq("showId", e.showId))
           .unique();
-        if (dup) await ctx.db.delete(e._id);
-        else await ctx.db.patch(e._id, { listId: same._id });
+        if (dup) {
+          const { status, season, episode, updatedAt, rating } = furthest([dup, e])!;
+          await ctx.db.patch(dup._id, { status, season, episode, updatedAt, rating: rating ?? dup.rating ?? e.rating });
+          await ctx.db.delete(e._id);
+        } else await ctx.db.patch(e._id, { listId: same._id });
       }
       for (const f of await ctx.db.query("follows").withIndex("by_list", (q) => q.eq("listId", list._id)).take(BATCH)) await ctx.db.delete(f._id);
       await ctx.db.delete(list._id);

@@ -1,5 +1,5 @@
 import { useQuery } from "convex/react";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 
@@ -11,6 +11,34 @@ export function useEntriesByShow() {
     for (const e of entries ?? []) map.set(e.showId, [...(map.get(e.showId) ?? []), e]);
     return map;
   }, [entries]);
+}
+
+/** For a row that scrolls sideways: whether there's more to the left or right, a scroll for its arrows, and a mask that fades those edges.
+ *  `rest` is a short fade (px) for an edge with nothing more, so a glow there ends softly. */
+export function useRowScroll<T extends HTMLElement>(rest = 0) {
+  const row = useRef<T>(null);
+  const [left, setLeft] = useState(false);
+  const [right, setRight] = useState(false);
+  const update = useCallback(() => {
+    const el = row.current;
+    if (!el) return;
+    setLeft(el.scrollLeft > 4);
+    setRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
+  useLayoutEffect(update); // the content can change on any render; booleans make repeat calls free
+  useEffect(() => {
+    if (!row.current) return;
+    const ro = new ResizeObserver(update);
+    ro.observe(row.current);
+    return () => ro.disconnect();
+  }, [update]);
+  const scroll = (dir: 1 | -1) =>
+    row.current?.scrollBy({
+      left: dir * row.current.clientWidth * 0.6,
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
+  const maskImage = `linear-gradient(to right, transparent, black ${left ? 56 : rest}px, black calc(100% - ${right ? 56 : rest}px), transparent)`;
+  return { row, left, right, update, scroll, maskImage };
 }
 
 export function useMediaQuery(query: string) {

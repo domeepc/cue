@@ -39,7 +39,8 @@ test("subscriptions: only real push services, one per device, removed with the a
   await asAna.mutation(api.notify.subscribe, sub);
   await asAna.mutation(api.lists.add, { showId: show });
 
-  const due = await t.query(internal.notify.due, { today });
+  expect(await t.query(internal.notify.subscribers, {})).toEqual([ana]);
+  const due = await t.query(internal.notify.due, { userId: ana, today });
   expect(due.map((d) => [d.endpoint, JSON.parse(d.payload).body])).toEqual([[sub.endpoint, "Out today."]]);
 
   await asAna.mutation(api.users.deleteAccount, {});
