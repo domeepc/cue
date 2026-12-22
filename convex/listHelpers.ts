@@ -1,4 +1,5 @@
 import { ConvexError } from "convex/values";
+import { formatDate, lastAired, unaired } from "../src/lib/format";
 import type { Doc, Id } from "./_generated/dataModel";
 import { type MutationCtx, type QueryCtx } from "./_generated/server";
 import { cleanName, makeToken, MAX_ENTRIES, PER_LIST } from "./lib";
@@ -82,16 +83,27 @@ export async function progressOf(ctx: QueryCtx, userId: Id<"users">, showId: Id<
 export const progressFrom = (e: Doc<"entries"> | undefined): Progress =>
   e ? { status: e.status, season: e.season, episode: e.episode, rating: e.rating } : NOT_STARTED;
 
+// The date where it's latest (UTC+14), so nobody is refused an episode that's out where they are.
+const latestToday = () => new Date(Date.now() + 14 * 3_600_000).toISOString().slice(0, 10);
+
+/** Throws when a place counts an episode that isn't out yet as watched. */
+export function requireAired(show: Doc<"shows"> | null, place: { season: number; episode: number }) {
+  const next = show && unaired(place, show, latestToday());
+  if (next) throw new ConvexError(`Season ${next.season}, episode ${next.episode} isn't out until ${formatDate(next.airDate)}.`);
+}
+
 async function endPlace(ctx: MutationCtx, showId: Id<"shows">, status: Progress["status"] | undefined) {
   if (status === "want") return { season: 1, episode: 0 };
   if (status !== "finished") return {};
-  const seasons = (await ctx.db.get(showId))?.seasons;
-  return seasons?.length ? { season: seasons.length, episode: seasons[seasons.length - 1] } : {};
+  const show = await ctx.db.get(showId);
+  if (!show?.seasons?.length) return {};
+  requireAired(show, { season: 1, episode: 1 }); // nothing is out yet
+  return lastAired({ ...show, seasons: show.seasons }, latestToday());
 }
 
 /** Writes progress to every one of the user's entries for the show, so marking it once is enough. */
 export async function setProgress(ctx: MutationCtx, userId: Id<"users">, showId: Id<"shows">, patch: Partial<Progress>) {
-  // Finishing a series means every episode is watched: move to the last episode of the last season.
+  // Finishing a series means every episode is watched: move to the last one that's out.
   // Back to "want" means not started: clear the progress.
   const end = await endPlace(ctx, showId, patch.status);
   const now = Date.now();

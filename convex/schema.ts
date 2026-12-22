@@ -22,6 +22,8 @@ export const castMember = v.object({ id: v.number(), name: v.string(), character
 
 export const latestSeason = v.object({ n: v.number(), airDate: v.optional(v.string()) });
 
+export const nextAir = v.object({ season: v.number(), episode: v.number(), airDate: v.string() });
+
 export const showType = v.union(v.literal("tv"), v.literal("movie"));
 export const status = v.union(
   v.literal("want"),
@@ -49,6 +51,8 @@ export default defineSchema({
     latestSeason: v.optional(latestSeason),
     latestSeasonAt: v.optional(v.number()),
     seasons: v.optional(v.array(v.number())), // episode count per season, season 1 first
+    // The next episode to air, in `seasons` numbering: it and later ones can't be marked watched before its date.
+    nextAir: v.optional(nextAir),
     runtime: v.optional(v.number()), // minutes: the film, or one episode of a series
     genres: v.optional(v.array(v.number())), // TMDB genre ids
     // Directors (films) or creators (series), and the network or studio. Set on every details refresh, even if empty.

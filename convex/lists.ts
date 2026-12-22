@@ -5,7 +5,7 @@ import { nextEpisode } from "../src/lib/format";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import { cleanName, lean, liveFollows, makeToken, PER_LIST, regionOf, requireOwnList, requireShow, requireUser } from "./lib";
 import { status } from "./schema";
-import { allOwnEntries, bestByShow, createList, defaultListId, MAX_LISTS, ownEntriesForShow, progressOf, requireRoom, setProgress, withSharedProgress } from "./listHelpers";
+import { allOwnEntries, bestByShow, createList, defaultListId, MAX_LISTS, ownEntriesForShow, progressOf, requireAired, requireRoom, setProgress, withSharedProgress } from "./listHelpers";
 
 /** The signed-in user's lists with follower counts; null when signed out. Entry counts come from myEntries. */
 export const mine = query({
@@ -118,8 +118,11 @@ export const update = mutation({
     // Only a show you want to watch, still at its very start, stays as it is.
     const place = { season: patch.season ?? entry.season, episode: patch.episode ?? entry.episode };
     const moved = place.season > 1 || place.episode > 0;
-    if (!patch.status && (patch.season !== undefined || patch.episode !== undefined) && (entry.status !== "want" || moved)) {
-      const seasons = (await ctx.db.get(entry.showId))?.seasons;
+    const placed = patch.season !== undefined || patch.episode !== undefined;
+    const show = placed ? await ctx.db.get(entry.showId) : null;
+    if (patch.status !== "finished" && patch.status !== "want") requireAired(show, place); // those two set their own place
+    if (!patch.status && placed && (entry.status !== "want" || moved)) {
+      const seasons = show?.seasons;
       patch.status = seasons?.length && !nextEpisode(place, seasons) ? "finished" : "watching";
     }
     // The change applies to the show on all of the user's lists, not just this one.

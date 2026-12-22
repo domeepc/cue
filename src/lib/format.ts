@@ -24,6 +24,24 @@ export function nextEpisode(e: { season: number; episode: number }, seasons: num
   return null;
 }
 
+type Airing = { seasons?: number[]; nextAir?: { season: number; episode: number; airDate: string } };
+
+/** The show's next episode to air when `place` reaches it, i.e. that place can't be watched yet. Else undefined. */
+export function unaired(place: { season: number; episode: number }, { nextAir }: Airing, today: string) {
+  if (!nextAir || nextAir.airDate <= today) return undefined;
+  return place.season > nextAir.season || (place.season === nextAir.season && place.episode >= nextAir.episode) ? nextAir : undefined;
+}
+
+/** The last episode that's out: where finishing a series puts you. Season 1, episode 0 when none is. */
+export function lastAired(show: Airing & { seasons: number[] }, today: string) {
+  const { seasons } = show;
+  const end = { season: seasons.length, episode: seasons[seasons.length - 1] };
+  const next = unaired(end, show, today);
+  if (!next) return end;
+  if (next.episode > 1) return { season: next.season, episode: next.episode - 1 };
+  return next.season > 1 ? { season: next.season - 1, episode: seasons[next.season - 2] } : { season: 1, episode: 0 };
+}
+
 export function showMeta(s: { type: "tv" | "movie"; seasons?: number[]; runtime?: number; year?: string }) {
   const parts = [s.type === "tv" ? "Series" : "Film"];
   if (s.type === "tv" && s.seasons?.length) parts.push(plural(s.seasons.length, "season"));
