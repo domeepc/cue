@@ -4,6 +4,7 @@ import { useRequireSignIn } from "../lib/session";
 import { Icon } from "../components/icons";
 import { AvatarCircles } from "../components/magicui/avatar-circles";
 import { img, plural, timeAgo } from "../lib/format";
+import { useTitle } from "../lib/hooks";
 import { Link } from "../lib/router";
 
 type Hub = NonNullable<ReturnType<typeof useQuery<typeof api.shared.hub>>>;
@@ -15,6 +16,7 @@ export function SharedLists() {
   const { isAuthenticated, isLoading } = useConvexAuth();
   const requireSignIn = useRequireSignIn();
   const hub = useQuery(api.shared.hub);
+  useTitle("Shared lists · Cue");
 
   if (isLoading || (isAuthenticated && hub === undefined)) {
     return <main id="main" className="mx-auto h-[60vh] max-w-[1360px]" aria-busy="true" />;

@@ -27,7 +27,7 @@ export function Account() {
       // The one amber glass button in the bar, so it stands out from the dark glass around it.
       className="press frosted-accent flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold text-accent hover:bg-[rgb(130_88_12/0.7)]"
     >
-      <Icon name="user" size={18} />
+      <Icon name="user" size={18} className="max-sm:hidden" />
       Sign in
     </button>
   );

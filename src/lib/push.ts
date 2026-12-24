@@ -1,7 +1,7 @@
 import { useConvex, useQuery } from "convex/react";
 import { useEffect, useState } from "react";
 import { api } from "../../convex/_generated/api";
-import { toast } from "../components/Toast";
+import { toast, toastError } from "../components/Toast";
 import { errorMessage } from "./format";
 
 // The service worker only registers in production (src/main.tsx). On iPhone, PushManager exists only in the Home Screen app.
@@ -47,19 +47,19 @@ export function usePush() {
   };
 
   const toggle = async () => {
-    if (!supported()) return toast("On iPhone: tap Share → Add to Home Screen, open Cue from there, then turn on notifications.");
-    if (!key) return toast("Notifications aren't set up yet.");
+    if (!supported()) return toastError("On iPhone: tap Share → Add to Home Screen, open Cue from there, then turn on notifications.");
+    if (!key) return toastError("Notifications aren't set up yet.");
     setBusy(true);
     try {
       if (on) return await turnOff();
       // Ask first, while still inside the tap: iOS refuses the prompt once the gesture is gone.
-      if ((await Notification.requestPermission()) !== "granted") return toast("Notifications are blocked. Allow them for Cue in Settings.");
+      if ((await Notification.requestPermission()) !== "granted") return toastError("Notifications are blocked. Allow them for Cue in Settings.");
       const reg = await navigator.serviceWorker.ready;
       await save(await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) }));
       setOn(true);
       toast("Notifications on: releases, new seasons and new episodes of shows on your lists.");
     } catch (e) {
-      toast(errorMessage(e));
+      toastError(errorMessage(e));
     } finally {
       setBusy(false);
     }

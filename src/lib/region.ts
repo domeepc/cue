@@ -10,6 +10,11 @@ export const REGIONS =
 const names = new Intl.DisplayNames(["en"], { type: "region" });
 export const regionName = (code: string) => names.of(code) ?? code;
 
+// The countries above whose English name takes "the" in a sentence.
+const THE = ["AE", "BS", "DO", "GB", "NL", "PH", "PS", "TC", "US"];
+/** The name as it reads after "in": "the United States", "Croatia". */
+export const countryName = (code: string) => (THE.includes(code) ? "the " : "") + regionName(code);
+
 const KEY = "cue:region";
 let memory: string | undefined; // used when storage is blocked (private mode, disabled site data)
 const listeners = new Set<() => void>();

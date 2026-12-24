@@ -5,8 +5,8 @@ import type { Doc } from "../../convex/_generated/dataModel";
 import type { ListShow } from "../../convex/lists";
 import { Icon } from "../components/icons";
 import { MorphCheck } from "../components/MorphCheck";
-import { toast } from "../components/Toast";
-import { cn, errorMessage, formatDate, img, lastAired, localToday, nextEpisode, showMeta, STATUS_LABEL, unaired } from "../lib/format";
+import { toast, toastError } from "../components/Toast";
+import { cn, errorMessage, formatDate, img, lastAired, localToday, nextEpisode, placeOf, showMeta, STATUS_LABEL, unaired } from "../lib/format";
 import { episodesWatched } from "../../convex/tmdbMap";
 import { useUpdateEntry } from "../lib/hooks";
 import { providerLink } from "../lib/providers";
@@ -25,7 +25,7 @@ let refreshes = Promise.resolve<unknown>(undefined);
 export const Row = memo(function Row({ entry }: { entry: Doc<"entries"> & { show: ListShow | null } }) {
   const convex = useConvex();
   const update = useUpdateEntry();
-  const save = (patch: Omit<Parameters<typeof update>[0], "entryId">) => update({ entryId: entry._id, ...patch }).catch((e) => toast(errorMessage(e)));
+  const save = (patch: Omit<Parameters<typeof update>[0], "entryId">) => update({ entryId: entry._id, ...patch }).catch((e) => toastError(errorMessage(e)));
   const refresh = useAction(api.tmdb.refresh);
   const show = entry.show!;
   const seasons = show.seasons;
@@ -98,11 +98,16 @@ export const Row = memo(function Row({ entry }: { entry: Doc<"entries"> & { show
       {show.type === "tv" && !finished && total > 0 && (
         <button
           type="button"
-          onClick={() => save({ status: "finished" })}
+          onClick={() => {
+            const before = placeOf(entry);
+            void update({ entryId: entry._id, status: "finished" })
+              .then(() => toast(`Marked ${show.title} as watched`, () => update(before)))
+              .catch((e) => toastError(errorMessage(e)));
+          }}
           aria-label={`Mark ${show.title} as watched`}
           title="Mark series as watched"
-          // Same 48px round shape as the progress ring next to it.
-          className="press flex size-12 shrink-0 items-center justify-center rounded-full text-ink-2 ring-1 ring-inset ring-line-2 hover:bg-hover hover:text-ink"
+          // Same 48px round shape as the progress ring next to it. Not on phones: it squeezed out the title, and the show page has it.
+          className="press hidden size-12 shrink-0 items-center justify-center rounded-full text-ink-2 ring-1 ring-inset ring-line-2 hover:bg-hover hover:text-ink sm:flex"
         >
           <Icon name="tv" size={18} />
         </button>

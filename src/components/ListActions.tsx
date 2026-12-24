@@ -39,7 +39,7 @@ export function ListActions({ show, listId, onPick }: { show: Doc<"shows">; list
           }}
           className={cn(
             "press relative isolate inline-flex h-10 max-w-full items-center gap-2 rounded-full pl-3 pr-4 text-sm font-semibold",
-            entry ? "frosted-danger text-danger hover:bg-danger/25" : "frosted-accent text-accent hover:bg-accent/25",
+            entry ? "frosted-dark text-ink hover:bg-black/75" : "frosted-accent text-accent hover:bg-accent/25",
           )}
         >
           <LiquidGlass />

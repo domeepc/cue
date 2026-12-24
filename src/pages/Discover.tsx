@@ -11,7 +11,7 @@ import { PosterCard, RatingPill } from "../components/PosterCard";
 import { sharedBrowse } from "../lib/browse";
 import { cn, errorMessage, img, plural } from "../lib/format";
 import { useDebounced, useEntriesByShow, useMediaQuery, useRowScroll } from "../lib/hooks";
-import { regionName, useRegion } from "../lib/region";
+import { countryName, useRegion } from "../lib/region";
 import { navigate, setSearchParams, useSearchParam } from "../lib/router";
 import { genreId, GENRES } from "../../convex/tmdbMap";
 
@@ -270,7 +270,7 @@ function Hero({ shows }: { shows?: Doc<"shows">[] }) {
   }, [reset]);
 
   const fan = shows?.filter((s) => s.posterPath).slice(0, 3) ?? [];
-  const country = regionName(useRegion());
+  const country = countryName(useRegion());
 
   return (
     <section onPointerMove={onMove} onPointerLeave={reset} className="mb-14 grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_460px] xl:grid-cols-[minmax(0,1fr)_580px]">

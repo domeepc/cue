@@ -1,3 +1,5 @@
+import type { Id } from "../../convex/_generated/dataModel";
+
 // TMDB image CDN. Paths are validated server-side to look like "/abc.jpg".
 export const img = (path: string | undefined, size: "w92" | "w185" | "w342" | "w500" | "w780" | "w1280") =>
   path ? `https://image.tmdb.org/t/p/${size}${path}` : undefined;
@@ -23,6 +25,9 @@ export function nextEpisode(e: { season: number; episode: number }, seasons: num
   if (e.season < seasons.length) return { season: e.season + 1, episode: 1 };
   return null;
 }
+
+/** An entry's place as `lists.update` arguments, taken before a change so Undo can put it back. */
+export const placeOf = (e: { _id: Id<"entries">; season: number; episode: number; status: Status }) => ({ entryId: e._id, season: e.season, episode: e.episode, status: e.status });
 
 type Airing = { seasons?: number[]; nextAir?: { season: number; episode: number; airDate: string } };
 

@@ -26,11 +26,10 @@ export function tier(rating: number, votes: number): readonly [emoji: string, la
   return [emoji, label];
 }
 
-/** The show page's score: a ring that fills to the rating, its verdict, and the Cue love meter. */
+/** The show page's score: a ring that fills to the rating, its verdict, and Cue's own average. */
 export function RatingDial({ show }: { show: Doc<"shows"> }) {
   const [emoji, label] = tier(show.rating, show.voteCount);
   const cue = useQuery(api.lists.cueRating, { showId: show._id });
-  const reviews = useQuery(api.reviews.forShow, { showId: show._id });
   // Draw the arc whenever there's a number to match; few votes only changes the label ("Too new to call").
   const rated = show.rating > 0;
   const color = scoreColor(show.rating);
@@ -77,13 +76,12 @@ export function RatingDial({ show }: { show: Doc<"shows"> }) {
             from {cue.count} ratings
           </p>
         )}
-        <LoveMeter loves={reviews?.loves ?? 0} hates={reviews?.hates ?? 0} className="mt-3" />
       </div>
     </div>
   );
 }
 
-function LoveMeter({ loves, hates, className }: { loves: number; hates: number; className?: string }) {
+function LoveMeter({ loves, hates }: { loves: number; hates: number }) {
   // Fill when scrolled into view: the reviews meter sits far down the page, so a fill on mount played unseen.
   const ref = useRef<HTMLDivElement>(null);
   const seen = useInView(ref, { once: true });
@@ -91,7 +89,7 @@ function LoveMeter({ loves, hates, className }: { loves: number; hates: number; 
   if (!total) return null;
   const pct = Math.round((loves / total) * 100);
   return (
-    <div className={cn("w-60 max-w-full", className)}>
+    <div className="w-60 max-w-full">
       <p className="flex justify-between gap-3 text-xs">
         <span className="flex items-center gap-1 font-semibold text-ink"><VerdictIcon verdict="love" size={14} className="text-accent" /> {pct}% loved it</span>
         <span className="text-ink-3">
@@ -141,7 +139,7 @@ export function Reviews({ show }: { show: Doc<"shows"> }) {
     <section aria-labelledby="reviews-title" className="mx-auto max-w-[1360px] gutter pb-24">
       <div className="flex flex-wrap items-end justify-between gap-4 border-t border-line pt-10">
         <div>
-          <h2 id="reviews-title" className="font-display text-3xl font-semibold tracking-[-0.03em]">
+          <h2 id="reviews-title" className="section-title">
             Love it or hate it?
           </h2>
           <p className="mt-1.5 text-sm text-ink-2">Reviews are anonymous: no names, no profiles, just opinions.</p>
@@ -201,8 +199,9 @@ export function Reviews({ show }: { show: Doc<"shows"> }) {
                   )}
                 >
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                    <span className={cn("rounded-full px-2.5 py-1 font-semibold", r.verdict === "love" ? "bg-accent/15 text-accent" : "bg-danger/15 text-danger")}>
-                      <span className="flex items-center gap-1"><VerdictIcon verdict={r.verdict} size={13} />{r.verdict === "love" ? "Loved it" : "Hated it"}</span>
+                    <span className={cn("flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 font-semibold", r.verdict === "love" ? "bg-accent/15 text-accent" : "bg-danger/15 text-danger")}>
+                      <VerdictIcon verdict={r.verdict} size={13} />
+                      {r.verdict === "love" ? "Loved it" : "Hated it"}
                     </span>
                     <span className="font-medium text-ink-2">{r.mine ? "You" : alias(r._id)}</span>
                     <span className="text-ink-3">· {timeAgo(r.updatedAt)}</span>

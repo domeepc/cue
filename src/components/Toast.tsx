@@ -2,7 +2,7 @@ import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { errorMessage } from "../lib/format";
 
-type Toast = { id: number; message: string; undo?: () => Promise<unknown> };
+type Toast = { id: number; message: string; undo?: () => Promise<unknown>; error?: boolean };
 
 let current: Toast | null = null;
 const listeners = new Set<() => void>();
@@ -14,6 +14,11 @@ const set = (t: Toast | null) => {
 /** Shows one message at the bottom of the screen, replacing any before it. Pass `undo` to offer an Undo button. */
 export function toast(message: string, undo?: () => Promise<unknown>) {
   set({ id: Date.now(), message, undo });
+}
+
+/** A problem the user has to read or act on: stays until dismissed. */
+export function toastError(message: string) {
+  set({ id: Date.now(), message, error: true });
 }
 
 /** Mounted once in App. The live region stays in the page so screen readers hear each new message. */
@@ -31,7 +36,7 @@ export function Toaster() {
   const paused = pausedId === t?.id;
 
   useEffect(() => {
-    if (!t || paused) return;
+    if (!t || t.error || paused) return;
     // Longer with Undo: keyboard and screen-reader users need time to reach it.
     const timer = setTimeout(() => current?.id === t.id && set(null), t.undo ? 10_000 : 6000);
     return () => clearTimeout(timer);
@@ -63,14 +68,14 @@ export function Toaster() {
                 onClick={() => {
                   const undo = t.undo!;
                   set(null);
-                  undo().catch((e) => toast(errorMessage(e)));
+                  undo().catch((e) => toastError(errorMessage(e)));
                 }}
                 className="press h-9 shrink-0 rounded-xl px-3 font-semibold text-accent hover:bg-hover"
               >
                 Undo
               </button>
             )}
-            {t.undo && (
+            {(t.undo || t.error) && (
               <button
                 type="button"
                 onClick={() => set(null)}

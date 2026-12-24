@@ -4,7 +4,7 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { LiquidGlass } from "./LiquidGlass";
 import { cn, errorMessage, img, localToday, posterSrcSet, releaseNote, showMeta } from "../lib/format";
-import { useMediaQuery } from "../lib/hooks";
+import { useMediaQuery, useTitle } from "../lib/hooks";
 import { goBack, Link } from "../lib/router";
 import { Icon } from "./icons";
 import { Episodes } from "./Episodes";
@@ -30,12 +30,7 @@ export function ShowDetails({ id }: { id: string }) {
     refresh({ id: showId }).catch((e) => setRefreshError(errorMessage(e)));
   }, [showId, refresh, attempt]);
 
-  useEffect(() => {
-    if (!show?.title) return;
-    const before = document.title;
-    document.title = `${show.title} · Cue`;
-    return () => void (document.title = before);
-  }, [show?.title]);
+  useTitle(show && `${show.title} · Cue`);
 
   if (show === undefined) return <DetailsSkeleton />;
   if (show === null) {
@@ -71,9 +66,10 @@ export function ShowDetails({ id }: { id: string }) {
               // A fixed height, not the header's: adding a show changes the controls below, and the image must not rescale.
               className="absolute inset-x-0 top-0 -z-10 h-[calc(52vw+18rem)] w-full object-cover object-top sm:hidden"
             />
+            {/* The text starts 52vw down. 80% there keeps the amber line at 4.5:1 or more even over a white image. */}
             <div
               aria-hidden
-              className="absolute inset-x-0 top-0 -z-10 h-[calc(52vw+18rem)] bg-[linear-gradient(to_bottom,transparent_0%,transparent_28%,color-mix(in_srgb,var(--color-bg)_70%,transparent)_55%,var(--color-bg)_100%)] sm:hidden"
+              className="absolute inset-x-0 top-0 -z-10 h-[calc(52vw+18rem)] bg-[linear-gradient(to_bottom,transparent_calc(52vw-6rem),color-mix(in_srgb,var(--color-bg)_80%,transparent)_52vw,var(--color-bg)_100%)] sm:hidden"
             />
           </>
         )}

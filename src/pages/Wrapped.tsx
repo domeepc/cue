@@ -3,8 +3,8 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { api } from "../../convex/_generated/api";
 import { Icon } from "../components/icons";
 import { useRequireSignIn } from "../lib/session";
-import { useMediaQuery } from "../lib/hooks";
-import { regionName, useRegion } from "../lib/region";
+import { useMediaQuery, useTitle } from "../lib/hooks";
+import { countryName, useRegion } from "../lib/region";
 import { goBack, Link } from "../lib/router";
 import { Big, buildSlides, Eyebrow, In, Line, type Slide } from "./WrappedSlides";
 
@@ -18,6 +18,7 @@ export function Wrapped({ token }: { token?: string }) {
   // undefined = loading, null = nothing to show (signed out, or a dead link)
   const w = token ? (other === undefined ? undefined : (other?.stats ?? null)) : own;
   const owner = other?.name;
+  useTitle(owner ? `${owner}'s Cue Wrapped` : "Cue Wrapped");
   const requireSignIn = useRequireSignIn();
   const exit = () => goBack(token ? "/" : "/lists");
   const reduce = useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -87,7 +88,7 @@ export function Wrapped({ token }: { token?: string }) {
               ),
             },
           ]
-        : buildSlides(w, regionName(region), owner);
+        : buildSlides(w, countryName(region), owner);
   const count = slides?.length ?? 0;
   const last = index >= count - 1;
   const go = (d: 1 | -1) => setIndex((i) => Math.min(Math.max(i + d, 0), Math.max(count - 1, 0)));
