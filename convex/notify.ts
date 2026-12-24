@@ -9,7 +9,8 @@ import { loadSeasonEpisodes, refreshShow } from "./tmdb";
 import type { Episode } from "./tmdbMap";
 
 // The server POSTs to the endpoint, so only real browser push services are accepted (no SSRF).
-const PUSH_SERVICE = /^https:\/\/([\w-]+\.)*(push\.apple\.com|fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)\//;
+// Chrome Beta, Dev and Canary use jmt17.google.com in place of fcm.googleapis.com.
+const PUSH_SERVICE = /^https:\/\/([\w-]+\.)*(push\.apple\.com|fcm\.googleapis\.com|jmt17\.google\.com|push\.services\.mozilla\.com|notify\.windows\.com)\//;
 const PER_RUN = 200; // shows refreshed per run of the daily job, far inside Convex's 30-minute limit on one action
 const RANK = { watching: 3, want: 2, finished: 1, dropped: 0 } as const;
 
@@ -151,7 +152,11 @@ export const subscribe = mutation({
   args: { endpoint: v.string(), p256dh: v.string(), auth: v.string() },
   handler: async (ctx, sub) => {
     const userId = await requireUser(ctx);
-    if (sub.endpoint.length > 1000 || !PUSH_SERVICE.test(sub.endpoint)) throw new ConvexError("This browser's push service isn't supported.");
+    if (sub.endpoint.length > 1000 || !PUSH_SERVICE.test(sub.endpoint)) {
+      // Host only: the rest of the URL is the device's secret address.
+      console.warn("notify: refused push host", sub.endpoint.split("/")[2]?.slice(0, 100), "length", sub.endpoint.length);
+      throw new ConvexError("This browser's push service isn't supported.");
+    }
     if (sub.p256dh.length > 200 || sub.auth.length > 100) throw new ConvexError("Invalid push subscription.");
     const hit = await ctx.db.query("pushSubs").withIndex("by_endpoint", (q) => q.eq("endpoint", sub.endpoint)).unique();
     if (hit) await ctx.db.patch(hit._id, { ...sub, userId });
