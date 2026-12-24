@@ -10,7 +10,7 @@ import type { Episode } from "./tmdbMap";
 
 // The server POSTs to the endpoint, so only real browser push services are accepted (no SSRF).
 // Chrome Beta, Dev and Canary use jmt17.google.com in place of fcm.googleapis.com.
-const PUSH_SERVICE = /^https:\/\/([\w-]+\.)*(push\.apple\.com|fcm\.googleapis\.com|jmt17\.google\.com|push\.services\.mozilla\.com|notify\.windows\.com)\//;
+const PUSH_SERVICE = /^https:\/\/([\w-]+\.)*(push\.apple\.com|fcm\.googleapis\.com|jmt17\.google\.com|push\.services\.mozilla\.com|push\.helium\.computer|notify\.windows\.com)\//;
 const PER_RUN = 200; // shows refreshed per run of the daily job, far inside Convex's 30-minute limit on one action
 const RANK = { watching: 3, want: 2, finished: 1, dropped: 0 } as const;
 
