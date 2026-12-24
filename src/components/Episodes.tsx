@@ -1,10 +1,11 @@
 import { useAction, useQuery } from "convex/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { toast } from "./Toast";
 import { cn, errorMessage, formatDate, img, localToday, nextEpisode, placeOf, scoreColor } from "../lib/format";
 import { useListEntry, useUpdateEntry } from "../lib/hooks";
+import { Dialog } from "./Dialog";
 import { Dropdown } from "./Dropdown";
 import { MorphCheck } from "./MorphCheck";
 import { ScoreRing } from "./PosterCard";
@@ -32,6 +33,7 @@ export function Episodes({ show, listId }: { show: Doc<"shows">; listId?: Id<"li
   const season = Math.min(picked ?? current, seasons.length);
   const data = useQuery(api.tmdb.season, { id: show._id, season });
   const [error, setError] = useState<string>();
+  const [reading, setReading] = useState<{ title: string; text: string }>();
   const [attempt, setAttempt] = useState(0); // bumped by "Try again"
 
   useEffect(() => {
@@ -86,14 +88,15 @@ export function Episodes({ show, listId }: { show: Doc<"shows">; listId?: Id<"li
       ) : (
         <ol className="grid gap-2.5 lg:grid-cols-2">
           {data.episodes.map((ep) => {
+            const title = `${ep.n}. ${ep.name}`;
             const done = isWatched(ep.n);
             const upcoming = !!ep.airDate && ep.airDate > today;
             const meta = [ep.runtime && `${ep.runtime} min`, ep.airDate && (upcoming ? `Airs ${formatDate(ep.airDate)}` : formatDate(ep.airDate))]
               .filter(Boolean)
               .join(" · ");
             return (
-              // Concentric corners, inner radius + padding = outer radius: still 11px + 10px padding + 1px border = 22px.
-              <li key={ep.n} className="flex flex-col gap-2.5 rounded-[22px] border border-line bg-surface p-2.5 [contain-intrinsic-block-size:auto_160px] [content-visibility:auto]">
+              // Concentric corners, inner radius + padding = outer radius: still 7px + 14px padding + 1px border = 22px.
+              <li key={ep.n} className="flex flex-col gap-3 rounded-[22px] border border-line bg-surface p-3.5 [contain-intrinsic-block-size:auto_160px] [content-visibility:auto]">
                 <div className="flex items-center gap-3">
                   {ep.stillPath ? (
                     <img
@@ -103,16 +106,16 @@ export function Episodes({ show, listId }: { show: Doc<"shows">; listId?: Id<"li
                       height={192}
                       loading="lazy"
                       decoding="async"
-                      className={cn("aspect-video w-24 shrink-0 rounded-[11px] object-cover outline outline-1 -outline-offset-1 outline-white/10 sm:w-40", upcoming && "opacity-50")}
+                      className={cn("aspect-video w-24 shrink-0 rounded-[7px] object-cover outline outline-1 -outline-offset-1 outline-white/10 sm:w-40", upcoming && "opacity-50")}
                     />
                   ) : (
-                    <span className="flex aspect-video w-24 shrink-0 items-center justify-center rounded-[11px] bg-raised text-xs text-ink-3 sm:w-40" aria-hidden>
+                    <span className="flex aspect-video w-24 shrink-0 items-center justify-center rounded-[7px] bg-raised text-xs text-ink-3 sm:w-40" aria-hidden>
                       E{ep.n}
                     </span>
                   )}
                   <div className="min-w-0 flex-1">
                     <p className="break-words text-[0.9375rem] font-semibold leading-snug">
-                      {ep.n}. {ep.name}
+                      {title}
                     </p>
                     {(meta || ep.rating) && (
                       <p className={cn("mt-1 flex flex-wrap items-center gap-x-1.5 text-xs", upcoming ? "text-accent" : "text-ink-3")}>
@@ -133,24 +136,52 @@ export function Episodes({ show, listId }: { show: Doc<"shows">; listId?: Id<"li
                     <EpisodeCheck done={done} onClick={() => mark(ep.n, done)} label={`season ${season}, episode ${ep.n}, ${ep.name}`} />
                   )}
                 </div>
-                {ep.overview && <Overview text={ep.overview} />}
+                {ep.overview && <Overview text={ep.overview} episode={title} onOpen={() => setReading({ title, text: ep.overview })} />}
               </li>
             );
           })}
         </ol>
       )}
       {data && data.episodes.length === 0 && <p className="text-sm text-ink-3">TMDB has no episode details for this season yet.</p>}
+      {reading && (
+        <Dialog title={reading.title} onClose={() => setReading(undefined)}>
+          <p className="text-[0.9375rem] leading-relaxed text-ink-2">{reading.text}</p>
+        </Dialog>
+      )}
     </section>
   );
 }
 
-// Clamped to two lines; tap to read the rest.
-function Overview({ text }: { text: string }) {
-  const [open, setOpen] = useState(false);
+// Clamped to two lines; when that cuts text off, tapping it opens the rest in a dialog.
+function Overview({ text, episode, onOpen }: { text: string; episode: string; onOpen: () => void }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [cut, setCut] = useState(false);
+  useEffect(() => {
+    const p = ref.current;
+    if (!p) return;
+    const observer = new ResizeObserver(() => setCut(p.scrollHeight > p.clientHeight));
+    observer.observe(p);
+    return () => observer.disconnect();
+  }, [text]);
+
   return (
-    <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="block w-full px-0.5 text-start">
-      <span className={cn("block text-[0.8125rem] leading-relaxed text-ink-2", !open && "line-clamp-2")}>{text}</span>
-    </button>
+    <div className="relative text-[0.8125rem] leading-relaxed">
+      <p ref={ref} className="line-clamp-2 text-ink-2">
+        {text}
+      </p>
+      {cut && (
+        // The ::after stretches the tap area over the text.
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-label={`Read more: ${episode}`}
+          onClick={onOpen}
+          className="font-semibold text-ink-3 after:absolute after:inset-0 hover:text-ink"
+        >
+          Read more
+        </button>
+      )}
+    </div>
   );
 }
 
