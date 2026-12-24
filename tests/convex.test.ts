@@ -736,3 +736,49 @@ test("adding a series without seasons fetches them once, and list rows leave out
     vi.useRealTimers();
   }
 });
+
+test("wrapped names the favourite director, the top picks and the deepest cut", async () => {
+  const { t, asAna, show } = await setup(); // Overclock has 5 votes
+  const films = await t.run((ctx) =>
+    Promise.all(
+      ["A", "B", "Unseen"].map((title, i) =>
+        ctx.db.insert("shows", { tmdbId: 10 + i, type: "movie", title, overview: "", rating: 7, voteCount: 9000, credits: { makers: ["Greta"] } }),
+      ),
+    ),
+  );
+  const [a, b] = [await asAna.mutation(api.lists.add, { showId: films[0] }), await asAna.mutation(api.lists.add, { showId: films[1] })];
+  await asAna.mutation(api.lists.add, { showId: films[2] }); // still on "want"
+  await asAna.mutation(api.lists.update, { entryId: a, status: "finished", rating: 6 });
+  expect((await asAna.query(api.stats.wrapped, {}))!.director).toBeNull(); // one film isn't a favourite
+
+  await asAna.mutation(api.lists.update, { entryId: b, status: "finished", rating: 9 });
+  await asAna.mutation(api.lists.update, { entryId: await asAna.mutation(api.lists.add, { showId: show }), status: "finished" });
+  const w = (await asAna.query(api.stats.wrapped, {}))!;
+  expect(w.director).toMatchObject({ name: "Greta", count: 2 });
+  expect(w.creator).toBeNull();
+  expect(w.topPicks.map((s) => s.title)).toEqual(["B", "A", "Overclock"]);
+  expect(w.deepCut).toMatchObject({ title: "Overclock", votes: 5 });
+});
+
+test("a taste buddy is the closest real account, and nothing says who", async () => {
+  const { t, ivo, asAna, asIvo } = await setup();
+  const guest = await t.run((ctx) => ctx.db.insert("users", { isAnonymous: true }));
+  const asGuest = t.withIdentity({ subject: `${guest}|s3` });
+  const shows = await t.run((ctx) =>
+    Promise.all([1, 2, 3, 4].map((i) => ctx.db.insert("shows", { tmdbId: 20 + i, type: "movie", title: `Film ${i}`, overview: "", rating: 7, voteCount: 50, genres: [27] }))),
+  );
+  const watch = async (as: typeof asAna, ids: typeof shows) => {
+    for (const showId of ids) await as.mutation(api.lists.update, { entryId: await as.mutation(api.lists.add, { showId }), status: "finished" });
+  };
+  await watch(asAna, shows);
+  await watch(asGuest, shows); // a perfect match, but a guest
+  await watch(asIvo, shows.slice(0, 2));
+  expect(await asAna.query(api.stats.tasteBuddy, {})).toBeNull(); // two in common isn't enough
+
+  await watch(asIvo, [shows[2]]);
+  const buddy = await asAna.query(api.stats.tasteBuddy, {});
+  expect(buddy).toEqual({ match: 75, genres: ["Horror"] });
+  expect(JSON.stringify(buddy)).not.toContain(ivo);
+  expect(await asGuest.query(api.stats.tasteBuddy, {})).toBeNull();
+  expect(await t.query(api.stats.tasteBuddy, {})).toBeNull();
+});

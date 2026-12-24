@@ -1,6 +1,6 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { inBatches, isToken, makeToken, PER_LIST, regionOf, requireUser } from "./lib";
 import { allOwnEntries, bestByShow } from "./listHelpers";
@@ -9,8 +9,25 @@ import { episodesWatched, genreLabel } from "./tmdbMap";
 // Used when TMDB has no length: a typical drama episode, a typical feature film.
 const EPISODE_MINUTES = 42;
 const FILM_MINUTES = 110;
+// Under this many TMDB votes, a title counts as a deep cut.
+const DEEP_CUT_VOTES = 500;
+
+// Taste buddy limits: the viewer's favourites that are compared, entries read per show, and the overlap that counts.
+// shortcut: only each show's 50 oldest entries are looked at; precompute matches in a cron once shows have more fans.
+const BUDDY_PICKS = 20;
+const BUDDY_FANS = 50;
+const BUDDY_MIN_COMMON = 3;
+
+const isSeen = (e: Doc<"entries">) => e.status === "finished" || e.status === "watching";
 
 const top = <T,>(counts: Map<string, T & { count: number }>, n: number) => [...counts.values()].sort((a, b) => b.count - a.count).slice(0, n);
+
+/** The signed-in user, or null when signed out or in an anonymous session: Wrapped is for real accounts only. */
+async function realUser(ctx: QueryCtx) {
+  const userId = await getAuthUserId(ctx);
+  const user = userId ? await ctx.db.get(userId) : null;
+  return user && !user.isAnonymous ? user : null;
+}
 
 /**
  * The viewer's "Wrapped": everything they've tracked, summed up. A show on several lists counts once,
@@ -19,10 +36,60 @@ const top = <T,>(counts: Map<string, T & { count: number }>, n: number) => [...c
 export const wrapped = query({
   args: { region: v.optional(v.string()) },
   handler: async (ctx, { region }) => {
-    // Wrapped is for real accounts only: null when signed out or in an anonymous session.
-    const userId = await getAuthUserId(ctx);
-    const user = userId ? await ctx.db.get(userId) : null;
-    return user && !user.isAnonymous ? await computeWrapped(ctx, user._id, region) : null;
+    const user = await realUser(ctx);
+    return user ? await computeWrapped(ctx, user._id, region) : null;
+  },
+});
+
+/**
+ * How close the viewer's nearest match on Cue is: the share of the viewer's favourites that person has also watched,
+ * less where their ratings differ. Says nothing about who it is: no name, id, or titles, only a rounded
+ * percentage and the genres of the shows in common. Null when nobody shares enough.
+ */
+export const tasteBuddy = query({
+  args: {},
+  handler: async (ctx) => {
+    const user = await realUser(ctx);
+    if (!user) return null;
+    const picks = [...bestByShow(await allOwnEntries(ctx, user._id)).values()]
+      .filter(isSeen)
+      .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.updatedAt - a.updatedAt)
+      .slice(0, BUDDY_PICKS);
+    if (picks.length < BUDDY_MIN_COMMON) return null;
+
+    const fans = await Promise.all(
+      picks.map((p) => ctx.db.query("entries").withIndex("by_show", (q) => q.eq("showId", p.showId)).take(BUDDY_FANS)),
+    );
+    const listIds = [...new Set(fans.flat().filter(isSeen).map((e) => e.listId))];
+    const owners = new Map(await inBatches(listIds, 500, async (id) => [id, (await ctx.db.get(id))?.ownerId] as const));
+
+    const people = new Map<Id<"users">, { score: number; common: Id<"shows">[] }>();
+    picks.forEach((pick, i) => {
+      // Someone with the show on several lists counts once, at their closest rating.
+      const closeness = new Map<Id<"users">, number>();
+      for (const e of fans[i].filter(isSeen)) {
+        const owner = owners.get(e.listId);
+        if (!owner || owner === user._id) continue;
+        const c = pick.rating && e.rating ? 1 - Math.abs(pick.rating - e.rating) / 10 : 1;
+        closeness.set(owner, Math.max(c, closeness.get(owner) ?? 0));
+      }
+      for (const [owner, c] of closeness) {
+        const p = people.get(owner) ?? { score: 0, common: [] };
+        people.set(owner, { score: p.score + c, common: [...p.common, pick.showId] });
+      }
+    });
+
+    const ranked = [...people].filter(([, p]) => p.common.length >= BUDDY_MIN_COMMON).sort(([, a], [, b]) => b.score - a.score);
+    for (const [id, { score, common }] of ranked) {
+      const person = await ctx.db.get(id);
+      if (!person || person.isAnonymous) continue; // guests aren't matched
+      const genres = new Map<string, { label: string; count: number }>();
+      for (const show of await Promise.all(common.map((s) => ctx.db.get(s)))) {
+        if (show) countGenres(genres, show);
+      }
+      return { match: Math.round((score / picks.length) * 20) * 5, genres: top(genres, 2).map((g) => g.label) };
+    }
+    return null;
   },
 });
 
@@ -78,13 +145,31 @@ export const unshare = mutation({
   },
 });
 
+function countGenres(genres: Map<string, { label: string; count: number }>, show: Doc<"shows">) {
+  for (const label of new Set((show.genres ?? []).map((g) => genreLabel(g, show.type)).filter(Boolean) as string[])) {
+    genres.set(label, { label, count: (genres.get(label)?.count ?? 0) + 1 });
+  }
+}
+
+type Card = { title: string; posterPath?: string };
+type Maker = { name: string; count: number; shows: Card[] };
+
+/** The name behind the most watched titles, with up to three of them. One title isn't a favourite, so it takes two. */
+function favourite(makers: Map<string, Maker>) {
+  const [m] = top(makers, 1);
+  return m && m.count >= 2 ? { ...m, shows: m.shows.slice(0, 3) } : null;
+}
+
 async function computeWrapped(ctx: QueryCtx, userId: Id<"users">, region: string | undefined) {
   const best = bestByShow(await allOwnEntries(ctx, userId));
 
   let episodes = 0, minutes = 0, series = 0, films = 0, finishedSeries = 0, finishedFilms = 0, dropped = 0;
   const watching: { title: string; posterPath?: string; at: number }[] = [];
   let mostBinged: { title: string; posterPath?: string; backdropPath?: string; episodes: number } | null = null;
-  const rated: { title: string; posterPath?: string; rating: number }[] = [];
+  const favourites: { title: string; posterPath?: string; rating?: number; episodes: number }[] = [];
+  const directors = new Map<string, Maker>();
+  const creators = new Map<string, Maker>();
+  let deepCut: (Card & { votes: number }) | null = null;
   const ratings: number[] = [];
   const genres = new Map<string, { label: string; count: number }>();
   const decades = new Map<string, { label: string; count: number }>();
@@ -99,6 +184,18 @@ async function computeWrapped(ctx: QueryCtx, userId: Id<"users">, region: string
     if (!show) continue;
     if (e.status === "dropped") dropped++;
     if (e.status === "watching") watching.push({ title: show.title, posterPath: show.posterPath, at: e.updatedAt });
+    const card = { title: show.title, posterPath: show.posterPath };
+    if (isSeen(e)) {
+      favourites.push({ ...card, rating: e.rating, episodes: show.type === "tv" ? episodesWatched(e, show.seasons) : 0 });
+      const makers = show.type === "tv" ? creators : directors;
+      for (const name of show.credits?.makers ?? []) {
+        const m = makers.get(name) ?? { name, count: 0, shows: [] };
+        makers.set(name, { name, count: m.count + 1, shows: [...m.shows, card] });
+      }
+      if (show.voteCount > 0 && show.voteCount < DEEP_CUT_VOTES && (!deepCut || show.voteCount < deepCut.votes)) {
+        deepCut = { ...card, votes: show.voteCount };
+      }
+    }
     if (show.type === "tv") {
       series++;
       if (e.status === "finished") finishedSeries++;
@@ -115,13 +212,8 @@ async function computeWrapped(ctx: QueryCtx, userId: Id<"users">, region: string
         minutes += show.runtime ?? FILM_MINUTES;
       }
     }
-    if (e.rating) {
-      ratings.push(e.rating);
-      rated.push({ title: show.title, posterPath: show.posterPath, rating: e.rating });
-    }
-    for (const id of new Set((show.genres ?? []).map((g) => genreLabel(g, show.type)).filter(Boolean) as string[])) {
-      genres.set(id, { label: id, count: (genres.get(id)?.count ?? 0) + 1 });
-    }
+    if (e.rating) ratings.push(e.rating);
+    countGenres(genres, show);
     if (show.year) {
       const label = `${show.year.slice(0, 3)}0s`;
       decades.set(label, { label, count: (decades.get(label)?.count ?? 0) + 1 });
@@ -143,8 +235,14 @@ async function computeWrapped(ctx: QueryCtx, userId: Id<"users">, region: string
     episodes,
     minutes,
     mostBinged,
-    // Highest rated first; the sort is stable, so ties keep list order.
-    topPicks: rated.sort((a, b) => b.rating - a.rating).slice(0, 3),
+    // Highest rated first, then the most episodes watched.
+    topPicks: favourites
+      .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || b.episodes - a.episodes)
+      .slice(0, 5)
+      .map(({ title, posterPath, rating }) => ({ title, posterPath, rating })),
+    director: favourite(directors),
+    creator: favourite(creators),
+    deepCut,
     avgRating: ratings.length ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10 : null,
     rated: ratings.length,
     topGenres: top(genres, 3),

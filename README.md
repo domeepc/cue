@@ -41,7 +41,8 @@ Cue is a free web app for shows and movies. Search any title, see its rating and
 - **Revoke at any time.** Resetting a link cuts off everyone who followed it.
 
 ### Wrapped
-- **Your watching as a story.** Wrapped turns your lists into animated slides: time spent watching, top genres, favourite shows, and a viewer persona.
+- **Your watching as a story.** Wrapped turns your lists into animated slides: time spent watching, your top 5, top genres, favourite director and creator, deepest cut, and a viewer persona.
+- **Taste buddy.** See how closely your favourites match the nearest person on Cue. They stay anonymous.
 - **Share it.** Save a slide as an image, or turn on a public Wrapped link (`/w/…`) and turn it off again whenever you like.
 
 ### Anywhere

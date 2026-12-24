@@ -184,6 +184,10 @@ export function Legal() {
                 <strong className="text-ink">Reviews:</strong> the text and your love/hate verdict. Each review is stored with your account so that you can
                 edit or delete it, but your name or account is never shown to anyone else.
               </li>
+              <li>
+                <strong className="text-ink">Taste buddy:</strong> Wrapped compares what account holders have watched to find each person&rsquo;s closest
+                match. You can be someone&rsquo;s match, but they only see a rounded percentage and the genres you share, never your name or titles.
+              </li>
             </UL>
             <P>Without an account, we store nothing about you on our servers.</P>
 

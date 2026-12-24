@@ -5,33 +5,33 @@
 export type StoryData = {
   emoji: string;
   title: string;
-  line: string;
-  tiles: (readonly [label: string, value: string])[];
+  /** TMDB poster URLs of the favourites, best first: up to three. Any that can't be loaded are skipped. */
+  posters: string[];
+  numbers: [label: string, value: string][];
+  shows: string[];
   genres: string[];
-  /** TMDB poster URL of the most binged show; skipped if it can't be loaded. */
-  poster?: string;
+  director?: string;
 };
 
 const W = 1080;
 const H = 1920;
 // Instagram covers about the top and bottom 250px with its own UI: keep everything that matters between them.
 const TOP = 250;
-const BOTTOM = H - 250;
+const INK = "#160a2e";
 const DISPLAY = '"Space Grotesk Variable", "Inter Variable", system-ui, sans-serif';
 const SANS = '"Inter Variable", system-ui, sans-serif';
 
-function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number) {
-  const lines: string[] = [];
-  let line = "";
-  for (const word of text.split(/\s+/)) {
-    const next = line ? `${line} ${word}` : word;
-    if (ctx.measureText(next).width > maxWidth && line) {
-      lines.push(line);
-      line = word;
-    } else line = next;
-  }
-  if (line) lines.push(line);
-  return lines;
+/** Sets the largest font size from `size` down to `min` at which the text fits. */
+function fitFont(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, size: number, min: number, weight = 700) {
+  do ctx.font = `${weight} ${size}px ${DISPLAY}`;
+  while (ctx.measureText(text).width > maxWidth && (size -= 4) >= min);
+}
+
+function ellipsize(ctx: CanvasRenderingContext2D, text: string, maxWidth: number) {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let cut = text;
+  while (cut && ctx.measureText(`${cut}…`).width > maxWidth) cut = cut.slice(0, -1);
+  return `${cut.trimEnd()}…`;
 }
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
@@ -51,135 +51,131 @@ function loadImage(src: string) {
 
 export async function renderStory(d: StoryData): Promise<Blob> {
   await Promise.all([document.fonts.load(`700 120px ${DISPLAY}`), document.fonts.load(`500 40px ${SANS}`)]).catch(() => {});
-  const poster = d.poster ? await loadImage(d.poster) : null;
+  const posters = (await Promise.all(d.posters.map(loadImage))).filter((p) => p !== null);
 
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d")!;
+  const left = 96;
+  const right = W - left;
+  const mid = W / 2;
 
-  // The summary slide's background: violet light from the top left, amber from the bottom, on deep purple.
-  ctx.fillStyle = "#120d24";
+  // The dark panel ends with its content, so a short list leaves no hole above the footer.
+  const lists = 1306;
+  const rowHeight = 50;
+  const shows = d.shows.slice(0, 5);
+  const genres = d.genres.slice(0, d.director ? 2 : 5);
+  const foot = lists + rowHeight * Math.max(shows.length, d.director ? 5 : genres.length) + 96;
+
+  // Wrapped's concentric shapes in full colour, twisting inwards: behind the posters, and along the bottom edge that
+  // Instagram covers. The middle is solid, for the text.
+  ctx.fillStyle = INK;
   ctx.fillRect(0, 0, W, H);
-  for (const [x, y, r, color] of [
-    [200, 180, 1200, "rgba(109, 61, 245, 0.95)"],
-    [900, 1900, 1100, "rgba(242, 184, 75, 0.85)"],
-  ] as const) {
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, color);
-    g.addColorStop(1, "rgba(18, 13, 36, 0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
+  const tones = ["#5b2be0", "#ff8f6b", "#c9a3ff", "#f2b84b", "#5b2be0", "#ff8ac2", "#f2b84b", "#5b2be0"];
+  for (const { top, bottom, centre } of [{ top: 0, bottom: 890, centre: 570 }, { top: foot + 64, bottom: H, centre: H + 420 }]) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, top, W, bottom - top);
+    ctx.clip();
+    ctx.fillStyle = tones[0]; // the corners the outermost shape doesn't reach
+    ctx.fillRect(0, top, W, bottom - top);
+    tones.forEach((tone, i) => {
+      const s = 1700 - i * 175;
+      ctx.save();
+      ctx.translate(mid, centre);
+      ctx.rotate(((12 + i * 11) * Math.PI) / 180);
+      roundRect(ctx, -s / 2, -s / 2, s, s, s * 0.24);
+      ctx.fillStyle = tone;
+      ctx.fill();
+      ctx.restore();
+    });
+    ctx.restore();
   }
 
-  const left = 96;
-  const width = W - left * 2;
   ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = "rgba(255,255,255,0.75)";
-  ctx.font = `600 34px ${SANS}`;
-  ctx.letterSpacing = "6px";
-  ctx.fillText("MY CUE WRAPPED", left, TOP + 40);
+  ctx.textAlign = "center";
+  ctx.font = `600 32px ${SANS}`;
+  ctx.letterSpacing = "5px";
+  const badge = "MY CUE WRAPPED";
+  const bw = ctx.measureText(badge).width + 64;
+  roundRect(ctx, mid - bw / 2, TOP, bw, 68, 34);
+  ctx.fillStyle = INK;
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(badge, mid + 2, TOP + 45);
   ctx.letterSpacing = "0px";
 
-  // Emoji, with the most binged poster tilted beside it when there is one.
-  let y = TOP + 200;
-  ctx.font = `130px ${SANS}`;
-  ctx.fillText(d.emoji, left - 6, y);
-  if (poster) {
-    const pw = 230;
-    const ph = pw * 1.5;
+  // The favourite in front, the runners-up fanned out behind it. With no posters, the emoji takes the stage.
+  const fan = [
+    { x: 0, y: 0, w: 310, tilt: -3 },
+    { x: -230, y: 26, w: 250, tilt: -14 },
+    { x: 230, y: 26, w: 250, tilt: 12 },
+  ];
+  posters.map((p, i) => [p, fan[i]] as const).reverse().forEach(([p, f]) => {
+    const h = f.w * 1.5;
     ctx.save();
-    ctx.translate(W - left - pw / 2, TOP + 80 + ph / 2);
-    ctx.rotate((6 * Math.PI) / 180);
-    ctx.shadowColor = "rgba(0,0,0,0.55)";
+    ctx.translate(mid + f.x, 598 + f.y);
+    ctx.rotate((f.tilt * Math.PI) / 180);
+    ctx.shadowColor = "rgba(0,0,0,0.5)";
     ctx.shadowBlur = 50;
     ctx.shadowOffsetY = 20;
-    roundRect(ctx, -pw / 2, -ph / 2, pw, ph, 24);
+    roundRect(ctx, -f.w / 2, -h / 2, f.w, h, 28);
     ctx.fillStyle = "#000";
     ctx.fill();
     ctx.shadowColor = "transparent";
     ctx.clip();
-    ctx.drawImage(poster, -pw / 2, -ph / 2, pw, ph);
+    ctx.drawImage(p, -f.w / 2, -h / 2, f.w, h);
     ctx.restore();
+  });
+  if (!posters.length) {
+    ctx.font = `360px ${SANS}`;
+    ctx.fillText(d.emoji, mid, 720);
   }
 
-  // Personality title, as large as fits on at most three lines.
-  y += 40;
-  let size = 140;
-  let lines: string[];
-  do {
-    ctx.font = `700 ${size}px ${DISPLAY}`;
-    lines = wrap(ctx, d.title, poster ? width - 40 : width);
-    size -= 10;
-  } while (lines.length > 3 && size > 70);
-  ctx.fillStyle = "#ffffff";
-  ctx.letterSpacing = "-4px";
-  for (const l of lines) {
-    y += size + 10;
-    ctx.fillText(l, left, y);
-  }
+  // Personality, on one line as wide as it goes.
+  const title = posters.length ? `${d.emoji} ${d.title}` : d.title;
+  ctx.letterSpacing = "-3px";
+  fitFont(ctx, title, right - left, 128, 60);
+  ctx.fillText(title, mid, 1040);
   ctx.letterSpacing = "0px";
 
-  y += 40;
-  ctx.font = `500 44px ${SANS}`;
-  ctx.fillStyle = "rgba(255,255,255,0.88)";
-  for (const l of wrap(ctx, d.line, width)) {
-    y += 60;
-    ctx.fillText(l, left, y);
-  }
-
-  // 2×2 stat tiles on dark glass, so the white numbers stay readable over the amber light.
-  y += 70;
-  const gap = 24;
-  const tw = (width - gap) / 2;
-  const th = 172;
-  d.tiles.slice(0, 4).forEach(([label, value], i) => {
-    const x = left + (i % 2) * (tw + gap);
-    const ty = y + Math.floor(i / 2) * (th + gap);
-    roundRect(ctx, x, ty, tw, th, 36);
-    ctx.fillStyle = "rgba(10, 8, 20, 0.55)";
-    ctx.fill();
-    ctx.strokeStyle = "rgba(255, 214, 130, 0.25)";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.fillStyle = "rgba(255,255,255,0.7)";
-    ctx.font = `600 28px ${SANS}`;
-    ctx.letterSpacing = "3px";
-    ctx.fillText(label.toUpperCase(), x + 36, ty + 60);
-    ctx.letterSpacing = "0px";
-    ctx.fillStyle = "#ffffff";
-    let vs = 76;
-    do {
-      ctx.font = `700 ${vs}px ${DISPLAY}`;
-      vs -= 4;
-    } while (ctx.measureText(value).width > tw - 72 && vs > 36);
-    ctx.fillText(value, x + 36, ty + 138);
+  // Three numbers across.
+  const third = (right - left) / 3;
+  d.numbers.forEach(([label, value], i) => {
+    const x = left + third * (i + 0.5);
+    ctx.fillStyle = "#f2b84b";
+    fitFont(ctx, value, third - 24, 84, 40);
+    ctx.fillText(value, x, 1170);
+    ctx.fillStyle = "rgba(255,255,255,0.8)";
+    ctx.font = `500 30px ${SANS}`;
+    ctx.fillText(label, x, 1216);
   });
-  y += th * 2 + gap;
 
-  // The top genre is already a tile: list the runners-up.
-  if (d.genres.length > 1) {
-    y += 80;
-    ctx.fillStyle = "rgba(255,255,255,0.75)";
+  // Two lists side by side: the shows, then the genres with the director under them.
+  ctx.textAlign = "left";
+  const column = (label: string, rows: string[], x: number, y: number, width: number, numbered = true) => {
+    if (!rows.length) return;
+    ctx.fillStyle = "#c9a3ff";
     ctx.font = `600 30px ${SANS}`;
-    ctx.letterSpacing = "4px";
-    ctx.fillText("ALSO INTO", left, y);
-    ctx.letterSpacing = "0px";
-    y += 64;
+    ctx.fillText(label, x, y);
     ctx.fillStyle = "#ffffff";
-    ctx.font = `600 52px ${DISPLAY}`;
-    ctx.fillText(d.genres.slice(1, 3).join("  ·  "), left, y, width);
-  }
+    ctx.font = `600 38px ${DISPLAY}`;
+    rows.forEach((row, i) => ctx.fillText(ellipsize(ctx, numbered ? `${i + 1}  ${row}` : row, width), x, y + rowHeight * (i + 1)));
+  };
+  const col2 = 640;
+  column("Top shows", shows, left, lists, col2 - left - 40);
+  column("Top genres", genres, col2, lists, right - col2);
+  if (d.director) column("Top director", [d.director], col2, lists + rowHeight * 4, right - col2, false);
 
-  // Footer: inside the safe area, and never on top of the content above it.
-  const foot = Math.min(H - 60, Math.max(BOTTOM - 20, y + 130));
+  // Footer. With full lists it still ends inside the safe area.
   ctx.fillStyle = "#ffffff";
-  ctx.font = `700 64px ${DISPLAY}`;
+  ctx.font = `700 56px ${DISPLAY}`;
   ctx.fillText("cue", left, foot);
   ctx.fillStyle = "rgba(255,255,255,0.8)";
   ctx.font = `500 32px ${SANS}`;
   ctx.textAlign = "right";
-  ctx.fillText(location.host, W - left, foot - 10);
+  ctx.fillText(location.host, right, foot);
 
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("No image"))), "image/png"));
 }
