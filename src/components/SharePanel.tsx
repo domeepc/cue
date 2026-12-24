@@ -5,6 +5,7 @@ import { cn } from "../lib/format";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Dialog } from "./Dialog";
 import { Icon } from "./icons";
+import { SwitchTrack } from "./SwitchTrack";
 
 type List = NonNullable<ReturnType<typeof useQuery<typeof api.lists.mine>>>[number];
 
@@ -144,9 +145,7 @@ export function SharePanel({ list, onClose }: { list: List; onClose: () => void 
                   className="flex min-h-11 items-center justify-between gap-3 py-1.5 text-left text-sm"
                 >
                   <span>{s.label}</span>
-                  <span className={cn("flex h-[26px] w-11 shrink-0 rounded-full p-[3px] transition-colors duration-200", on ? "justify-end bg-accent" : "justify-start bg-line-2")} aria-hidden>
-                    <span className="size-5 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.3)]" />
-                  </span>
+                  <SwitchTrack on={on} />
                 </button>
               );
             })}

@@ -52,7 +52,9 @@ export function Header() {
 
   return (
     <>
-    <header className="glass sticky top-0 z-30 border-b border-white/[0.06] pt-[env(safe-area-inset-top)]">
+    <header className="sticky top-0 z-30 pt-[env(safe-area-inset-top)]">
+      {/* The glass is its own layer: a backdrop-filter on the header itself would stop the menus inside it from blurring the page. */}
+      <div aria-hidden className="glass absolute inset-0 -z-10 border-b border-white/[0.06]" />
       <div className="mx-auto flex max-w-[1360px] flex-wrap items-center gap-x-3 sm:gap-x-6 gap-y-3 gutter py-3">
         <Link to="/" className="flex items-center gap-2.5 rounded-lg" aria-label="Cue home">
           <img src="/favicon.svg" alt="" width={28} height={28} className="size-7" />
@@ -87,8 +89,6 @@ export function Header() {
         <Account />
       </div>
     </header>
-    {/* Outside the header on purpose: its backdrop-filter would make the header, not the screen, the box that
-        position: fixed is relative to, and the bar would stick to the top. */}
     <TabBar path={path} searchOpen={drawerOpen} onSearch={() => {
       // Lock the page behind the drawer, or iOS scrolls it when the keyboard opens and the drawer jumps.
       document.documentElement.style.overflow = "hidden";
