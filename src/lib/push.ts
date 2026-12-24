@@ -78,7 +78,7 @@ export function usePush() {
       toast("Notifications on: releases, new seasons and new episodes of shows on your lists.");
     } catch (e) {
       const blocked = e instanceof DOMException && e.name === "AbortError"; // the browser couldn't register with its push service
-      toastError(blocked ? "Your browser couldn't reach its push service. In Brave, turn on Google services for push messaging in Settings." : errorMessage(e));
+      toastError(blocked ? "Your browser couldn't reach its push service. In Brave or Helium, allow push notifications in the browser's settings." : errorMessage(e));
     } finally {
       setBusy(false);
     }
