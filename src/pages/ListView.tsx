@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "convex/react";
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { api } from "../../convex/_generated/api";
 import { Icon } from "../components/icons";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -38,10 +38,9 @@ export function ListView({ list, onDeleted }: { list: List; onDeleted: () => voi
   const tab = TABS.includes(tabParam) ? tabParam : undefined;
   const setTab = (s: Status) => setSearchParams({ tab: s });
   const [query, setQuery] = useState("");
-  const [panel, setPanel] = useState<"share">();
+  const [sharing, setSharingOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string>();
-  const closePanel = useCallback(() => setPanel(undefined), []);
 
   const counts = Object.fromEntries(TABS.map((s) => [s, entries?.filter((e) => e.status === s).length ?? 0])) as Record<Status, number>;
   // Open on the first tab that has something in it.
@@ -69,7 +68,7 @@ export function ListView({ list, onDeleted }: { list: List; onDeleted: () => voi
   const onDelete = () => confirmDelete.current?.showModal();
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-8 lg:flex-row lg:items-start">
+    <div className="min-w-0 flex-1">
       <ConfirmDialog
         dialog={confirmDelete}
         title={`Delete “${list.name}”?`}
@@ -81,7 +80,7 @@ export function ListView({ list, onDeleted }: { list: List; onDeleted: () => voi
           onDeleted();
         }}
       />
-      <section className="min-w-0 flex-1">
+      <section>
         <div className="mb-7 flex flex-wrap items-end justify-between gap-5">
           <div className="min-w-0">
             {editing ? (
@@ -133,11 +132,11 @@ export function ListView({ list, onDeleted }: { list: List; onDeleted: () => voi
             <button
               type="button"
               onClick={() => {
-                // "Share list" shares it: the link works straight away. The panel can set it back to "Only me".
-                if (panel !== "share" && list.visibility === "private") void setSharing({ listId: list._id, visibility: "link" });
-                setPanel(panel === "share" ? undefined : "share");
+                // "Share list" shares it: the link works straight away. The dialog can set it back to "Only me".
+                if (list.visibility === "private") void setSharing({ listId: list._id, visibility: "link" });
+                setSharingOpen(true);
               }}
-              aria-expanded={panel === "share"}
+              aria-haspopup="dialog"
               className="press flex h-11 items-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-bg"
             >
               <Icon name="share" size={18} /> Share list
@@ -200,7 +199,7 @@ export function ListView({ list, onDeleted }: { list: List; onDeleted: () => voi
         </div>
       </section>
 
-      {panel === "share" && <SharePanel list={list} onClose={closePanel} />}
+      {sharing && <SharePanel list={list} onClose={() => setSharingOpen(false)} />}
     </div>
   );
 }
