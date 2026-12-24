@@ -2,7 +2,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
-import { isToken, makeToken, PER_LIST, regionOf, requireUser } from "./lib";
+import { inBatches, isToken, makeToken, PER_LIST, regionOf, requireUser } from "./lib";
 import { allOwnEntries, bestByShow } from "./listHelpers";
 import { episodesWatched, genreLabel } from "./tmdbMap";
 
@@ -90,8 +90,12 @@ async function computeWrapped(ctx: QueryCtx, userId: Id<"users">, region: string
   const decades = new Map<string, { label: string; count: number }>();
   const services = new Map<string, { name: string; logoPath?: string; count: number }>();
 
-  for (const [showId, e] of best) {
-    const show = await ctx.db.get(showId);
+  const rows = await inBatches([...best.values()], 500, async (e) => ({
+    e,
+    show: await ctx.db.get(e.showId),
+    here: region && e.status !== "dropped" ? await regionOf(ctx, e.showId, region) : undefined,
+  }));
+  for (const { e, show, here } of rows) {
     if (!show) continue;
     if (e.status === "dropped") dropped++;
     if (e.status === "watching") watching.push({ title: show.title, posterPath: show.posterPath, at: e.updatedAt });
@@ -122,11 +126,9 @@ async function computeWrapped(ctx: QueryCtx, userId: Id<"users">, region: string
       const label = `${show.year.slice(0, 3)}0s`;
       decades.set(label, { label, count: (decades.get(label)?.count ?? 0) + 1 });
     }
-    if (region && e.status !== "dropped") {
-      for (const p of (await regionOf(ctx, show._id, region))?.items ?? []) {
-        if (!p.kinds.includes("Stream")) continue;
-        services.set(p.name, { name: p.name, logoPath: p.logoPath, count: (services.get(p.name)?.count ?? 0) + 1 });
-      }
+    for (const p of here?.items ?? []) {
+      if (!p.kinds.includes("Stream")) continue;
+      services.set(p.name, { name: p.name, logoPath: p.logoPath, count: (services.get(p.name)?.count ?? 0) + 1 });
     }
   }
 

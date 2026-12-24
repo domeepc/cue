@@ -4,7 +4,7 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { LiquidGlass } from "./LiquidGlass";
 import { cn, errorMessage, img, localToday, posterSrcSet, releaseNote, showMeta } from "../lib/format";
-import { useTitle } from "../lib/hooks";
+import { useMediaQuery, useTitle } from "../lib/hooks";
 import { goBack, Link } from "../lib/router";
 import { Icon } from "./icons";
 import { Episodes } from "./Episodes";
@@ -21,6 +21,7 @@ export function ShowDetails({ id }: { id: string }) {
   const [refreshError, setRefreshError] = useState<string>();
   const [listId, setListId] = useState<Id<"lists">>(); // picked in the header, used by "Your progress"
   const showId = show?._id;
+  const wide = useMediaQuery("(min-width: 40rem)"); // sm
 
   const [attempt, setAttempt] = useState(0); // bumped by "Try again"
   useEffect(() => {
@@ -96,7 +97,7 @@ export function ShowDetails({ id }: { id: string }) {
             Back
           </button>
           <div className="flex flex-col gap-8 sm:mt-14 sm:flex-row sm:items-end">
-            {poster && (
+            {poster && wide && ( // not just hidden by CSS: phones would still download it
               <img
                 srcSet={poster}
                 sizes="(min-width: 640px) 240px, 160px"
@@ -105,7 +106,7 @@ export function ShowDetails({ id }: { id: string }) {
                 width={342}
                 height={513}
                 fetchPriority="high"
-                className="hidden aspect-[2/3] w-60 shrink-0 rounded-2xl object-cover shadow-[0_24px_60px_rgba(0,0,0,0.6)] ring-1 ring-white/10 sm:block"
+                className="aspect-[2/3] w-60 shrink-0 rounded-2xl object-cover shadow-[0_24px_60px_rgba(0,0,0,0.6)] ring-1 ring-white/10"
               />
             )}
             <div className="min-w-0 flex-1">

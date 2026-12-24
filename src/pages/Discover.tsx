@@ -46,31 +46,34 @@ export function Discover() {
   const type = MODE_TYPE[mode];
 
   const args = {
-    mode,
-    query: query || undefined,
+    // Search always asks for every type, the search box's own request, so both share one call; the tab filters below.
+    mode: searching ? "trending" : mode,
+    query: searching ? query : undefined,
     filters: filterable ? { genre: genre || undefined, decade: num(decade), minRating: num(rating), sort } : undefined,
   };
   const key = JSON.stringify(args);
   const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<{ shows?: Doc<"shows">[]; error?: string }>(() => ({ shows: seen.get(key) }));
+  // `key` is the request the shows answer: until the new ones arrive, the old grid stays up, dimmed.
+  const [result, setResult] = useState<{ key: string; shows?: Doc<"shows">[]; error?: string }>(() => ({ key, shows: seen.get(key) }));
   const browse = useAction(api.tmdb.browse);
   const byShow = useEntriesByShow();
 
   useEffect(() => {
     let live = true;
-    setResult((r) => ({ shows: seen.get(key) ?? r.shows, error: undefined }));
+    setResult((r) => (seen.has(key) ? { key, shows: seen.get(key) } : { key: r.key, shows: r.shows }));
     sharedBrowse(browse, JSON.parse(key))
       .then((shows) => {
         seen.set(key, shows);
-        if (live) setResult({ shows });
+        if (live) setResult({ key, shows });
       })
-      .catch((e) => live && setResult({ error: errorMessage(e) }));
+      .catch((e) => live && setResult({ key, error: errorMessage(e) }));
     return () => {
       live = false;
     };
   }, [browse, key, attempt]);
 
-  const shows = result.shows;
+  const shows = searching && type ? result.shows?.filter((s) => s.type === type) : result.shows;
+  const loading = !result.error && (!shows || result.key !== key);
   const filtered = filterable && [genre, decade, rating, sortParam].some(Boolean);
 
   return (
@@ -104,7 +107,7 @@ export function Discover() {
           </div>
           {searching ? (
             <p className="text-sm text-ink-3" aria-live="polite">
-              {shows ? `${plural(shows.length, "result")} for “${query}”` : `Searching for “${query}”…`}
+              {shows && !loading ? `${plural(shows.length, "result")} for “${query}”` : `Searching for “${query}”…`}
             </p>
           ) : (
             <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filters">
@@ -147,7 +150,7 @@ export function Discover() {
         )}
       </div>
 
-      <section aria-label={searching ? "Search results" : "Shows"} aria-busy={!shows && !result.error}>
+      <section aria-label={searching ? "Search results" : "Shows"} aria-busy={loading} className={cn("transition-opacity duration-200", shows && loading && "opacity-50")}>
         {result.error ? (
           <div role="alert" className="flex flex-col items-start gap-4 rounded-3xl border border-line bg-surface p-8">
             <p className="text-ink-2">{result.error}</p>
@@ -159,7 +162,7 @@ export function Discover() {
               <Icon name="refresh" size={18} /> Try again
             </button>
           </div>
-        ) : !shows ? (
+        ) : !shows || (loading && shows.length === 0) ? (
           <Grid>
             {Array.from({ length: 12 }, (_, i) => (
               <div key={i} className="flex flex-col gap-2.5" aria-hidden>
@@ -244,6 +247,7 @@ function Hero({ shows }: { shows?: Doc<"shows">[] }) {
   const x = useSpring(mx, { stiffness: 170, damping: 26 });
   const y = useSpring(my, { stiffness: 170, damping: 26 });
   const tilt = !reduce && fine;
+  const wide = useMediaQuery("(min-width: 64rem)"); // lg. Not just hidden by CSS: phones would still download the posters
 
   // Additive only: pointer nudges the fan, and it settles back on leave, blur or tab switch.
   const onMove = (e: PointerEvent<HTMLElement>) => {
@@ -288,7 +292,8 @@ function Hero({ shows }: { shows?: Doc<"shows">[] }) {
         </p>
       </div>
 
-      <div className="relative isolate hidden aspect-[4/3] w-full lg:block" role="group" aria-label="Trending this week">
+      {wide && (
+      <div className="relative isolate aspect-[4/3] w-full" role="group" aria-label="Trending this week">
         {/* Ambient light: a blurred copy of the middle poster tints the glow to match it. */}
         {fan[1] && (
           <img
@@ -303,6 +308,7 @@ function Hero({ shows }: { shows?: Doc<"shows">[] }) {
           <FanPoster key={s._id} show={s} index={i} x={x} y={y} onOpen={() => navigate(`/show/${s._id}`)} />
         ))}
       </div>
+      )}
     </section>
   );
 }

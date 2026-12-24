@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "convex/react";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { api } from "../../convex/_generated/api";
 import { Icon } from "../components/icons";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -9,7 +9,7 @@ import { cn, errorMessage, plural, STATUS_LABEL, type Status } from "../lib/form
 import { episodesWatched } from "../../convex/tmdbMap";
 import { useEntriesByShow } from "../lib/hooks";
 import { useRegion } from "../lib/region";
-import { Link, navigate, setSearchParams, useSearchParam } from "../lib/router";
+import { Link, setSearchParams, useSearchParam } from "../lib/router";
 import { ListSearch } from "./ListSearch";
 import { Row } from "./ListRow";
 
@@ -50,7 +50,8 @@ export function ListView({ list, onDeleted }: { list: List; onDeleted: () => voi
   }, [entries, tab, counts]);
   const active = tab ?? "watching";
   // Searching looks across every status, so a show is found whichever tab it sits in.
-  const q = query.trim().toLowerCase();
+  const search = useDeferredValue(query).trim(); // the field stays quick while a long list catches up
+  const q = search.toLowerCase();
   const rows = entries?.filter((e) => (q ? e.show?.title.toLowerCase().includes(q) : e.status === active)) ?? [];
   const episodes = entries?.reduce((n, e) => n + episodesWatched(e, e.show?.seasons), 0) ?? 0;
 
@@ -170,7 +171,7 @@ export function ListView({ list, onDeleted }: { list: List; onDeleted: () => voi
           )}
           {q && (
             <p className="text-sm text-ink-2" role="status">
-              {plural(rows.length, "match", "matches")} for “{query.trim()}”
+              {plural(rows.length, "match", "matches")} for “{search}”
             </p>
           )}
           <ListSearch value={query} onChange={setQuery} entries={entries ?? []} />
@@ -181,7 +182,7 @@ export function ListView({ list, onDeleted }: { list: List; onDeleted: () => voi
             Array.from({ length: 3 }, (_, i) => <div key={i} className="skeleton h-[122px] rounded-[22px]" aria-hidden />)
           ) : q && rows.length === 0 ? (
             <div className="py-10 text-center text-ink-2">
-              <p>No show in this list matches “{query.trim()}”.</p>
+              <p>No show in this list matches “{search}”.</p>
               <button type="button" onClick={() => setQuery("")} className="press mt-3 h-10 rounded-xl border border-line-2 px-4 text-sm font-semibold text-ink hover:bg-hover">
                 Clear search
               </button>
@@ -194,7 +195,7 @@ export function ListView({ list, onDeleted }: { list: List; onDeleted: () => voi
               </Link>
             </p>
           ) : (
-            rows.map((e) => <Row key={e._id} entry={e} onOpen={() => navigate(`/show/${e.showId}`)} />)
+            rows.map((e) => <Row key={e._id} entry={e} />)
           )}
         </div>
       </section>

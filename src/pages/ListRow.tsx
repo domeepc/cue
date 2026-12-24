@@ -1,22 +1,30 @@
-import { useAction, useMutation } from "convex/react";
-import { useEffect, useState } from "react";
+import { useAction, useConvex } from "convex/react";
+import { memo, useEffect, useState } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc } from "../../convex/_generated/dataModel";
+import type { ListShow } from "../../convex/lists";
 import { Icon } from "../components/icons";
 import { MorphCheck } from "../components/MorphCheck";
 import { toast, toastError } from "../components/Toast";
 import { cn, errorMessage, formatDate, img, lastAired, localToday, nextEpisode, placeOf, showMeta, STATUS_LABEL, unaired } from "../lib/format";
 import { episodesWatched } from "../../convex/tmdbMap";
+import { useUpdateEntry } from "../lib/hooks";
 import { providerLink } from "../lib/providers";
 import { useRegion } from "../lib/region";
+import { navigate } from "../lib/router";
+
+// Rows fetch missing seasons one at a time: a long list at once would use up the user's share of TMDB requests, and the rest would fail.
+let refreshes = Promise.resolve<unknown>(undefined);
 
 /**
  * One show in a list, after Hulu's "WATCHING / UP NEXT" rows and Prime Video's circular episode actions:
  * an eyebrow says what's next, and the round button marks it watched while its ring shows overall progress.
  * Concentric corners, inner radius + padding = outer radius: poster 9px + 12px padding + 1px border = 22px card.
+ * Memoized, and off-screen rows aren't drawn (content-visibility): a list can hold hundreds.
  */
-export function Row({ entry, onOpen }: { entry: Doc<"entries"> & { show: Doc<"shows"> | null }; onOpen: () => void }) {
-  const update = useMutation(api.lists.update);
+export const Row = memo(function Row({ entry }: { entry: Doc<"entries"> & { show: ListShow | null } }) {
+  const convex = useConvex();
+  const update = useUpdateEntry();
   const save = (patch: Omit<Parameters<typeof update>[0], "entryId">) => update({ entryId: entry._id, ...patch }).catch((e) => toastError(errorMessage(e)));
   const refresh = useAction(api.tmdb.refresh);
   const show = entry.show!;
@@ -25,7 +33,7 @@ export function Row({ entry, onOpen }: { entry: Doc<"entries"> & { show: Doc<"sh
   // episode or finish buttons. Fetch them here instead of waiting for the show page to be opened.
   const needsSeasons = show.type === "tv" && !seasons?.length;
   useEffect(() => {
-    if (needsSeasons) refresh({ id: show._id }).catch(() => {}); // the row still works, just without episode buttons
+    if (needsSeasons) refreshes = refreshes.then(() => refresh({ id: show._id })).catch(() => {}); // the row still works, just without episode buttons
   }, [needsSeasons, show._id, refresh]);
   const total = seasons?.reduce((a, b) => a + b, 0) ?? 0;
   const seen = episodesWatched(entry, seasons);
@@ -36,6 +44,14 @@ export function Row({ entry, onOpen }: { entry: Doc<"entries"> & { show: Doc<"sh
   const end = seasons?.length ? lastAired({ ...show, seasons }, today) : null;
   const pct = finished ? 1 : total ? seen / total : 0;
   const region = useRegion(); // outside the ?. below: optional chaining would skip the hook call
+  const onOpen = () => {
+    // Keep this page's data live for a while, so coming back shows the list at once, at the same scroll spot.
+    const extendSubscriptionFor = 5 * 60_000;
+    convex.prewarmQuery({ query: api.lists.mine, args: {}, extendSubscriptionFor });
+    convex.prewarmQuery({ query: api.lists.myEntries, args: {}, extendSubscriptionFor });
+    convex.prewarmQuery({ query: api.lists.entries, args: { listId: entry.listId, region }, extendSubscriptionFor });
+    navigate(`/show/${show._id}`);
+  };
   const here = show.regions?.[region];
   const service = here?.items.find((p) => p.kinds.includes("Stream"))?.name ?? here?.items[0]?.name;
   const serviceLink = service ? providerLink(service, show.title, here?.link) : undefined;
@@ -50,7 +66,7 @@ export function Row({ entry, onOpen }: { entry: Doc<"entries"> & { show: Doc<"sh
   const detail = show.type === "tv" && total ? `${seen} of ${total} episodes · ${show.year ?? ""}`.replace(/ · $/, "") : showMeta(show);
 
   return (
-    <div className="flex items-center gap-3 rounded-[22px] border border-line bg-surface p-3 transition-colors hover:border-line-2 hover:bg-raised sm:gap-4">
+    <div className="flex items-center gap-3 rounded-[22px] border border-line bg-surface p-3 transition-colors [contain-intrinsic-block-size:auto_122px] [content-visibility:auto] hover:border-line-2 hover:bg-raised sm:gap-4">
       <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-4 text-left" aria-label={`Details for ${show.title}`}>
         {show.posterPath ? (
           <img src={img(show.posterPath, "w185")} alt="" width={64} height={96} loading="lazy" decoding="async" className="h-24 w-16 shrink-0 rounded-[9px] object-cover" />
@@ -133,7 +149,7 @@ export function Row({ entry, onOpen }: { entry: Doc<"entries"> & { show: Doc<"sh
       )}
     </div>
   );
-}
+});
 
 /**
  * A 48px round action wrapped in a ring that fills with progress (amber, green when done). Static when there's no onClick.

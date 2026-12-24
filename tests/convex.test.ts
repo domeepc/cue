@@ -623,7 +623,7 @@ test("one account can't use up the TMDB budget for the others", async () => {
   vi.stubGlobal("fetch", fetched);
   try {
     await asAna.action(api.tmdb.browse, { mode: "trending", query: "first" });
-    expect(fetched).toHaveBeenCalledTimes(6); // the search and its top five season checks
+    expect(fetched).toHaveBeenCalledTimes(1); // the search only, no season checks
     const searches = await Promise.allSettled(Array.from({ length: 80 }, (_, i) => asAna.action(api.tmdb.browse, { mode: "trending", query: `query ${i}` })));
     expect(searches.some((s) => s.status === "rejected")).toBe(true);
     await expect(asIvo.action(api.tmdb.browse, { mode: "trending", query: "ivo" })).resolves.toHaveLength(20);
@@ -717,4 +717,22 @@ test("an episode that hasn't aired can't be marked watched; finishing stops at t
   expect(await entry()).toMatchObject({ status: "watching", season: 2, episode: 7 });
   await t.run((ctx) => ctx.db.patch(show, { nextAir: { season: 1, episode: 1, airDate: "2999-01-01" } }));
   await expect(asAna.mutation(api.lists.update, { entryId, status: "finished" })).rejects.toThrow(/isn't out until/);
+});
+
+test("adding a series without seasons fetches them once, and list rows leave out the heavy fields", async () => {
+  vi.useFakeTimers(); // the scheduled fetch stays queued
+  try {
+    const { t, asAna, show } = await setup();
+    const bare = await t.run((ctx) => ctx.db.insert("shows", { tmdbId: 2, type: "tv", title: "Bare", overview: "Long text", rating: 0, voteCount: 0 }));
+    for (const showId of [show, bare, bare]) await asAna.mutation(api.lists.add, { showId });
+    const jobs = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
+    expect(jobs.map((j) => j.args[0].id)).toEqual([bare]);
+
+    const [list] = (await asAna.query(api.lists.mine, {}))!;
+    const rows = await asAna.query(api.lists.entries, { listId: list._id });
+    expect(rows).toHaveLength(2);
+    for (const r of rows) expect(r.show).not.toHaveProperty("overview");
+  } finally {
+    vi.useRealTimers();
+  }
 });

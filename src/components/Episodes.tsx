@@ -1,10 +1,10 @@
-import { useAction, useMutation, useQuery } from "convex/react";
+import { useAction, useQuery } from "convex/react";
 import { useEffect, useState } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { toast } from "./Toast";
 import { cn, errorMessage, formatDate, img, localToday, nextEpisode, placeOf, scoreColor } from "../lib/format";
-import { useListEntry } from "../lib/hooks";
+import { useListEntry, useUpdateEntry } from "../lib/hooks";
 import { Dropdown } from "./Dropdown";
 import { MorphCheck } from "./MorphCheck";
 import { ScoreRing } from "./PosterCard";
@@ -18,7 +18,7 @@ import { RetryError } from "./ShowProviders";
 export function Episodes({ show, listId }: { show: Doc<"shows">; listId?: Id<"lists"> }) {
   const seasons = show.seasons ?? [];
   const { entry } = useListEntry(show, listId);
-  const update = useMutation(api.lists.update);
+  const update = useUpdateEntry();
   const loadSeason = useAction(api.tmdb.loadSeason);
   const [picked, setPicked] = useState<number>();
   // Open on the season you're in (or the one after it once it's done), else the first.
@@ -93,7 +93,7 @@ export function Episodes({ show, listId }: { show: Doc<"shows">; listId?: Id<"li
               .join(" · ");
             return (
               // Concentric corners, inner radius + padding = outer radius: still 11px + 10px padding + 1px border = 22px.
-              <li key={ep.n} className="flex flex-col gap-2.5 rounded-[22px] border border-line bg-surface p-2.5">
+              <li key={ep.n} className="flex flex-col gap-2.5 rounded-[22px] border border-line bg-surface p-2.5 [contain-intrinsic-block-size:auto_160px] [content-visibility:auto]">
                 <div className="flex items-center gap-3">
                   {ep.stillPath ? (
                     <img

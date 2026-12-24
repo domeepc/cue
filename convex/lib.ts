@@ -73,3 +73,10 @@ export async function writeRegions(ctx: MutationCtx, showId: Id<"shows">, region
 
 // The Discover grid needs card fields only; every country's services would add ~40 KB per show.
 export const lean = ({ regions: _r, providers: _p, ...show }: Doc<"shows">): Doc<"shows"> => show;
+
+/** Runs `fn` on every item, `size` at a time, and returns the results in order. */
+export async function inBatches<T, R>(items: T[], size: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  for (let i = 0; i < items.length; i += size) out.push(...(await Promise.all(items.slice(i, i + size).map(fn))));
+  return out;
+}
