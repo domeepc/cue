@@ -7,6 +7,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Icon } from "../components/icons";
 import { AvatarCircles } from "../components/magicui/avatar-circles";
 import { BlurFade } from "../components/magicui/blur-fade";
+import { PosterToggle } from "../components/PosterToggle";
 import { toast } from "../components/Toast";
 import { cn, errorMessage, nextEpisode, plural, posterSrcSet } from "../lib/format";
 import { useEntriesByShow, useTitle } from "../lib/hooks";
@@ -286,24 +287,15 @@ function SharedCard({
             </>
           )}
         </Link>
-        <button
-          type="button"
-          disabled={busy}
-          aria-pressed={seen}
-          aria-label={seen ? `You watched ${e.show.title}. Mark as not watched` : `Mark ${e.show.title} as watched`}
-          title={seen ? "Watched" : "Mark as watched"}
+        <PosterToggle
+          kind="watched"
+          on={seen}
+          pending={busy}
+          label={seen ? `You watched ${e.show.title}. Mark as not watched` : `Mark ${e.show.title} as watched`}
+          title={seen ? "Mark as not watched" : "Mark as watched"}
           onClick={() => run(toggleWatched)}
-          // 36px circle 6px from the corner; ::before widens the tap area to 44px.
-          className={cn(
-            "press absolute right-1.5 top-1.5 flex size-9 items-center justify-center rounded-full before:absolute before:-inset-1 before:content-[''] disabled:opacity-60",
-            // Darker than .frosted-dark's 60% so the white tick holds 7:1 even on a white poster.
-            seen ? "bg-done text-bg shadow-[0_0_16px_rgba(155,227,138,0.45)]" : "frosted-dark bg-[rgb(12_12_16/0.8)] text-white hover:bg-black/90",
-          )}
-        >
-          <svg viewBox="0 0 24 24" width={18} height={18} aria-hidden>
-            <path d="M5 12.5L9.5 17L19 7" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
+          className="right-1.5 top-1.5"
+        />
       </div>
 
       <div className="mt-2.5 flex items-start justify-between gap-2 px-0.5">
