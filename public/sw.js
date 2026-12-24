@@ -2,6 +2,9 @@
 // The build puts its own version here (vite.config.ts), so each deploy saves its files again and drops the old ones.
 const CACHE = "cue-dev";
 
+// Mid-deploy, a missing file comes back as index.html with status 200. Saving that as a script or stylesheet breaks the app.
+const isFile = (res) => res.ok && !res.headers.get("content-type")?.startsWith("text/html");
+
 self.addEventListener("install", (event) => {
   // Precache every built file (lazy pages included) so any screen opens offline, not just the ones visited.
   event.waitUntil(
@@ -16,7 +19,13 @@ self.addEventListener("install", (event) => {
       } catch {
         // no build manifest: the shell above still works, other files cache as they load
       }
-      await cache.addAll([...new Set(files)]);
+      await Promise.all(
+        [...new Set(files)].map(async (f) => {
+          const res = await fetch(f, { cache: "reload" }); // skip the browser's cache, which may hold a bad copy
+          if (f === "/" ? !res.ok : !isFile(res)) throw new Error(`Bad response for ${f}`); // the browser retries the install later
+          await cache.put(f, res);
+        }),
+      );
       await self.skipWaiting();
     })(),
   );
@@ -58,7 +67,7 @@ self.addEventListener("fetch", (event) => {
         (hit) =>
           hit ??
           fetch(req).then((res) => {
-            if (res.ok) {
+            if (isFile(res)) {
               const copy = res.clone();
               caches.open(CACHE).then((c) => c.put(req, copy));
             }
