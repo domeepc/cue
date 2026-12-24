@@ -53,7 +53,7 @@ export function Header() {
   return (
     <>
     <header className="glass sticky top-0 z-30 border-b border-white/[0.06] pt-[env(safe-area-inset-top)]">
-      <div className="mx-auto flex max-w-[1360px] flex-wrap items-center gap-x-6 gap-y-3 gutter py-3">
+      <div className="mx-auto flex max-w-[1360px] flex-wrap items-center gap-x-3 sm:gap-x-6 gap-y-3 gutter py-3">
         <Link to="/" className="flex items-center gap-2.5 rounded-lg" aria-label="Cue home">
           <img src="/favicon.svg" alt="" width={28} height={28} className="size-7" />
           <span className="font-display text-xl font-bold tracking-[-0.02em]">Cue</span>

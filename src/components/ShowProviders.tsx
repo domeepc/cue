@@ -3,7 +3,7 @@ import { api } from "../../convex/_generated/api";
 import type { Doc } from "../../convex/_generated/dataModel";
 import { cn, img, timeAgo } from "../lib/format";
 import { providerLink } from "../lib/providers";
-import { regionName, useRegion } from "../lib/region";
+import { countryName, useRegion } from "../lib/region";
 import { RegionPicker } from "./RegionPicker";
 import { Icon } from "./icons";
 
@@ -21,12 +21,12 @@ export function RetryError({ error, onRetry, className }: { error: string; onRet
 
 export function Providers({ show, error, onRetry }: { show: Doc<"shows">; error?: string; onRetry: () => void }) {
   const region = useRegion();
-  const country = regionName(region);
+  const country = countryName(region);
   // Once details are fetched, a country TMDB lists nothing for simply has no services.
   const p = useQuery(api.tmdb.providers, { id: show._id, region }) ?? undefined; // null: not fetched yet
   return (
     <section aria-labelledby="where-title">
-      <h2 id="where-title" className="eyebrow mb-2.5">
+      <h2 id="where-title" className="section-title mb-3.5">
         Where to watch in {country}
       </h2>
       {!p && !error && (

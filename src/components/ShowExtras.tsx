@@ -60,7 +60,7 @@ function Row({ id, title, note, children }: { id: string; title: string; note?: 
     <section aria-labelledby={id} className="mx-auto max-w-[1360px] gutter pb-12">
       <div className="relative z-10 flex items-end justify-between gap-4">
         <div className="min-w-0">
-          <h2 id={id} className="font-display text-2xl font-semibold tracking-[-0.02em]">
+          <h2 id={id} className="section-title">
             {title}
           </h2>
           {note && <p className="mt-1 truncate text-sm text-ink-2">{note}</p>}

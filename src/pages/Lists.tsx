@@ -5,11 +5,13 @@ import type { Id } from "../../convex/_generated/dataModel";
 import { useEnsureUser, useRequireSignIn } from "../lib/session";
 import { Icon } from "../components/icons";
 import { cn, errorMessage } from "../lib/format";
+import { useTitle } from "../lib/hooks";
 import { Link, setSearchParams, useSearchParam } from "../lib/router";
 import { ListView } from "./ListView";
 import type { List } from "./ListView";
 
 export function Lists() {
+  useTitle("My lists · Cue");
   const { isAuthenticated, isLoading } = useConvexAuth();
   const requireSignIn = useRequireSignIn();
   const ensureUser = useEnsureUser();
@@ -75,11 +77,27 @@ export function Lists() {
           </p>
         </div>
       )}
+    <main id="main" className="mx-auto flex max-w-[1360px] flex-col gap-8 gutter pb-12 pt-8 lg:flex-row lg:items-start lg:pt-10">
+      <Sidebar lists={lists ?? []} activeId={list?._id} onPick={(id) => setSearchParams({ list: id, tab: undefined })} followed={followed ?? []} />
+      {list ? (
+        <ListView key={list._id} list={list} onDeleted={() => setSearchParams({ list: undefined, tab: undefined })} />
+      ) : (
+        <section className="flex-1 rounded-3xl border border-line bg-surface p-8">
+          <h1 className="font-display text-3xl font-semibold tracking-[-0.03em]">No lists yet</h1>
+          <p className="mt-2 text-ink-2">Add a show from Discover and it lands in your Watchlist, or create a list with “New list”.</p>
+          <Link to="/" className="press mt-6 inline-flex h-11 items-center rounded-xl bg-accent px-5 text-sm font-semibold text-bg">
+            Discover shows
+          </Link>
+        </section>
+      )}
+      {/* Phones: after the shows, so your own list comes first. Wider screens have it in the sidebar. */}
+      <Followed followed={followed ?? []} className="lg:hidden" />
+    </main>
       {viewer && !viewer.anonymous && lists?.some((l) => l.count > 0) && (
-        <div className="mx-auto max-w-[1360px] gutter pt-6">
+        <div className="mx-auto max-w-[1360px] gutter pb-20">
           <Link
             to="/wrapped"
-            className="press group flex items-center gap-4 rounded-[22px] bg-[radial-gradient(120%_140%_at_0%_0%,#6d3df5_0%,transparent_60%),radial-gradient(100%_140%_at_100%_100%,#f2b84b_0%,transparent_60%),#120d24] p-4 pr-5"
+            className="press group flex items-center gap-4 rounded-[22px] bg-[radial-gradient(120%_140%_at_0%_0%,#6d3df5_0%,transparent_60%),radial-gradient(100%_140%_at_100%_100%,#f2b84b_0%,transparent_60%)] bg-[#120d24] p-4 pr-5"
           >
             <span className="text-3xl" aria-hidden>
               ✨
@@ -92,23 +110,12 @@ export function Lists() {
           </Link>
         </div>
       )}
-    <main id="main" className="mx-auto flex max-w-[1360px] flex-col gap-8 gutter pb-20 pt-8 lg:flex-row lg:items-start lg:pt-10">
-      <Sidebar lists={lists ?? []} activeId={list?._id} onPick={(id) => setSearchParams({ list: id, tab: undefined })} followed={followed ?? []} />
-      {list ? (
-        <ListView key={list._id} list={list} onDeleted={() => setSearchParams({ list: undefined, tab: undefined })} />
-      ) : (
-        <section className="flex-1 rounded-3xl border border-line bg-surface p-8">
-          <h1 className="font-display text-3xl font-semibold tracking-[-0.03em]">No lists yet</h1>
-          <p className="mt-2 text-ink-2">Add a show from Discover and it lands in your Watchlist, or create a list on the left.</p>
-          <Link to="/" className="press mt-6 inline-flex h-11 items-center rounded-xl bg-accent px-5 text-sm font-semibold text-bg">
-            Discover shows
-          </Link>
-        </section>
-      )}
-    </main>
     </>
   );
 }
+
+type FollowedList = { token: string; name: string; owner: string; access: "view" | "edit" };
+const ROW = "press flex min-h-11 items-center justify-between gap-3 rounded-xl px-3 text-sm";
 
 function Sidebar({
   lists,
@@ -119,7 +126,7 @@ function Sidebar({
   lists: List[];
   activeId?: Id<"lists">;
   onPick: (id: Id<"lists">) => void;
-  followed: { token: string; name: string; owner: string; access: "view" | "edit" }[];
+  followed: FollowedList[];
 }) {
   const create = useMutation(api.lists.create);
   const [adding, setAdding] = useState(false);
@@ -137,30 +144,40 @@ function Sidebar({
     }
   };
 
-  const row = "press flex min-h-11 items-center justify-between gap-3 rounded-xl px-3 text-sm";
   return (
     <nav aria-label="Your lists" className="flex flex-col gap-1 lg:w-64 lg:shrink-0">
       <p className="eyebrow mb-2 ml-3">Your lists</p>
-      <ul className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
-        {lists.map((l) => (
-          <li key={l._id} className="shrink-0">
-            <button
-              type="button"
-              onClick={() => onPick(l._id)}
-              aria-current={l._id === activeId || undefined}
-              className={cn(
-                row,
-                "w-full text-left",
-                l._id === activeId ? "border border-line bg-surface font-semibold text-ink" : "text-ink-2 hover:bg-surface hover:text-ink",
-              )}
-            >
-              <span className="truncate">{l.name}</span>
-              <span className="text-ink-3">{l.count}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {adding ? (
+      <div className="flex gap-2 lg:flex-col">
+        <ul className="flex min-w-0 gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
+          {lists.map((l) => (
+            <li key={l._id} className="shrink-0">
+              <button
+                type="button"
+                onClick={() => onPick(l._id)}
+                aria-current={l._id === activeId || undefined}
+                className={cn(
+                  ROW,
+                  "w-full text-left",
+                  l._id === activeId ? "border border-line bg-surface font-semibold text-ink" : "text-ink-2 hover:bg-surface hover:text-ink",
+                )}
+              >
+                <span className="truncate">{l.name}</span>
+                <span className="text-ink-3">{l.count}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {!adding && (
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            className="press flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-dashed border-line-2 px-3 text-sm text-ink-2 hover:border-ink-3 hover:text-ink"
+          >
+            <Icon name="addSquare" size={18} /> New list
+          </button>
+        )}
+      </div>
+      {adding && (
         <form onSubmit={submit} className="mt-2 flex flex-col gap-2">
           <label htmlFor="new-list" className="sr-only">
             New list name
@@ -185,42 +202,39 @@ function Sidebar({
           </div>
           {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         </form>
-      ) : (
-        <button
-          type="button"
-          onClick={() => setAdding(true)}
-          className="press mt-2 flex h-11 items-center justify-center gap-2 rounded-xl border border-dashed border-line-2 text-sm text-ink-2 hover:border-ink-3 hover:text-ink"
-        >
-          <Icon name="addSquare" size={18} /> New list
-        </button>
       )}
 
-      {followed.length > 0 && (
-        <>
-          <p className="eyebrow mb-2 ml-3 mt-7">Shared with you</p>
-          <ul className="flex flex-col gap-1">
-            {followed.map((f) => (
-              <li key={f.token}>
-                <Link to={`/l/${f.token}`} className={cn(row, "text-ink-2 hover:bg-surface hover:text-ink")}>
-                  <span className="flex min-w-0 items-center gap-2.5">
-                    <Icon name="group" size={18} className="shrink-0 text-ink-3" />
-                    <span className="truncate">{f.name}</span>
-                  </span>
-                  <span className="flex min-w-0 items-center gap-1.5 text-xs text-ink-3">
-                    {f.access === "edit" && (
-                      <>
-                        <Icon name="pen" size={12} className="shrink-0 text-accent" />
-                        <span className="sr-only">You can add shows ·</span>
-                      </>
-                    )}
-                    <span className="truncate">{f.owner}</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      <Followed followed={followed} className="mt-7 hidden lg:block" />
     </nav>
+  );
+}
+
+function Followed({ followed, className }: { followed: FollowedList[]; className: string }) {
+  if (!followed.length) return null;
+  return (
+    <div className={className}>
+      <p className="eyebrow mb-2 ml-3">Shared with you</p>
+      <ul className="flex flex-col gap-1">
+        {followed.map((f) => (
+          <li key={f.token}>
+            <Link to={`/l/${f.token}`} className={cn(ROW, "text-ink-2 hover:bg-surface hover:text-ink")}>
+              <span className="flex min-w-0 items-center gap-2.5">
+                <Icon name="group" size={18} className="shrink-0 text-ink-3" />
+                <span className="truncate">{f.name}</span>
+              </span>
+              <span className="flex min-w-0 items-center gap-1.5 text-xs text-ink-3">
+                {f.access === "edit" && (
+                  <>
+                    <Icon name="pen" size={12} className="shrink-0 text-accent" />
+                    <span className="sr-only">You can add shows ·</span>
+                  </>
+                )}
+                <span className="truncate">{f.owner}</span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

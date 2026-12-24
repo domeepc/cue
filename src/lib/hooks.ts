@@ -41,6 +41,16 @@ export function useRowScroll<T extends HTMLElement>(rest = 0) {
   return { row, left, right, update, scroll, maskImage };
 }
 
+/** The browser tab's title while the page is shown. Nothing yet (still loading) leaves it as it was. */
+export function useTitle(title: string | null | undefined) {
+  useEffect(() => {
+    if (!title) return;
+    const before = document.title;
+    document.title = title;
+    return () => void (document.title = before);
+  }, [title]);
+}
+
 export function useMediaQuery(query: string) {
   const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
   useEffect(() => {

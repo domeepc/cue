@@ -163,7 +163,7 @@ export function ListView({ list, onDeleted }: { list: List; onDeleted: () => voi
                   active === s ? "text-ink" : "text-ink-3 hover:text-ink",
                 )}
               >
-                {STATUS_LABEL[s]} <span className="font-medium opacity-60">{counts[s]}</span>
+                {STATUS_LABEL[s]} <span className="font-medium">{counts[s]}</span>
               </button>
             ))}
           </div>

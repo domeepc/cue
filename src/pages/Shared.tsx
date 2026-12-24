@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "convex/react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc } from "../../convex/_generated/dataModel";
 import { useEnsureUser } from "../lib/session";
@@ -9,7 +9,7 @@ import { AvatarCircles } from "../components/magicui/avatar-circles";
 import { BlurFade } from "../components/magicui/blur-fade";
 import { toast } from "../components/Toast";
 import { cn, errorMessage, nextEpisode, plural, posterSrcSet } from "../lib/format";
-import { useEntriesByShow } from "../lib/hooks";
+import { useEntriesByShow, useTitle } from "../lib/hooks";
 import { Link, navigate } from "../lib/router";
 
 type View = NonNullable<ReturnType<typeof useQuery<typeof api.shared.view>>>;
@@ -44,12 +44,7 @@ export function Shared({ token }: { token: string }) {
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    if (data) document.title = `${data.name} · shared on Cue`;
-    return () => {
-      document.title = "Cue — Where to watch, what you've seen";
-    };
-  }, [data]);
+  useTitle(data && `${data.name} · shared on Cue`);
 
   if (data === undefined) return <main id="main" className="mx-auto h-[60vh] max-w-[1360px]" aria-busy="true" />;
   if (data === null) {

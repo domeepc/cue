@@ -37,6 +37,15 @@ export function SharePanel({ list, onClose }: { list: List; onClose: () => void 
     return () => clearTimeout(t);
   }, [copied]);
 
+  // Below lg the panel opens under the whole list, off screen: bring it into view, and hand focus back on close.
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    panel.current?.focus({ preventScroll: true });
+    panel.current?.scrollIntoView({ block: "nearest" });
+    return () => opener?.focus();
+  }, []);
+
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(url);
@@ -50,10 +59,13 @@ export function SharePanel({ list, onClose }: { list: List; onClose: () => void 
 
   return (
     <m.aside
+      ref={panel}
+      tabIndex={-1}
       aria-labelledby="share-title"
       initial={{ opacity: 0, x: 24 }}
       animate={{ opacity: 1, x: 0 }}
-      className="panel flex flex-col gap-5 rounded-3xl border border-line p-6 shadow-[0_30px_80px_rgba(0,0,0,0.45)] lg:sticky lg:top-24 lg:w-[380px] lg:shrink-0"
+      // scroll-mb: clear of the phone tab bar.
+      className="panel flex scroll-mb-28 flex-col gap-5 rounded-3xl border border-line p-6 shadow-[0_30px_80px_rgba(0,0,0,0.45)] lg:sticky lg:top-24 lg:scroll-mb-0 lg:w-[380px] lg:shrink-0"
     >
       <div className="flex items-center justify-between gap-3">
         <h2 id="share-title" className="min-w-0 truncate font-display text-[1.375rem] font-semibold tracking-[-0.02em]">

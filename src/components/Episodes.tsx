@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { toast } from "./Toast";
-import { cn, errorMessage, formatDate, img, localToday, nextEpisode, scoreColor } from "../lib/format";
+import { cn, errorMessage, formatDate, img, localToday, nextEpisode, placeOf, scoreColor } from "../lib/format";
 import { useListEntry } from "../lib/hooks";
 import { Dropdown } from "./Dropdown";
 import { MorphCheck } from "./MorphCheck";
@@ -47,7 +47,7 @@ export function Episodes({ show, listId }: { show: Doc<"shows">; listId?: Id<"li
     // Ticking watches up to this episode; un-ticking a watched one un-watches it and everything after it.
     const place = { season, episode: done ? n - 1 : n };
     const last = !done && season === seasons.length && place.episode >= seasons[seasons.length - 1];
-    const before = { entryId: entry._id, season: entry.season, episode: entry.episode, status: entry.status };
+    const before = placeOf(entry);
     setError(undefined);
     update({ entryId: entry._id, ...place, status: last ? "finished" : "watching" })
       // Un-ticking also un-watches every later episode, so it gets an undo.
@@ -58,7 +58,7 @@ export function Episodes({ show, listId }: { show: Doc<"shows">; listId?: Id<"li
   return (
     <section aria-labelledby="episodes-title" className="mx-auto max-w-[1360px] gutter pb-16">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 id="episodes-title" className="eyebrow">
+        <h2 id="episodes-title" className="section-title">
           Episodes
         </h2>
         <div className="flex items-center gap-3">
@@ -103,10 +103,10 @@ export function Episodes({ show, listId }: { show: Doc<"shows">; listId?: Id<"li
                       height={192}
                       loading="lazy"
                       decoding="async"
-                      className={cn("aspect-video w-32 shrink-0 rounded-[11px] object-cover outline outline-1 -outline-offset-1 outline-white/10 sm:w-40", upcoming && "opacity-50")}
+                      className={cn("aspect-video w-24 shrink-0 rounded-[11px] object-cover outline outline-1 -outline-offset-1 outline-white/10 sm:w-40", upcoming && "opacity-50")}
                     />
                   ) : (
-                    <span className="flex aspect-video w-32 shrink-0 items-center justify-center rounded-[11px] bg-raised text-xs text-ink-3 sm:w-40" aria-hidden>
+                    <span className="flex aspect-video w-24 shrink-0 items-center justify-center rounded-[11px] bg-raised text-xs text-ink-3 sm:w-40" aria-hidden>
                       E{ep.n}
                     </span>
                   )}
@@ -123,7 +123,8 @@ export function Episodes({ show, listId }: { show: Doc<"shows">; listId?: Id<"li
                             {ep.rating.toFixed(1)}
                           </span>
                         )}
-                        {ep.rating && meta && <span aria-hidden>·</span>}
+                        {/* Phones wrap after the rating, which would leave this dot hanging. */}
+                        {ep.rating && meta && <span aria-hidden className="max-sm:hidden">·</span>}
                         {meta}
                       </p>
                     )}

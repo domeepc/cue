@@ -6,7 +6,7 @@ import type { Doc } from "../../convex/_generated/dataModel";
 import { useEnsureUser } from "../lib/session";
 import { cn, errorMessage, localToday, posterSrcSet, releaseBadge, scoreColor } from "../lib/format";
 import { Link } from "../lib/router";
-import { toast } from "./Toast";
+import { toast, toastError } from "./Toast";
 
 // Plus, check and X share one shape (two strokes, same number of points), so the path morphs between them.
 const PLUS = "M12 5L12 19M5 12L19 12";
@@ -76,7 +76,7 @@ export function PosterCard({
         await add({ showId: show._id });
       }
     } catch (e) {
-      toast(errorMessage(e));
+      toastError(errorMessage(e));
     } finally {
       setPending(false);
     }

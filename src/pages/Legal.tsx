@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from "react";
+import { useTitle } from "../lib/hooks";
 import { Link } from "../lib/router";
 
 // Cue is run by one person, not a company.
@@ -37,6 +38,7 @@ const A = ({ href, children }: { href: string; children: ReactNode }) => (
 
 /** Terms of Service, Privacy Policy and third-party credits, on one page with a section index. */
 export function Legal() {
+  useTitle("Legal · Cue");
   // Router navigation lands at the top; jump to /legal#privacy etc. once the page is rendered.
   useEffect(() => {
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();

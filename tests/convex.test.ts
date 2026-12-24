@@ -6,6 +6,7 @@ import { api, internal } from "../convex/_generated/api";
 import { MAX_ENTRIES } from "../convex/lib";
 import { MAX_LISTS } from "../convex/listHelpers";
 import schema from "../convex/schema";
+import { placeOf } from "../src/lib/format";
 
 const modules = import.meta.glob("../convex/**/*.*s");
 
@@ -220,6 +221,18 @@ test("a Wrapped link shows the owner's first name and stats to anyone, until it'
   await asAna.mutation(api.stats.unshare, {});
   expect(await t.query(api.stats.shared, { token })).toBeNull();
   expect(await t.query(api.stats.shared, { token: "../../nope" })).toBeNull();
+});
+
+test("undo after Finished or Want puts your place back", async () => {
+  const { asAna, show } = await setup();
+  const entryId = await asAna.mutation(api.lists.add, { showId: show });
+  await asAna.mutation(api.lists.update, { entryId, season: 2, episode: 3 });
+  const [entry] = await asAna.query(api.lists.myEntries, {});
+  for (const status of ["finished", "want"] as const) {
+    await asAna.mutation(api.lists.update, { entryId, status });
+    await asAna.mutation(api.lists.update, placeOf(entry));
+    expect((await asAna.query(api.lists.myEntries, {}))[0]).toMatchObject({ status: "watching", season: 2, episode: 3 });
+  }
 });
 
 test("progress belongs to the person: one change updates the show on all their lists", async () => {

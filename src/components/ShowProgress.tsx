@@ -4,7 +4,7 @@ import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { useEnsureUser } from "../lib/session";
 import { toast } from "./Toast";
-import { cn, errorMessage, formatDate, localToday, nextEpisode, STATUS_LABEL, type Status, unaired } from "../lib/format";
+import { cn, errorMessage, formatDate, localToday, nextEpisode, placeOf, STATUS_LABEL, type Status, unaired } from "../lib/format";
 import { episodesWatched } from "../../convex/tmdbMap";
 import { useListEntry } from "../lib/hooks";
 import { Dropdown } from "./Dropdown";
@@ -27,6 +27,17 @@ export function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"li
     p.catch((e) => setError(errorMessage(e)));
   };
 
+  // "Finished" and "Want" also move your place (to the end, to the start), so those get an undo.
+  const setStatus = (status: Status) => {
+    if (!entry || entry.status === status) return;
+    const before = placeOf(entry);
+    run(
+      update({ entryId: entry._id, status }).then(() => {
+        if (status === "finished" || status === "want") toast(`${show.title} moved to ${STATUS_LABEL[status]}`, () => update(before));
+      }),
+    );
+  };
+
   if (isLoading) return null;
 
   const seasons = show.seasons ?? [];
@@ -37,11 +48,9 @@ export function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"li
 
   return (
     <section aria-labelledby="progress-title" className="flex flex-col gap-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="progress-title" className="eyebrow">
-          Your progress
-        </h2>
-      </div>
+      <h2 id="progress-title" className="section-title">
+        Your progress
+      </h2>
 
       {!entry ? (
         <div className="flex flex-col items-start gap-4 rounded-[22px] border border-dashed border-line-2 px-5 py-6 text-sm text-ink-3">
@@ -67,7 +76,7 @@ export function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"li
                   <p className={cn("text-xs font-semibold uppercase tracking-[0.08em]", next ? "text-accent" : "text-done")}>
                     {!next ? "All caught up" : airs ? `Airs ${formatDate(airs.airDate)}` : seen === 0 ? "Start watching" : "Up next"}
                   </p>
-                  <p className="mt-1 font-display text-2xl font-semibold tracking-[-0.02em]">
+                  <p className="mt-1 font-display text-xl font-semibold tracking-[-0.02em]">
                     {next ? `Season ${next.season} · Episode ${next.episode}` : seen < total ? "Every episode so far watched" : "Every episode watched"}
                   </p>
                 </div>
@@ -84,7 +93,7 @@ export function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"li
                     </button>
                     <button
                       type="button"
-                      onClick={() => run(update({ entryId: entry._id, status: "finished" }))}
+                      onClick={() => setStatus("finished")}
                       className="press flex h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-[11px] border border-transparent px-4 text-sm font-semibold text-ink-2 ring-1 ring-inset ring-line-2 hover:bg-hover hover:text-ink"
                     >
                       <Icon name="tv" size={18} />
@@ -115,14 +124,14 @@ export function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"li
                 </div>
                 {/* Correcting your place: secondary, so smaller and below a divider. */}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-1 pt-3">
-                  <span className="text-xs font-medium text-ink-3">Jump to</span>
+                  <span className="text-xs font-medium text-ink-3">Set my place</span>
                   <div className="flex items-center gap-2">
                     <Dropdown
                       label="Season"
                       value={String(Math.min(entry.season, seasons.length))}
                       onChange={(v) => {
                         if (!v) return;
-                        const before = { entryId: entry._id, season: entry.season, episode: entry.episode, status: entry.status };
+                        const before = placeOf(entry);
                         run(update({ entryId: entry._id, season: Number(v), episode: 0 }).then(() => toast(`Moved to the start of season ${v}`, () => update(before))));
                       }}
                       options={seasons.map((_, i) => [i + 1, `Season ${i + 1}`] as const)}
@@ -156,7 +165,7 @@ export function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"li
                 type="button"
                 aria-pressed={entry.status === st}
                 data-active={entry.status === st}
-                onClick={() => run(update({ entryId: entry._id, status: st }))}
+                onClick={() => setStatus(st)}
                 className={cn("press relative h-9 rounded-full text-[0.8125rem] font-semibold transition-colors duration-300", entry.status === st ? "text-ink" : "text-ink-3 hover:text-ink")}
               >
                 {STATUS_LABEL[st]}
