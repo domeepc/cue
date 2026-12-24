@@ -35,6 +35,11 @@ test("subscriptions: only real push services, one per device, removed with the a
 
   await expect(t.mutation(api.notify.subscribe, sub)).rejects.toThrow(/Sign in/);
   await expect(asAna.mutation(api.notify.subscribe, { ...sub, endpoint: "https://169.254.169.254/x" })).rejects.toThrow(/isn't supported/);
+  await expect(asAna.mutation(api.notify.subscribe, { ...sub, endpoint: "https://permanently-removed.invalid/fcm/send/x" })).rejects.toThrow(/isn't supported/);
+  await expect(asAna.mutation(api.notify.subscribe, { ...sub, endpoint: "https://jmt17.google.com.evil.test/x" })).rejects.toThrow(/isn't supported/);
+  const chrome = "https://jmt17.google.com/fcm/send/x";
+  await asAna.mutation(api.notify.subscribe, { ...sub, endpoint: chrome });
+  await asAna.mutation(api.notify.unsubscribe, { endpoint: chrome });
   await asAna.mutation(api.notify.subscribe, sub);
   await asAna.mutation(api.notify.subscribe, sub);
   await asAna.mutation(api.lists.add, { showId: show });
