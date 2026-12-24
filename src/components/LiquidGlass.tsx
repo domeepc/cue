@@ -245,6 +245,8 @@ export function LiquidGlass() {
       ro.disconnect();
       for (const [el, type, fn, opts] of listen) el.removeEventListener(type, fn as EventListener, opts);
       delete host.dataset.liquid;
+      gl.deleteTexture(tex); // ~5 MB of artwork per button, otherwise kept until garbage collection
+      gl.deleteProgram(prog);
       // No loseContext(): React remounts in dev on the same canvas, which would then only ever get a dead context.
     };
   }, []);

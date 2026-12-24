@@ -1,4 +1,5 @@
-import { useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
+import type { FunctionArgs } from "convex/server";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc, Id } from "../../convex/_generated/dataModel";
@@ -11,6 +12,30 @@ export function useEntriesByShow() {
     for (const e of entries ?? []) map.set(e.showId, [...(map.get(e.showId) ?? []), e]);
     return map;
   }, [entries]);
+}
+
+/** The user's entries after a lists.update: the change goes on every entry for the show, as the server does it. */
+export function applyUpdate(all: Doc<"entries">[], { entryId, rating, ...patch }: FunctionArgs<typeof api.lists.update>) {
+  const showId = all.find((e) => e._id === entryId)?.showId;
+  const next = {
+    ...patch,
+    ...(patch.status === "want" ? { season: 1, episode: 0 } : {}),
+    ...(rating !== undefined ? { rating: rating ?? undefined } : {}),
+  };
+  return all.map((e) => (e.showId === showId ? { ...e, ...next } : e));
+}
+
+/** lists.update, shown at once. The server's answer then replaces it (e.g. a finished series' last place), or takes it back on an error. */
+export function useUpdateEntry() {
+  const update = useMutation(api.lists.update);
+  return useMemo(
+    () =>
+      update.withOptimisticUpdate((store, args) => {
+        const all = store.getQuery(api.lists.myEntries, {});
+        if (all) store.setQuery(api.lists.myEntries, {}, applyUpdate(all, args));
+      }),
+    [update],
+  );
 }
 
 /** For a row that scrolls sideways: whether there's more to the left or right, a scroll for its arrows, and a mask that fades those edges.

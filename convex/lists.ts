@@ -2,8 +2,9 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { nextEpisode } from "../src/lib/format";
+import { internal } from "./_generated/api";
 import { mutation, query, type MutationCtx } from "./_generated/server";
-import { cleanName, lean, liveFollows, makeToken, PER_LIST, regionOf, requireOwnList, requireShow, requireUser } from "./lib";
+import { cleanName, inBatches, lean, liveFollows, makeToken, PER_LIST, regionOf, requireOwnList, requireShow, requireUser } from "./lib";
 import { status } from "./schema";
 import { allOwnEntries, bestByShow, createList, defaultListId, MAX_LISTS, ownEntriesForShow, progressOf, requireAired, requireRoom, setProgress, withSharedProgress } from "./listHelpers";
 
@@ -30,15 +31,17 @@ export const myEntries = query({
   },
 });
 
-/** One owned list with its shows, for the My lists screen. Progress is the stored row's; the client merges the shared progress from `myEntries`. Shows carry only `region`'s services, not all ~100 countries. */
+export type ListShow = Omit<Doc<"shows">, "overview" | "backdropPath" | "credits">;
+
+/** One owned list with its shows, for the My lists screen. Progress is the stored row's; the client merges the shared progress from `myEntries`. Shows carry only what a row needs: it's all re-sent on every change. */
 export const entries = query({
   args: { listId: v.id("lists"), region: v.optional(v.string()) },
   handler: async (ctx, { listId, region }) => {
     await requireOwnList(ctx, listId);
     const own = await ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", listId)).take(PER_LIST);
-    const slim = async (s: Doc<"shows"> | null): Promise<Doc<"shows"> | null> => {
+    const slim = async (s: Doc<"shows"> | null): Promise<ListShow | null> => {
       if (!s) return null;
-      const rest = lean(s);
+      const { overview: _o, backdropPath: _b, credits: _c, ...rest } = lean(s);
       const here = region ? await regionOf(ctx, s._id, region) : undefined;
       return here ? { ...rest, regions: { [region!]: here } } : rest;
     };
@@ -77,7 +80,7 @@ export const add = mutation({
   args: { showId: v.id("shows"), listId: v.optional(v.id("lists")) },
   handler: async (ctx, { showId, listId }) => {
     const userId = await requireUser(ctx);
-    await requireShow(ctx, showId);
+    const show = await requireShow(ctx, showId);
     if (listId) await requireOwnList(ctx, listId);
     listId ??= await defaultListId(ctx, userId);
     const existing = await ctx.db
@@ -86,6 +89,7 @@ export const add = mutation({
       .unique();
     if (existing) return existing._id;
     await requireRoom(ctx, listId);
+    if (show.type === "tv" && !show.seasons?.length) await ctx.scheduler.runAfter(0, internal.tmdb.refreshAdded, { id: showId, userId });
     return ctx.db.insert("entries", { listId, showId, ...(await progressOf(ctx, userId, showId)), updatedAt: Date.now() });
   },
 });
@@ -145,11 +149,14 @@ export const cueRating = query({
     const rows = await ctx.db.query("entries").withIndex("by_show_rating", (q) => q.eq("showId", showId).gte("rating", 1)).take(1000);
     // A person's rating is the same on all their lists, so count each owner once.
     const byOwner = new Map<Id<"users">, number>();
-    for (const e of rows) {
+    const owners = await inBatches(rows, 500, async (e) => {
       const list = await ctx.db.get(e.listId);
-      const owner = list && (await ctx.db.get(list.ownerId));
+      return list && (await ctx.db.get(list.ownerId));
+    });
+    for (const [i, e] of rows.entries()) {
+      const owner = owners[i];
       // Anonymous sessions cost nothing to make, so (as with reviews) only real accounts count.
-      if (owner && !owner.isAnonymous) byOwner.set(list.ownerId, Math.max(byOwner.get(list.ownerId) ?? 0, e.rating!));
+      if (owner && !owner.isAnonymous) byOwner.set(owner._id, Math.max(byOwner.get(owner._id) ?? 0, e.rating!));
     }
     if (byOwner.size < MIN_CUE_RATINGS) return null;
     const sum = [...byOwner.values()].reduce((a, b) => a + b, 0);

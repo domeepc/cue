@@ -143,6 +143,19 @@
       0 0 12px rgb(242 184 75 / 0.12),
       0 4px 14px rgb(0 0 0 / 0.25);
   }
+  /* On posters, where a grid would have dozens: their dark glass is 80% solid, so a blur behind it is only GPU cost,
+     and touch screens (phone GPUs) get a plain dark fill instead of the light glass. */
+  .card-lift .frosted-dark {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  @media (pointer: coarse) {
+    .card-lift .frosted {
+      background: rgb(12 12 16 / 0.8);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
   /* Dark frosted glass, for controls on busy or bright artwork (show page): the same blur and amber edge as
      .frosted, but a dark tint so white text always stands out. */
   .frosted-dark {

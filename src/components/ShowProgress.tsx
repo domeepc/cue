@@ -6,7 +6,7 @@ import { useEnsureUser } from "../lib/session";
 import { toast } from "./Toast";
 import { cn, errorMessage, formatDate, localToday, nextEpisode, STATUS_LABEL, type Status, unaired } from "../lib/format";
 import { episodesWatched } from "../../convex/tmdbMap";
-import { useListEntry } from "../lib/hooks";
+import { useListEntry, useUpdateEntry } from "../lib/hooks";
 import { Dropdown } from "./Dropdown";
 import { SlidingPill } from "./SlidingPill";
 import { Icon } from "./icons";
@@ -19,7 +19,7 @@ export function Progress({ show, listId }: { show: Doc<"shows">; listId?: Id<"li
   const { isLoading } = useConvexAuth();
   const ensureUser = useEnsureUser();
   const add = useMutation(api.lists.add);
-  const update = useMutation(api.lists.update);
+  const update = useUpdateEntry();
   const { lists, entry, activeList } = useListEntry(show, listId);
   const [error, setError] = useState<string>();
   const run = (p: Promise<unknown>) => {

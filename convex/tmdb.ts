@@ -3,7 +3,7 @@ import { ConvexError, v } from "convex/values";
 import { MINUTE, RateLimiter } from "@convex-dev/rate-limiter";
 import { api, components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { action, internalMutation, internalQuery, query, type ActionCtx, type MutationCtx } from "./_generated/server";
+import { action, internalAction, internalMutation, internalQuery, query, type ActionCtx, type MutationCtx } from "./_generated/server";
 import { nextEpisode, unaired } from "../src/lib/format";
 import { lean, PER_LIST, regionOf, writeRegions } from "./lib";
 import { castMember, episode, latestSeason, nextAir, providerSet, showType } from "./schema";
@@ -131,14 +131,13 @@ export const browse = action({
     ).slice(0, 20);
     // Lists don't say when a series' newest season airs: look it up for series not checked in the last day.
     // A failed lookup only costs the badge, never the grid.
-    const tvIds = items.filter((i) => i.type === "tv").map((i) => i.tmdbId);
+    // Trending only, which everyone shares: every search and filter is a new request, and would wait on up to 20 lookups.
+    const tvIds = searching || discover.length ? [] : items.filter((i) => i.type === "tv").map((i) => i.tmdbId);
     const fresh = new Set(await ctx.runQuery(internal.tmdb.checkedSeasons, { tmdbIds: tvIds, since: Date.now() - DETAILS_TTL }));
     const checks = (
       await Promise.all(
         tvIds
           .filter((id) => !fresh.has(id))
-          // Every search and filter is a new request: check only the top few, or one costs 20 lookups. Trending is shared by all.
-          .slice(0, searching || discover.length ? 5 : 20)
           .map((tmdbId) =>
             tmdb(ctx, caller, `/tv/${tmdbId}`).then(
               (raw) => ({ tmdbId, latestSeason: mapLatestSeason(raw) }),
@@ -260,7 +259,13 @@ export const refresh = action({
   handler: async (ctx, { id }) => refreshShow(ctx, await callerOf(ctx), id),
 });
 
-/** refresh's work, shared with the daily notification check. */
+/** Fetches a series' seasons right after it's added to a list, so its row there has episode buttons. */
+export const refreshAdded = internalAction({
+  args: { id: v.id("shows"), userId: v.id("users") },
+  handler: async (ctx, { id, userId }) => refreshShow(ctx, userId, id),
+});
+
+/** refresh's work, shared with refreshAdded and the daily notification check. */
 export async function refreshShow(ctx: ActionCtx, caller: Caller, id: Id<"shows">) {
   const show = await ctx.runQuery(internal.tmdb.getShow, { id });
   if (!show) return;

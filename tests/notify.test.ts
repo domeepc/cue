@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { convexTest } from "convex-test";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { api, internal } from "../convex/_generated/api";
 import type { Doc } from "../convex/_generated/dataModel";
 import { notice } from "../convex/notify";
@@ -45,4 +45,29 @@ test("subscriptions: only real push services, one per device, removed with the a
 
   await asAna.mutation(api.users.deleteAccount, {});
   expect(await t.run((ctx) => ctx.db.query("pushSubs").collect())).toEqual([]);
+});
+
+test("the daily job refreshes shows in runs, and hands every show past the first run to the next", async () => {
+  vi.useFakeTimers();
+  try {
+    const t = convexTest(schema, import.meta.glob("../convex/**/*.*s"));
+    await t.run(async (ctx) => {
+      const ownerId = await ctx.db.insert("users", { name: "Ana" });
+      await ctx.db.insert("pushSubs", { userId: ownerId, endpoint: "https://web.push.apple.com/abc", p256dh: "k", auth: "a" });
+      const listId = await ctx.db.insert("lists", { ownerId, name: "L", visibility: "private", shareToken: "t", showProgress: true, showRatings: true, includeDropped: false });
+      for (let i = 0; i < 203; i++) {
+        // Fresh details, so nothing is fetched.
+        const showId = await ctx.db.insert("shows", { tmdbId: i, type: "movie", title: `M${i}`, overview: "", rating: 0, voteCount: 0, credits: { makers: [] }, providersFetchedAt: Date.now() });
+        await ctx.db.insert("extras", { showId, cast: [], similar: [] });
+        await ctx.db.insert("entries", { listId, showId, status: "want", season: 1, episode: 0, updatedAt: 0 });
+      }
+    });
+    await t.action(internal.notify.daily, {});
+    const jobs = () => t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
+    expect((await jobs()).map((j) => j.args[0].rest.length)).toEqual([3]);
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect((await jobs()).map((j) => j.state.kind)).toEqual(["success"]); // the second run is the last
+  } finally {
+    vi.useRealTimers();
+  }
 });
