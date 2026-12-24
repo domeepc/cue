@@ -38,17 +38,17 @@ self.addEventListener("fetch", (event) => {
 
   if (req.mode === "navigate") {
     // Network first so a new deploy shows up at once; every route is the same index.html, cached as "/".
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put("/", copy));
-          }
-          return res;
-        })
-        .catch(() => caches.match("/")),
-    );
+    // The saved page steps in when the network fails, or hasn't answered in 3 s (one bar of signal can hang for minutes).
+    const fresh = fetch(req).then((res) => {
+      if (res.ok) {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put("/", copy));
+      }
+      return res;
+    });
+    const saved = () => caches.match("/");
+    const slow = new Promise((resolve) => setTimeout(resolve, 3000)).then(saved).then((hit) => hit ?? fresh);
+    event.respondWith(Promise.race([fresh.catch(saved), slow]));
     return;
   }
 

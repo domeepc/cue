@@ -3,13 +3,14 @@ import { nextEpisode } from "../src/lib/format";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, internalQuery, mutation, query, type QueryCtx } from "./_generated/server";
-import { PER_LIST, requireUser } from "./lib";
+import { inBatches, PER_LIST, requireUser } from "./lib";
 import { MAX_LISTS } from "./listHelpers";
 import { loadSeasonEpisodes, refreshShow } from "./tmdb";
 import type { Episode } from "./tmdbMap";
 
 // The server POSTs to the endpoint, so only real browser push services are accepted (no SSRF).
 const PUSH_SERVICE = /^https:\/\/([\w-]+\.)*(push\.apple\.com|fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)\//;
+const PER_RUN = 200; // shows refreshed per run of the daily job, far inside Convex's 30-minute limit on one action
 const RANK = { watching: 3, want: 2, finished: 1, dropped: 0 } as const;
 
 type Place = Pick<Doc<"entries">, "status" | "season" | "episode">;
@@ -81,22 +82,28 @@ export const due = internalQuery({
   },
 });
 
-/** Daily: refresh the shows people follow, then push today's releases, premieres and new episodes. */
+/**
+ * Daily: refresh the shows people follow, then push today's releases, premieres and new episodes. Refreshes PER_RUN
+ * shows, then schedules itself with the `rest`; the last run sends the alerts, so a long refresh can't time them out.
+ */
 export const daily = internalAction({
-  args: {},
-  handler: async (ctx) => {
+  args: { rest: v.optional(v.array(v.object({ id: v.id("shows"), watching: v.boolean() }))) },
+  handler: async (ctx, { rest }) => {
     // shortcut: "today" is the UTC date; TMDB dates are local to the release country, so a few alerts land a day off.
     const today = new Date().toISOString().slice(0, 10);
     const userIds: Id<"users">[] = await ctx.runQuery(internal.notify.subscribers, {});
-    const shows = new Map<Id<"shows">, boolean>();
-    for (const userId of userIds) {
-      try {
-        for (const s of await ctx.runQuery(internal.notify.toRefresh, { userId })) shows.set(s.id, shows.get(s.id) || s.watching);
-      } catch (err) {
-        console.error(`notify: shows of ${userId} failed`, err); // one person's trouble mustn't cost the others their alerts
+    if (!rest) {
+      const shows = new Map<Id<"shows">, boolean>();
+      for (const userId of userIds) {
+        try {
+          for (const s of await ctx.runQuery(internal.notify.toRefresh, { userId })) shows.set(s.id, shows.get(s.id) || s.watching);
+        } catch (err) {
+          console.error(`notify: shows of ${userId} failed`, err); // one person's trouble mustn't cost the others their alerts
+        }
       }
+      rest = [...shows].map(([id, watching]) => ({ id, watching }));
     }
-    for (const [id, watching] of shows) {
+    await inBatches(rest.slice(0, PER_RUN), 5, async ({ id, watching }) => {
       try {
         await refreshShow(ctx, "daily", id);
         const show = watching ? await ctx.runQuery(internal.tmdb.getShow, { id }) : null;
@@ -104,6 +111,11 @@ export const daily = internalAction({
       } catch (err) {
         console.error(`notify: refresh ${id} failed`, err); // stale data for one show beats no alerts for anyone
       }
+    });
+    if (rest.length > PER_RUN) {
+      // shortcut: Convex arrays hold 8192 items; store the queue in a table if people follow more shows than that.
+      await ctx.scheduler.runAfter(0, internal.notify.daily, { rest: rest.slice(PER_RUN) });
+      return null;
     }
     for (const userId of userIds) {
       try {

@@ -2,6 +2,7 @@ import { useAuthActions } from "@convex-dev/auth/react";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../convex/_generated/api";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Header } from "./components/Header";
 import { SignInDialog } from "./components/SignInDialog";
 import { Toaster } from "./components/Toast";
@@ -110,7 +111,10 @@ export function App() {
           </span>
         </p>
       )}
-      <Suspense fallback={<div className="mx-auto h-[60vh] max-w-[1360px]" aria-busy="true" />}>{page}</Suspense>
+      {/* Keyed by path, so moving to another page clears an error. */}
+      <ErrorBoundary key={path}>
+        <Suspense fallback={<div className="mx-auto h-[60vh] max-w-[1360px]" aria-busy="true" />}>{page}</Suspense>
+      </ErrorBoundary>
       <Footer />
       {/* Room for the phone tab bar, so the footer isn't hidden under it. */}
       <div aria-hidden className="h-[calc(env(safe-area-inset-bottom)+6rem)] md:hidden" />

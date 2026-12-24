@@ -2,7 +2,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import { isLiveFollow, isToken, liveFollows, MAX_ENTRIES, PER_LIST, requireShow, requireUser } from "./lib";
+import { inBatches, isLiveFollow, isToken, liveFollows, MAX_ENTRIES, PER_LIST, requireShow, requireUser } from "./lib";
 import { allOwnEntries, bestByShow, createList, MAX_LISTS, defaultListId, progressFrom, progressOf, requireRoom, setProgress } from "./listHelpers";
 
 /** A shared list is visible only while it is set to "link" and the token is current. */
@@ -45,6 +45,7 @@ const watchState = (e: Doc<"entries"> | undefined): WatchState | null =>
  * Members' names and which of the list's shows they have watched are shown to everyone with the link;
  * the join button says so.
  */
+// shortcut: reads every member's entries on each change; past ~600 per person in a full list it hits Convex's 32,000-document limit, move to an activity table then.
 export const view = query({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
@@ -67,11 +68,13 @@ export const view = query({
     const isMember = !!userId && people.some((p) => p.userId === userId);
     const mine = userId && !isMember ? bestByShow(await allOwnEntries(ctx, userId)) : undefined;
 
-    const rows = await ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", list._id)).take(PER_LIST);
+    const rows = (await ctx.db.query("entries").withIndex("by_list", (q) => q.eq("listId", list._id)).take(PER_LIST))
+      .filter((e) => e.status !== "dropped" || list.includeDropped)
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+    const shows = await inBatches(rows, 500, (e) => ctx.db.get(e.showId));
     const entries = [];
-    for (const e of rows.sort((a, b) => b.updatedAt - a.updatedAt)) {
-      if (e.status === "dropped" && !list.includeDropped) continue;
-      const s = await ctx.db.get(e.showId);
+    for (const [i, e] of rows.entries()) {
+      const s = shows[i];
       if (!s) continue;
       const watchers = members.flatMap((m) => {
         // The owner's switch hides their progress; their "watched" stays visible.

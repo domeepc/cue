@@ -1,11 +1,11 @@
 import { useId, useState, type KeyboardEvent } from "react";
-import type { Doc } from "../../convex/_generated/dataModel";
+import type { ListShow } from "../../convex/lists";
 import { Highlight } from "../components/Highlight";
 import { Icon } from "../components/icons";
 import { cn } from "../lib/format";
 
 /** Filters the open list by title, with this list's matching titles as arrow-key suggestions (same pattern as the header search). */
-export function ListSearch({ value, onChange, entries }: { value: string; onChange: (v: string) => void; entries: { _id: string; show: Doc<"shows"> | null }[] }) {
+export function ListSearch({ value, onChange, entries }: { value: string; onChange: (v: string) => void; entries: { _id: string; show: ListShow | null }[] }) {
   const id = useId();
   const [focused, setFocused] = useState(false);
   const [dismissed, setDismissed] = useState(false);
