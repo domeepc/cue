@@ -36,8 +36,8 @@ test("install fails rather than saving index.html as an asset", async () => {
     const self = { addEventListener: (type: string, fn: (e: unknown) => void) => (on[type] = fn), skipWaiting: async () => {} };
     const caches = { open: async () => ({ put: async (f: string) => void saved.push(f) }) };
     const network = async (f: string) => {
-      if (f === "/asset-manifest.json") return Response.json({ main: { file: "assets/a.js" } });
-      const type = f === "/" ? "text/html" : f === "/assets/a.js" ? assetType : "image/png";
+      if (f === "/asset-manifest.json") return Response.json({ main: { file: "static/a.js" } });
+      const type = f === "/" ? "text/html" : f === "/static/a.js" ? assetType : "image/png";
       return new Response("", { headers: { "content-type": type } });
     };
     new Function("self", "caches", "fetch", source)(self, caches, network);
@@ -45,6 +45,6 @@ test("install fails rather than saving index.html as an asset", async () => {
     on.install({ waitUntil: (p: Promise<unknown>) => (done = p) });
     return done!.then(() => saved);
   };
-  await expect(install("text/html; charset=utf-8")).rejects.toThrow("/assets/a.js");
-  expect(await install("text/javascript")).toEqual(expect.arrayContaining(["/", "/assets/a.js"]));
+  await expect(install("text/html; charset=utf-8")).rejects.toThrow("/static/a.js");
+  expect(await install("text/javascript")).toEqual(expect.arrayContaining(["/", "/static/a.js"]));
 });
