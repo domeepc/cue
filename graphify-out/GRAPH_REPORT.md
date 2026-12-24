@@ -1,13 +1,19 @@
 # Graph Report - cue  (2026-12-24)
 
 ## Corpus Check
-- 254 files · ~84,566 words
+- 110 files · ~84,788 words
 - Verdict: corpus is large enough that graph structure adds value.
+- Unclassified: 5 file(s) not represented in the graph (top: (none) 3, .webmanifest 1, .jsonc 1)
 
 ## Summary
-- 860 nodes · 2521 edges · 40 communities (38 shown, 2 thin omitted)
+- 862 nodes · 2530 edges · 36 communities (34 shown, 2 thin omitted)
 - Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 41 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
+
+## Graph Freshness
+- Built from commit: `31ef7674`
+- Run `git rev-parse HEAD` and compare to check if the graph is stale.
+- Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - Show Details, Ratings and Progress
@@ -15,18 +21,17 @@
 - Wrapped Slides and Regions
 - Lists Backend
 - Users, Reviews and Shared Backend Code
-- Data Report and Auth Redirects
+- ShowProviders.tsx
 - App Shell and Sign-in
 - Notifications and Backend Tests
-- List View, Account and Sharing UI
+- auth.ts
 - Shared Lists Backend
 - Dev Dependencies
 - Animation Plans
 - App Icon Generator
-- List Pages and Links
-- Discover and Blur Effects
-- Search UI and Icons
-- Routing and Header
+- cn
+- listHelpers.ts
+- vitest
 - Wrapped Stats Backend
 - Project Layout and Push Notifications
 - App Features and TMDB Data
@@ -37,10 +42,7 @@
 - Security Policy and Architecture
 - Local Setup and Secrets
 - Environment Setup and Deploy
-- Account and Link Tokens
 - Vite Build Tooling
-- Shared List Page
-- Legal Page
 - Contributing Rules
 - Convex Server Types
 - App Entry Point
@@ -51,10 +53,10 @@
 - HTTP Endpoint Guidelines
 
 ## God Nodes (most connected - your core abstractions)
-1. `cn()` - 65 edges
-2. `convex` - 51 edges
-3. `Icon()` - 50 edges
-4. `react` - 40 edges
+1. `cn()` - 64 edges
+2. `Icon()` - 52 edges
+3. `convex` - 51 edges
+4. `react` - 41 edges
 5. `errorMessage()` - 33 edges
 6. `Link()` - 32 edges
 7. `api` - 31 edges
@@ -65,14 +67,14 @@
 ## Surprising Connections (you probably didn't know these)
 - `AUTH_ALLOW_EXPO_GO env var` --conceptually_related_to--> `oauthRedirect()`  [INFERRED]
   CONTRIBUTING.md → convex/auth.ts
-- `OAuth Redirect Allowlist` --conceptually_related_to--> `oauthRedirect()`  [INFERRED]
-  SECURITY.md → convex/auth.ts
-- `Backend Rules` --references--> `requireOwnList()`  [EXTRACTED]
-  CONTRIBUTING.md → convex/lib.ts
 - `Backend Rules` --references--> `requireUser()`  [EXTRACTED]
   CONTRIBUTING.md → convex/lib.ts
+- `OAuth Redirect Allowlist` --conceptually_related_to--> `oauthRedirect()`  [INFERRED]
+  SECURITY.md → convex/auth.ts
 - `Server-side Ownership Checks` --semantically_similar_to--> `Authentication Guidelines (derive identity server-side)`  [INFERRED] [semantically similar]
   SECURITY.md → convex/_generated/ai/guidelines.md
+- `Backend Rules` --references--> `requireOwnList()`  [EXTRACTED]
+  CONTRIBUTING.md → convex/lib.ts
 
 ## Import Cycles
 - None detected.
@@ -84,51 +86,51 @@
 - **Plans following the motion/react m + useReducedMotion string-transform convention** — plans_002_list_row_exit, plans_003_caught_up_celebration, plans_004_list_button_icon_swap, plans_002_list_row_exit_toast_exemplar [EXTRACTED 1.00]
 - **Sheet dialog animated close flow** — plans_001_sheet_dialog_exit_closesheet, plans_001_sheet_dialog_exit_dialog_out_keyframes, plans_001_sheet_dialog_exit_confirmdialog, plans_001_sheet_dialog_exit_signindialog [EXTRACTED 1.00]
 
-## Communities (40 total, 2 thin omitted)
+## Communities (36 total, 2 thin omitted)
 
 ### Community 0 - "Show Details, Ratings and Progress"
-Cohesion: 0.05
-Nodes (99): episodesWatched(), motion, confirm(), Dropdown(), onKey(), pick(), show(), EpisodeCheck() (+91 more)
+Cohesion: 0.06
+Nodes (94): api, DataModel, Doc, TableNames, episodesWatched(), convex, react, Dialog() (+86 more)
 
 ### Community 1 - "TMDB Fetching and Mapping"
 Cohesion: 0.05
 Nodes (71): components, action, lean(), daily, castMember, episode, latestSeason, nextAir (+63 more)
 
 ### Community 2 - "Wrapped Slides and Regions"
-Cohesion: 0.07
-Nodes (51): REGION_OPTIONS, RegionPicker(), useMediaQuery(), BY_GENRE, MIN_RATED, Persona, persona(), PersonaStats (+43 more)
+Cohesion: 0.06
+Nodes (55): NumberTicker(), NumberTickerProps, alias(), ALIASES, Composer(), run(), submit(), LoveMeter() (+47 more)
 
 ### Community 3 - "Lists Backend"
-Cohesion: 0.12
-Nodes (31): cleanName(), requireOwnList(), createList(), defaultListId(), endPlace(), furthest(), latestToday(), NOT_STARTED (+23 more)
+Cohesion: 0.14
+Nodes (26): cleanName(), requireOwnList(), requireShow(), createList(), defaultListId(), ownEntriesForShow(), progressOf(), requireRoom() (+18 more)
 
 ### Community 4 - "Users, Reviews and Shared Backend Code"
-Cohesion: 0.12
-Nodes (24): Id, env, httpAction, internalAction, internalMutation, internalQuery, mutation, query (+16 more)
+Cohesion: 0.14
+Nodes (23): Id, mutation, query, makeToken(), requireUser(), subscribe, unsubscribe, bump() (+15 more)
 
-### Community 5 - "Data Report and Auth Redirects"
-Cohesion: 0.09
-Nodes (21): auth, isAuthenticated, oauthRedirect(), signIn, signOut, store, http, @auth/core@^0.41.3 (+13 more)
+### Community 5 - "ShowProviders.tsx"
+Cohesion: 0.10
+Nodes (27): download(), REGION_OPTIONS, RegionPicker(), Providers(), RetryError(), Data, dataReportHtml(), cell() (+19 more)
 
 ### Community 6 - "App Shell and Sign-in"
-Cohesion: 0.12
-Nodes (22): App(), Footer(), Legal, Lists, Shared, SharedLists, Show, useAnonymousSessions() (+14 more)
+Cohesion: 0.09
+Nodes (33): App(), Footer(), Legal, Lists, Shared, SharedLists, Show, useAnonymousSessions() (+25 more)
 
 ### Community 7 - "Notifications and Backend Tests"
 Cohesion: 0.10
-Nodes (20): internal, DataModel, Doc, TableNames, MAX_ENTRIES, PER_LIST, MAX_LISTS, drop (+12 more)
+Nodes (23): internal, env, httpAction, internalAction, internalMutation, internalQuery, MAX_ENTRIES, MAX_MEMBERS (+15 more)
 
-### Community 8 - "List View, Account and Sharing UI"
+### Community 8 - "auth.ts"
 Cohesion: 0.18
-Nodes (14): api, convex, react, AccountMenu(), ConfirmDialog(), DeleteAccountDialog(), usePopMotion(), ACCESS (+6 more)
+Nodes (9): auth, isAuthenticated, oauthRedirect(), signIn, signOut, store, http, @auth/core@^0.41.3 (+1 more)
 
 ### Community 9 - "Shared Lists Backend"
-Cohesion: 0.20
-Nodes (23): isLiveFollow(), liveFollows(), allOwnEntries(), bestByShow(), progressFrom(), requireRoom(), myEntries, addShow (+15 more)
+Cohesion: 0.22
+Nodes (20): isLiveFollow(), liveFollows(), allOwnEntries(), bestByShow(), progressFrom(), myEntries, editable, follow (+12 more)
 
 ### Community 10 - "Dev Dependencies"
-Cohesion: 0.11
-Nodes (23): devDependencies, convex-test@^0.0.75, @edge-runtime/vm@^5.0.0, jose@^5.10.0, tailwindcss@^4.3.5, @types/node@^26.6.12, @types/react@^19.3.4, @types/react-dom@^19.3.0 (+15 more)
+Cohesion: 0.12
+Nodes (21): devDependencies, @edge-runtime/vm@^5.0.0, jose@^5.10.0, tailwindcss@^4.3.5, @types/node@^26.6.12, @types/react@^19.3.4, @types/react-dom@^19.3.0, @types/web-push@^3.6.4 (+13 more)
 
 ### Community 11 - "Animation Plans"
 Cohesion: 0.11
@@ -138,21 +140,17 @@ Nodes (16): Plan 001: Animate sheet dialogs out, ConfirmDialog component, --ease
 Cohesion: 0.13
 Nodes (18): AMBER, ARC, arc(), BG, CAP_END, CAP_START, clamp01(), deg() (+10 more)
 
-### Community 13 - "List Pages and Links"
-Cohesion: 0.20
-Nodes (20): Icon(), AvatarCircles(), plural(), useTitle(), Link(), useRequireSignIn(), Followed(), FollowedList (+12 more)
+### Community 13 - "cn"
+Cohesion: 0.05
+Nodes (79): ListShow, Account(), AccountMenu(), ConfirmDialog(), confirm(), DeleteAccountDialog(), DropdownOption, usePopMotion() (+71 more)
 
-### Community 14 - "Discover and Blur Effects"
-Cohesion: 0.12
-Nodes (19): DropdownOption, BlurFade(), Row(), useRowScroll(), setSearchParams(), ChipRow(), DECADES, Discover() (+11 more)
+### Community 14 - "listHelpers.ts"
+Cohesion: 0.25
+Nodes (10): endPlace(), furthest(), latestToday(), MAX_LISTS, NOT_STARTED, Progress, PROGRESS_KEYS, rank() (+2 more)
 
-### Community 15 - "Search UI and Icons"
-Cohesion: 0.15
-Nodes (15): Highlight(), IconName, ICONS, SearchDrawer(), close(), seeAll(), useSuggestions(), Args (+7 more)
-
-### Community 16 - "Routing and Header"
-Cohesion: 0.19
-Nodes (16): Account(), Header(), onSearch(), NAV, TabBar(), TABS, SearchBox(), onKey() (+8 more)
+### Community 15 - "vitest"
+Cohesion: 0.25
+Nodes (5): convex-test@^0.0.75, vitest@^5.1.2, convex-test, vitest, tv
 
 ### Community 17 - "Wrapped Stats Backend"
 Cohesion: 0.22
@@ -194,21 +192,9 @@ Nodes (10): Optional Google Sign-in (AUTH_GOOGLE_ID/SECRET), Run Cue Locally, TM
 Cohesion: 0.20
 Nodes (8): AUTH_ALLOW_EXPO_GO env var, Deploy (Convex + Cloudflare Workers), Environment Variables, VITE_CONVEX_URL, wrangler.jsonc SPA fallback, jose, flags, jwks
 
-### Community 27 - "Account and Link Tokens"
-Cohesion: 0.22
-Nodes (10): makeToken(), requireUser(), resetLink, subscribe, unsubscribe, unfollow, share, unshare (+2 more)
-
 ### Community 28 - "Vite Build Tooling"
 Cohesion: 0.20
 Nodes (7): @tailwindcss/vite@^4.3.5, vite@^8.4.4, @vitejs/plugin-react@^6.3.1, @tailwindcss/vite, vite, @vitejs/plugin-react, swVersion
-
-### Community 29 - "Shared List Page"
-Cohesion: 0.24
-Nodes (8): COLORS, Person, capital(), Entry, names(), View, watchedLine(), Watcher
-
-### Community 30 - "Legal Page"
-Cohesion: 0.33
-Nodes (9): A(), H2(), H3(), Legal(), Mail(), OPERATOR, P(), SECTIONS (+1 more)
 
 ### Community 31 - "Contributing Rules"
 Cohesion: 0.25
@@ -219,8 +205,8 @@ Cohesion: 0.25
 Nodes (6): ActionCtx, DatabaseReader, DatabaseWriter, Env, MutationCtx, QueryCtx
 
 ### Community 33 - "App Entry Point"
-Cohesion: 0.29
-Nodes (5): react-dom@^19.3.1, react-dom, convex, loadFeatures(), url
+Cohesion: 0.28
+Nodes (6): react-dom@^19.3.1, motion, react-dom, convex, loadFeatures(), url
 
 ### Community 34 - "Package Scripts"
 Cohesion: 0.25
@@ -239,24 +225,24 @@ Cohesion: 0.67
 Nodes (4): Dark Purple-to-Black Rounded Background, Cue Favicon (64x64 SVG app icon), Cream Play Triangle Glyph, Amber-Orange Progress Arc Ring
 
 ## Knowledge Gaps
-- **24 isolated node(s):** `Development Workflow`, `Cron Guidelines`, `File Storage Guidelines`, `Pagination (paginationOptsValidator)`, `Testing with convex-test and Vitest` (+19 more)
+- **24 isolated node(s):** `ConfirmDialog component`, `Search drawer .closing exit pattern (Header.tsx)`, `SignInDialog component`, `LazyMotion strict with m components`, `ListView rows (src/pages/Lists.tsx)` (+19 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 243 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **2 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `convex` connect `List View, Account and Sharing UI` to `Show Details, Ratings and Progress`, `TMDB Fetching and Mapping`, `Wrapped Slides and Regions`, `Lists Backend`, `Users, Reviews and Shared Backend Code`, `Data Report and Auth Redirects`, `App Shell and Sign-in`, `Notifications and Backend Tests`, `Shared Lists Backend`, `Dev Dependencies`, `List Pages and Links`, `Discover and Blur Effects`, `Search UI and Icons`, `Routing and Header`, `Wrapped Stats Backend`, `Project Layout and Push Notifications`, `Runtime Dependencies`, `Shared List Page`, `Convex Server Types`, `App Entry Point`, `Rate Limiter Component`?**
+- **Why does `convex` connect `Show Details, Ratings and Progress` to `Convex Server Types`, `TMDB Fetching and Mapping`, `Wrapped Slides and Regions`, `Lists Backend`, `Rate Limiter Component`, `Users, Reviews and Shared Backend Code`, `App Shell and Sign-in`, `Notifications and Backend Tests`, `auth.ts`, `Shared Lists Backend`, `Dev Dependencies`, `ShowProviders.tsx`, `App Entry Point`, `cn`, `listHelpers.ts`, `Wrapped Stats Backend`, `Project Layout and Push Notifications`, `Runtime Dependencies`?**
   _High betweenness centrality (0.169) - this node is a cross-community bridge._
-- **What connects `Development Workflow`, `Cron Guidelines`, `File Storage Guidelines` to the rest of the system?**
+- **What connects `ConfirmDialog component`, `Search drawer .closing exit pattern (Header.tsx)`, `SignInDialog component` to the rest of the system?**
   _24 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Show Details, Ratings and Progress` be split into smaller, more focused modules?**
-  _Cohesion score 0.053107789142407553 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.057412790697674417 - nodes in this community are weakly interconnected._
 - **Why does `Project Layout` connect `Project Layout and Push Notifications` to `TMDB Fetching and Mapping`, `App Icon Generator`, `Notifications and Backend Tests`, `Contributing Rules`?**
   _High betweenness centrality (0.058) - this node is a cross-community bridge._
 - **Should `TMDB Fetching and Mapping` be split into smaller, more focused modules?**
   _Cohesion score 0.054612054612054615 - nodes in this community are weakly interconnected._
-- **Why does `Backend Rules` connect `Users, Reviews and Shared Backend Code` to `TMDB Fetching and Mapping`, `Lists Backend`, `App Features and TMDB Data`, `Convex Guidelines`, `Account and Link Tokens`, `Contributing Rules`?**
+- **Why does `Backend Rules` connect `Lists Backend` to `TMDB Fetching and Mapping`, `Users, Reviews and Shared Backend Code`, `Notifications and Backend Tests`, `listHelpers.ts`, `App Features and TMDB Data`, `Convex Guidelines`, `Contributing Rules`?**
   _High betweenness centrality (0.051) - this node is a cross-community bridge._
 - **Should `Wrapped Slides and Regions` be split into smaller, more focused modules?**
-  _Cohesion score 0.06912442396313365 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.0648018648018648 - nodes in this community are weakly interconnected._
