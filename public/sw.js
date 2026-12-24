@@ -61,7 +61,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (/^\/(assets|icons|flags)\//.test(url.pathname)) {
+  if (/^\/(static|icons|flags)\//.test(url.pathname)) {
     event.respondWith(
       caches.match(req).then(
         (hit) =>

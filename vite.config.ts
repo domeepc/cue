@@ -20,5 +20,6 @@ const swVersion: Plugin = {
 export default defineConfig({
   plugins: [react(), tailwindcss(), swVersion],
   // The manifest lists every built file so the service worker (public/sw.js) can precache them for offline use.
-  build: { target: "es2022", sourcemap: false, manifest: "asset-manifest.json" },
+  // Not the default "assets": some browsers hold index.html under those URLs, cached for a year by an earlier deploy.
+  build: { assetsDir: "static", target: "es2022", sourcemap: false, manifest: "asset-manifest.json" },
 });
