@@ -681,6 +681,34 @@ test("a show's page gets its actors and similar titles, even if its details were
   }
 });
 
+test("signed-out visits refetch a cached show and its episodes after 30 days, signed-in ones after a day", async () => {
+  const { t, asAna, show } = await setup();
+  rateLimiter.register(t);
+  const fetched = vi.fn(async () => Response.json({ vote_average: 8, episodes: [] }));
+  vi.stubEnv("TMDB_READ_TOKEN", "test");
+  vi.stubGlobal("fetch", fetched);
+  const requests = async (who: Pick<typeof asAna, "action">, ageInDays: number) => {
+    const at = Date.now() - ageInDays * 24 * 60 * 60 * 1000;
+    await t.run(async (ctx) => {
+      await ctx.db.patch(show, { providersFetchedAt: at, seasons: [10, 8] });
+      for (const c of await ctx.db.query("seasonCache").collect()) await ctx.db.patch(c._id, { fetchedAt: at });
+    });
+    fetched.mockClear();
+    await who.action(api.tmdb.loadSeason, { id: show, season: 1 });
+    await who.action(api.tmdb.refresh, { id: show });
+    return fetched.mock.calls.length;
+  };
+  try {
+    expect(await requests(t, 0)).toBe(2); // nothing cached yet
+    expect(await requests(t, 2)).toBe(0);
+    expect(await requests(asAna, 2)).toBe(2);
+    expect(await requests(t, 31)).toBe(2);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
+});
+
 test("dropping an episode group clears it, and episodes fetched under the old numbering aren't kept", async () => {
   const { t, show } = await setup();
   await t.run((ctx) => ctx.db.patch(show, { seasons: [14, 13], episodeGroup: "split" }));

@@ -4,6 +4,8 @@ import { LazyMotion, MotionConfig } from "motion/react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import { UsageLimit } from "./components/UsageLimit";
 import "./index.css";
 
 const url = import.meta.env.VITE_CONVEX_URL as string | undefined;
@@ -33,7 +35,12 @@ createRoot(document.getElementById("root")!).render(
       {/* Respect prefers-reduced-motion: Motion drops transform animations and keeps opacity. */}
       <MotionConfig reducedMotion="user" transition={{ type: "spring", bounce: 0, duration: 0.4 }}>
         <LazyMotion features={loadFeatures} strict>
-          <App />
+          {/* App and its header read the viewer outside the page's own boundary: without this one, a failure there blanks the app. */}
+          <ErrorBoundary>
+            <UsageLimit>
+              <App />
+            </UsageLimit>
+          </ErrorBoundary>
         </LazyMotion>
       </MotionConfig>
     </ConvexAuthProvider>

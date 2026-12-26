@@ -67,6 +67,8 @@ const seasonCheck = v.object({ tmdbId: v.number(), latestSeason: v.optional(late
 /** Whose share of the TMDB budget a request spends: an account's, the signed-out visitors', or none for our daily job. */
 type Caller = Id<"users"> | "signedOut" | "daily";
 const callerOf = async (ctx: ActionCtx): Promise<Caller> => (await getAuthUserId(ctx)) ?? "signedOut";
+/** Cached details older than this are fetched again. Signed-out visits rarely do: crawlers opening every show used up the Convex quota. */
+const staleBefore = (caller: Caller) => Date.now() - (caller === "signedOut" ? 30 * DETAILS_TTL : DETAILS_TTL);
 
 /** The API key never leaves the server: it lives in Convex env vars and only actions read it. */
 async function tmdb(ctx: ActionCtx, caller: Caller, path: string, params: Record<string, string> = {}) {
@@ -253,7 +255,7 @@ export const storeExtras = internalMutation({
   },
 });
 
-/** Fetches seasons, credits, actors, similar titles and every country's providers when missing or older than 24 h. */
+/** Fetches seasons, credits, actors, similar titles and every country's providers when missing or older than 24 h (30 days for signed-out visitors). */
 export const refresh = action({
   args: { id: v.id("shows") },
   handler: async (ctx, { id }) => refreshShow(ctx, await callerOf(ctx), id),
@@ -269,7 +271,7 @@ export const refreshAdded = internalAction({
 export async function refreshShow(ctx: ActionCtx, caller: Caller, id: Id<"shows">) {
   const show = await ctx.runQuery(internal.tmdb.getShow, { id });
   if (!show) return;
-  const fresh = show.credits && show.providersFetchedAt && show.providersFetchedAt > Date.now() - DETAILS_TTL;
+  const fresh = show.credits && show.providersFetchedAt && show.providersFetchedAt > staleBefore(caller);
   if (fresh && (await ctx.runQuery(api.tmdb.extras, { id }))) return;
   const extra = show.type === "movie" ? "credits,recommendations" : "episode_groups,aggregate_credits,recommendations";
   const raw = await tmdb(ctx, caller, `/${show.type}/${show.tmdbId}`, { append_to_response: `watch/providers,${extra}` });
@@ -315,7 +317,7 @@ export const season = query({
   },
 });
 
-/** Fetches a season's episodes from TMDB unless they were fetched in the last 24 h. */
+/** Fetches a season's episodes from TMDB unless they were fetched in the last 24 h (30 days for signed-out visitors). */
 export const loadSeason = action({
   args: { id: v.id("shows"), season: v.number() },
   handler: async (ctx, { id, season }) => loadSeasonEpisodes(ctx, await callerOf(ctx), id, season),
@@ -326,7 +328,7 @@ export async function loadSeasonEpisodes(ctx: ActionCtx, caller: Caller, id: Id<
   const show = await ctx.runQuery(internal.tmdb.getShow, { id });
   if (!show || show.type !== "tv" || !Number.isInteger(season) || season < 1 || season > (show.seasons?.length ?? 0)) return;
   const hit = await ctx.runQuery(api.tmdb.season, { id, season });
-  if (hit && hit.fetchedAt > Date.now() - DETAILS_TTL) return;
+  if (hit && hit.fetchedAt > staleBefore(caller)) return;
   if (show.episodeGroup) {
     const bySeason = mapGroupSeasons(await tmdb(ctx, caller, `/tv/episode_group/${show.episodeGroup}`));
     await ctx.runMutation(internal.tmdb.storeSeasons, { id, episodeGroup: show.episodeGroup, seasons: bySeason.map((episodes, i) => ({ season: i + 1, episodes })) });
