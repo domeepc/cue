@@ -572,25 +572,51 @@ test("pruneTransfers removes only expired rows", async () => {
   expect(await t.run((ctx) => ctx.db.get(live))).not.toBeNull();
 });
 
-test("providers live in a row per country and moveShowData migrates legacy data", async () => {
+test("providers are saved only for countries people view, and cleanShowData clears the old ones", async () => {
   const { t, show } = await setup();
   const hr = { items: [{ id: 8, name: "Netflix", kinds: ["Stream"] }] };
   const de = { items: [{ id: 9, name: "Prime", kinds: ["Stream"] }] };
-  expect(await t.query(api.tmdb.providers, { id: show, region: "HR" })).toBeNull();
-  await t.run((ctx) => ctx.db.patch(show, { regions: { HR: hr }, providersFetchedAt: 1, loves: 2, hates: 1 }));
-  await t.mutation(internal.migrations.moveShowData, { cursor: null });
-  expect(await t.query(api.tmdb.providers, { id: show, region: "HR" })).toEqual(hr);
-  expect(await t.query(api.tmdb.providers, { id: show, region: "DE" })).toEqual({ items: [] }); // fetched, none there
-  const moved = await t.run((ctx) => ctx.db.get(show));
-  expect([moved?.regions, moved?.loves, moved?.hates]).toEqual([undefined, undefined, undefined]);
+  await t.run(async (ctx) => {
+    await ctx.db.patch(show, { regions: { HR: hr }, providersFetchedAt: 1, loves: 2, hates: 1 });
+    await ctx.db.insert("providers", { showId: show, region: "ZW", set: hr });
+  });
+  await t.mutation(internal.migrations.cleanShowData, { cursor: null });
+  const saved = async () => (await t.run((ctx) => ctx.db.query("providers").collect())).map((r) => [r.region, r.set]).sort();
+  expect(await saved()).toEqual([]);
+  const cleaned = await t.run((ctx) => ctx.db.get(show));
+  expect([cleaned?.regions, cleaned?.loves, cleaned?.hates]).toEqual([undefined, undefined, undefined]);
   expect(await t.run((ctx) => ctx.db.query("reviewCounts").collect())).toMatchObject([{ showId: show, loves: 2, hates: 1 }]);
+  expect(await t.query(api.tmdb.providers, { id: show, region: "HR" })).toBeNull();
 
-  // A refresh replaces the rows: DE is added, HR changes, and a region TMDB dropped is deleted.
   const details = { id: show, overview: "", rating: 8.9, voteCount: 5, credits: { makers: [] } };
-  await t.mutation(internal.tmdb.storeDetails, { ...details, regions: { HR: hr, DE: de } });
-  await t.mutation(internal.tmdb.storeDetails, { ...details, regions: { DE: de, US: hr } });
-  const rows = await t.run((ctx) => ctx.db.query("providers").collect());
-  expect(rows.map((r) => [r.region, r.set]).sort()).toEqual([["DE", de], ["US", hr]]);
+  await t.mutation(internal.tmdb.storeDetails, { ...details, regions: { HR: hr, DE: de }, region: "HR" });
+  expect(await saved()).toEqual([["HR", hr]]);
+  // Later refreshes update the saved countries, whichever one is viewed; one TMDB dropped is fetched but empty.
+  await t.mutation(internal.tmdb.storeDetails, { ...details, regions: { DE: de, US: hr }, region: "DE" });
+  expect(await saved()).toEqual([["DE", de], ["HR", { items: [] }]]);
+  await t.mutation(internal.tmdb.storeDetails, { ...details, regions: { HR: de, DE: hr, US: hr } });
+  expect(await saved()).toEqual([["DE", hr], ["HR", de]]);
+});
+
+test("viewing a fresh show in a new country fetches that country once", async () => {
+  const { t, show } = await setup();
+  rateLimiter.register(t);
+  const netflix = { flatrate: [{ provider_id: 8, provider_name: "Netflix" }] };
+  const fetched = vi.fn(async () => Response.json({ "watch/providers": { results: { HR: netflix, DE: netflix } } }));
+  vi.stubEnv("TMDB_READ_TOKEN", "x");
+  vi.stubGlobal("fetch", fetched);
+  try {
+    // JP has no services: its empty row still counts as fetched.
+    for (const region of ["HR", "HR", "JP", "JP", "HR"]) await t.action(api.tmdb.refresh, { id: show, region });
+    expect(fetched).toHaveBeenCalledTimes(2);
+    expect(await t.query(api.tmdb.providers, { id: show, region: "HR" })).toMatchObject({ items: [{ name: "Netflix" }] });
+    expect(await t.query(api.tmdb.providers, { id: show, region: "JP" })).toEqual({ items: [] });
+    expect(await t.query(api.tmdb.providers, { id: show, region: "DE" })).toBeNull();
+    await expect(t.action(api.tmdb.refresh, { id: show, region: "nope" })).rejects.toThrow(/Unknown country/);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
 });
 
 test("review counts live in their own table", async () => {

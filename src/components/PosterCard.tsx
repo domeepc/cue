@@ -4,6 +4,7 @@ import { api } from "../../convex/_generated/api";
 import type { Doc } from "../../convex/_generated/dataModel";
 import { useEnsureUser } from "../lib/session";
 import { cn, errorMessage, localToday, posterSrcSet, releaseBadge, scoreColor } from "../lib/format";
+import { useRegion } from "../lib/region";
 import { Link } from "../lib/router";
 import { PosterToggle } from "./PosterToggle";
 import { toast, toastError } from "./Toast";
@@ -49,6 +50,7 @@ export function PosterCard({
   eager: boolean;
 }) {
   const href = `/show/${show._id}`;
+  const region = useRegion();
   const ensureUser = useEnsureUser();
   const add = useMutation(api.lists.add);
   const removeShow = useMutation(api.lists.removeShow);
@@ -66,7 +68,7 @@ export function PosterCard({
       }
       else {
         await ensureUser(); // no account needed: an anonymous one is made on first use
-        await add({ showId: show._id });
+        await add({ showId: show._id, region });
       }
     } catch (e) {
       toastError(errorMessage(e));

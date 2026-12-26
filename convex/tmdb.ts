@@ -223,14 +223,10 @@ export const show = query({
   },
 });
 
-/** One country's services for the show page: null until the details are fetched. */
+/** One country's services for the show page: null until they're fetched. */
 export const providers = query({
   args: { id: v.id("shows"), region: v.string() },
-  handler: async (ctx, { id, region }) => {
-    const show = await ctx.db.get(id);
-    if (!show?.providersFetchedAt) return null;
-    return (await regionOf(ctx, id, region)) ?? { items: [] };
-  },
+  handler: async (ctx, { id, region }) => (await regionOf(ctx, id, region)) ?? null,
 });
 
 /** The show page's actors and "You may like" titles: null until the details are fetched. */
@@ -255,24 +251,26 @@ export const storeExtras = internalMutation({
   },
 });
 
-/** Fetches seasons, credits, actors, similar titles and every country's providers when missing or older than 24 h (30 days for signed-out visitors). */
+/** Fetches seasons, credits, actors, similar titles and `region`'s providers when missing or older than 24 h (30 days for signed-out visitors). */
 export const refresh = action({
-  args: { id: v.id("shows") },
-  handler: async (ctx, { id }) => refreshShow(ctx, await callerOf(ctx), id),
+  args: { id: v.id("shows"), region: v.optional(v.string()) },
+  handler: async (ctx, { id, region }) => refreshShow(ctx, await callerOf(ctx), id, region),
 });
 
 /** Fetches a series' seasons right after it's added to a list, so its row there has episode buttons. */
 export const refreshAdded = internalAction({
-  args: { id: v.id("shows"), userId: v.id("users") },
-  handler: async (ctx, { id, userId }) => refreshShow(ctx, userId, id),
+  args: { id: v.id("shows"), userId: v.id("users"), region: v.optional(v.string()) },
+  handler: async (ctx, { id, userId, region }) => refreshShow(ctx, userId, id, region),
 });
 
-/** refresh's work, shared with refreshAdded and the daily notification check. */
-export async function refreshShow(ctx: ActionCtx, caller: Caller, id: Id<"shows">) {
+/** refresh's work, shared with refreshAdded and the daily notification check. Without `region` only the saved countries are updated. */
+export async function refreshShow(ctx: ActionCtx, caller: Caller, id: Id<"shows">, region?: string) {
+  if (region && !/^[A-Z]{2}$/.test(region)) throw new ConvexError("Unknown country.");
   const show = await ctx.runQuery(internal.tmdb.getShow, { id });
   if (!show) return;
   const fresh = show.credits && show.providersFetchedAt && show.providersFetchedAt > staleBefore(caller);
-  if (fresh && (await ctx.runQuery(api.tmdb.extras, { id }))) return;
+  const hasRegion = !region || (await ctx.runQuery(api.tmdb.providers, { id, region }));
+  if (fresh && hasRegion && (await ctx.runQuery(api.tmdb.extras, { id }))) return;
   const extra = show.type === "movie" ? "credits,recommendations" : "episode_groups,aggregate_credits,recommendations";
   const raw = await tmdb(ctx, caller, `/${show.type}/${show.tmdbId}`, { append_to_response: `watch/providers,${extra}` });
   const d = mapDetails(raw, show.type);
@@ -300,6 +298,7 @@ export async function refreshShow(ctx: ActionCtx, caller: Caller, id: Id<"shows"
     latestSeason: d.latestSeason,
     credits: mapCredits(raw, show.type),
     regions: d.regions,
+    region,
   });
   // The group call had every season's episodes: keep them, so the episode list needs no more requests today.
   if (episodeGroup) {
@@ -374,8 +373,9 @@ export const storeDetails = internalMutation({
     nextAir: v.optional(nextAir),
     credits: v.object({ makers: v.array(v.string()), studio: v.optional(v.string()) }),
     regions: v.record(v.string(), providerSet),
+    region: v.optional(v.string()),
   },
-  handler: async (ctx, { id, regions, ...fields }) => {
+  handler: async (ctx, { id, regions, region, ...fields }) => {
     const show = await ctx.db.get(id);
     if (!show) return;
     const now = Date.now();
@@ -402,7 +402,7 @@ export const storeDetails = internalMutation({
         await ctx.db.delete(c._id); // cached under the old numbering
       }
     }
-    await writeRegions(ctx, id, regions);
+    await writeRegions(ctx, id, regions, region);
     await ctx.db.patch(id, {
       ...fields,
       // Series: always written, so what TMDB dropped is cleared too. (Convex leaves undefined arguments out of `fields`.)

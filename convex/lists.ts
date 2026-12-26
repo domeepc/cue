@@ -77,8 +77,8 @@ export const remove = mutation({
 
 /** Adds a show to a list (the first list, created as "Watchlist" if the user has none). */
 export const add = mutation({
-  args: { showId: v.id("shows"), listId: v.optional(v.id("lists")) },
-  handler: async (ctx, { showId, listId }) => {
+  args: { showId: v.id("shows"), listId: v.optional(v.id("lists")), region: v.optional(v.string()) },
+  handler: async (ctx, { showId, listId, region }) => {
     const userId = await requireUser(ctx);
     const show = await requireShow(ctx, showId);
     if (listId) await requireOwnList(ctx, listId);
@@ -89,7 +89,7 @@ export const add = mutation({
       .unique();
     if (existing) return existing._id;
     await requireRoom(ctx, listId);
-    if (show.type === "tv" && !show.seasons?.length) await ctx.scheduler.runAfter(0, internal.tmdb.refreshAdded, { id: showId, userId });
+    if (show.type === "tv" && !show.seasons?.length) await ctx.scheduler.runAfter(0, internal.tmdb.refreshAdded, { id: showId, userId, region });
     return ctx.db.insert("entries", { listId, showId, ...(await progressOf(ctx, userId, showId)), updatedAt: Date.now() });
   },
 });
