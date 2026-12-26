@@ -60,7 +60,7 @@ export default defineSchema({
     // TMDB episode group whose seasons we use instead of TMDB's own (see pickEpisodeGroup).
     episodeGroup: v.optional(v.string()),
     detailsFetchedAt: v.optional(v.number()),
-    // shortcut: legacy, moved to the providers table by migrations.moveShowData; drop once it has run in prod.
+    // shortcut: legacy, cleared by migrations.cleanShowData; drop once it has run in prod.
     providers: v.optional(providerSet),
     regions: v.optional(v.record(v.string(), providerSet)),
     providersFetchedAt: v.optional(v.number()),
@@ -69,7 +69,7 @@ export default defineSchema({
     hates: v.optional(v.number()),
   }).index("by_tmdbId", ["type", "tmdbId"]), // TMDB ids repeat across tv and movie
 
-  // One country's streaming services for a show. Kept off `shows` and split per country (all ~40 KB) so reads stay small.
+  // One country's streaming services for a show, saved only for countries someone viewed it in (all of them take ~40 KB).
   providers: defineTable({
     showId: v.id("shows"),
     region: v.string(), // country code, e.g. "HR"

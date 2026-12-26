@@ -1,26 +1,21 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation } from "./_generated/server";
-import { writeRegions } from "./lib";
 
 /**
- * One-off: moves every show's legacy `regions` into the providers table and its `loves`/`hates` into reviewCounts,
- * 50 shows per run, then schedules itself for the next page.
- * Run: npx convex run migrations:moveShowData '{"cursor":null}'   (add --prod for production)
- * Shows with only the old Croatia-only `providers` are reset so the next visit refetches them.
+ * One-off: deletes every saved country of every show, in the providers table and in the legacy fields on `shows`, and
+ * moves legacy `loves`/`hates` into reviewCounts. 25 shows per run, then schedules itself for the next page.
+ * Providers are fetched again, for the viewer's country only, when a show is next opened.
+ * Run: npx convex run migrations:cleanShowData '{"cursor":null}'   (add --prod for production)
  */
-export const moveShowData = internalMutation({
+export const cleanShowData = internalMutation({
   args: { cursor: v.union(v.string(), v.null()) },
   handler: async (ctx, { cursor }) => {
-    const { page, isDone, continueCursor } = await ctx.db.query("shows").paginate({ numItems: 50, cursor });
+    const { page, isDone, continueCursor } = await ctx.db.query("shows").paginate({ numItems: 25, cursor });
     for (const show of page) {
-      const clear: Partial<Record<"regions" | "providers" | "providersFetchedAt" | "loves" | "hates", undefined>> = {};
-      if (show.regions) {
-        await writeRegions(ctx, show._id, show.regions);
-        clear.regions = clear.providers = undefined;
-      } else if (show.providers) {
-        clear.providers = clear.providersFetchedAt = undefined;
-      }
+      for (const row of await ctx.db.query("providers").withIndex("by_show_region", (q) => q.eq("showId", show._id)).take(500)) await ctx.db.delete(row._id);
+      const clear: Partial<Record<"regions" | "providers" | "loves" | "hates", undefined>> = {};
+      if (show.regions || show.providers) clear.regions = clear.providers = undefined;
       if (show.loves !== undefined || show.hates !== undefined) {
         const row = await ctx.db.query("reviewCounts").withIndex("by_show", (q) => q.eq("showId", show._id)).unique();
         const loves = (row?.loves ?? 0) + (show.loves ?? 0);
@@ -31,6 +26,6 @@ export const moveShowData = internalMutation({
       }
       if (Object.keys(clear).length) await ctx.db.patch(show._id, clear);
     }
-    if (!isDone) await ctx.scheduler.runAfter(0, internal.migrations.moveShowData, { cursor: continueCursor });
+    if (!isDone) await ctx.scheduler.runAfter(0, internal.migrations.cleanShowData, { cursor: continueCursor });
   },
 });

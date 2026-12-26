@@ -5,6 +5,7 @@ import type { Id } from "../../convex/_generated/dataModel";
 import { LiquidGlass } from "./LiquidGlass";
 import { cn, errorMessage, img, localToday, posterSrcSet, releaseNote, showMeta } from "../lib/format";
 import { useMediaQuery, useTitle } from "../lib/hooks";
+import { useRegion } from "../lib/region";
 import { goBack, Link } from "../lib/router";
 import { Icon } from "./icons";
 import { Episodes } from "./Episodes";
@@ -22,17 +23,18 @@ export function ShowDetails({ id }: { id: string }) {
   const [refreshError, setRefreshError] = useState<string>();
   const [listId, setListId] = useState<Id<"lists">>(); // picked in the header, used by "Your progress"
   const showId = show?._id;
+  const region = useRegion();
   const wide = useMediaQuery("(min-width: 40rem)"); // sm
 
   const [attempt, setAttempt] = useState(0); // bumped by "Try again"
   useEffect(() => {
     if (!showId) return;
     setRefreshError(undefined);
-    refresh({ id: showId }).catch((e) => {
+    refresh({ id: showId, region }).catch((e) => {
       setRefreshError(errorMessage(e));
       void checkLimit();
     });
-  }, [showId, refresh, attempt]);
+  }, [showId, region, refresh, attempt]);
 
   useTitle(show && `${show.title} · Cue`);
 

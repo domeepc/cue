@@ -29,12 +29,13 @@ export const Row = memo(function Row({ entry }: { entry: Doc<"entries"> & { show
   const refresh = useAction(api.tmdb.refresh);
   const show = entry.show!;
   const seasons = show.seasons;
+  const region = useRegion();
   // Shows added from Discover or search have no seasons until their details load; without them the row has no
   // episode or finish buttons. Fetch them here instead of waiting for the show page to be opened.
   const needsSeasons = show.type === "tv" && !seasons?.length;
   useEffect(() => {
-    if (needsSeasons) refreshes = refreshes.then(() => refresh({ id: show._id })).catch(() => {}); // the row still works, just without episode buttons
-  }, [needsSeasons, show._id, refresh]);
+    if (needsSeasons) refreshes = refreshes.then(() => refresh({ id: show._id, region })).catch(() => {}); // the row still works, just without episode buttons
+  }, [needsSeasons, show._id, region, refresh]);
   const total = seasons?.reduce((a, b) => a + b, 0) ?? 0;
   const seen = episodesWatched(entry, seasons);
   const finished = entry.status === "finished";
@@ -43,7 +44,6 @@ export const Row = memo(function Row({ entry }: { entry: Doc<"entries"> & { show
   const airs = next && unaired(next, show, today);
   const end = seasons?.length ? lastAired({ ...show, seasons }, today) : null;
   const pct = finished ? 1 : total ? seen / total : 0;
-  const region = useRegion(); // outside the ?. below: optional chaining would skip the hook call
   const onOpen = () => {
     // Keep this page's data live for a while, so coming back shows the list at once, at the same scroll spot.
     const extendSubscriptionFor = 5 * 60_000;
