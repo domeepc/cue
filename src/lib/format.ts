@@ -75,6 +75,11 @@ export function errorMessage(e: unknown) {
   return "Unable to finish that. Check your connection and try again.";
 }
 
+/**
+ * True when Convex has switched the backend off for passing its usage limits. Browsers only get "Server Error", so
+ * the sign is that `users.viewer` failed: it runs on every page and has nothing else to go wrong.
+ */
+export const isOverLimit = (e: unknown) => e instanceof Error && e.message.includes("[CONVEX Q(users:viewer)]");
 
 /** 4/10 and below is violet, 9/10 and above is teal, blue in between: hue 280 → 160, clear of the danger red (5), the
  *  accent amber (39) and the "done" green (108), so a score never reads as an error, an action or "watched".

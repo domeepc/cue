@@ -13,6 +13,7 @@ import { ShowExtras } from "./ShowExtras";
 import { Progress } from "./ShowProgress";
 import { Providers } from "./ShowProviders";
 import { RatingDial, Reviews } from "./Ratings";
+import { checkLimit } from "./UsageLimit";
 
 /** The show page: rating, where to watch in the viewer's country, and the user's progress. `id` is the raw URL segment. */
 export function ShowDetails({ id }: { id: string }) {
@@ -27,7 +28,10 @@ export function ShowDetails({ id }: { id: string }) {
   useEffect(() => {
     if (!showId) return;
     setRefreshError(undefined);
-    refresh({ id: showId }).catch((e) => setRefreshError(errorMessage(e)));
+    refresh({ id: showId }).catch((e) => {
+      setRefreshError(errorMessage(e));
+      void checkLimit();
+    });
   }, [showId, refresh, attempt]);
 
   useTitle(show && `${show.title} · Cue`);

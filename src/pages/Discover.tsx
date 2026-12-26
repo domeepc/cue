@@ -14,6 +14,7 @@ import { useDebounced, useEntriesByShow, useMediaQuery, useRowScroll } from "../
 import { countryName, useRegion } from "../lib/region";
 import { navigate, setSearchParams, useSearchParam } from "../lib/router";
 import { genreId, GENRES } from "../../convex/tmdbMap";
+import { checkLimit } from "../components/UsageLimit";
 
 type Mode = "trending" | "series" | "films";
 const MODE_TYPE = { trending: undefined, series: "tv", films: "movie" } as const;
@@ -66,7 +67,10 @@ export function Discover() {
         seen.set(key, shows);
         if (live) setResult({ key, shows });
       })
-      .catch((e) => live && setResult({ key, error: errorMessage(e) }));
+      .catch((e) => {
+        if (live) setResult({ key, error: errorMessage(e) });
+        void checkLimit();
+      });
     return () => {
       live = false;
     };

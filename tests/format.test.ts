@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { formatDate, lastAired, nextEpisode, releaseBadge, releaseNote, unaired } from "../src/lib/format.ts";
+import { formatDate, isOverLimit, lastAired, nextEpisode, releaseBadge, releaseNote, unaired } from "../src/lib/format.ts";
 import { episodesWatched } from "../convex/tmdbMap.ts";
 
 const seasons = [10, 8];
@@ -64,4 +64,11 @@ test("episodes from the next one to air on can't be watched yet, and finishing s
   assert.deepEqual(lastAired(show(2, 1), today), { season: 1, episode: 10 });
   assert.deepEqual(lastAired(show(3, 1), today), { season: 2, episode: 8 }); // not listed in seasons yet
   assert.deepEqual(lastAired(show(1, 1), today), { season: 1, episode: 0 });
+});
+
+test("only a failed viewer query counts as the backend being over its usage limit", () => {
+  const failed = (fn: string) => new Error(`[CONVEX Q(${fn})] [Request ID: 5b18654a289cb24a] Server Error\n  Called by client`);
+  assert.equal(isOverLimit(failed("users:viewer")), true);
+  assert.equal(isOverLimit(failed("lists:mine")), false);
+  assert.equal(isOverLimit(new TypeError("x is undefined")), false);
 });
